@@ -1,0 +1,18 @@
+# Documentación del proyecto
+
+| Carpeta o fichero | Qué contiene | Cuándo se rellena |
+| ----------------- | ------------ | ----------------- |
+| `plan/` | Plan V5 (fuente de verdad), copia literal | — |
+| `seguridad/matriz-requisitos-v4.md` | Los 34 requisitos verificables de V4.6 con prueba negativa, evidencia, propietario y puerta | En cada parte; completa en la Parte 10 |
+| `seguridad/matriz-acceso.md` | Usuario × rol × equipo × periodo × finalidad × detalle | Parte 2 y Parte 10 |
+| `privacidad/clasificacion-datos.md` | Cada dato con su categoría, sensibilidad y si llega al modelo | Parte 2 y Parte 10 |
+| `privacidad/registro-tratamientos.md` | Registro de actividades de tratamiento | Parte 2 y Parte 10 |
+| `privacidad/mapa-flujos-datos.md` | Por dónde viaja cada dato y qué límites cruza | Parte 2 y Parte 10 |
+| `privacidad/matriz-proveedores.md` | Proveedores que reciben datos | Parte 2 y Parte 10 |
+| `privacidad/politica-retencion.md` | Plazos de conservación y borrado | Parte 2 y Parte 10 |
+| `privacidad/evaluacion-eipd.md` | Cribado inicial de la evaluación de impacto | Parte 2 y Parte 10 |
+| `identidad/arquitectura-alias.md` | Alias de técnicos (TEC-0001) e identidad por emisor y `subject` | Parte 2 y Parte 10 |
+
+Plan V5, Parte 0: «se crean la estructura de carpetas docs/ y las plantillas vacías de los documentos V3 y V4. Su contenido se elabora en la Parte 2 (diseño) y se completa en la Parte 10, antes de usar datos reales: en las Etapas 1 a 3 los datos son ficticios».
+
+Otros documentos que llegan en partes posteriores: `auditoria-mcp-use.md` y `adr/` (Parte 1); `arquitectura.md` y `amenazas.md` (Parte 2).
