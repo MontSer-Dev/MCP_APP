@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="736" viewBox="0 0 900 736" font-family="DejaVu Sans, sans-serif" font-size="13">
+<rect width="900" height="736" fill="#ffffff"/>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#B4B2A9"/></marker></defs>
+<text x="24" y="32" font-size="16" font-weight="bold" fill="#2C2C2A">Toda petición cruza el límite de confianza y se autoriza en el servidor</text>
+<text x="24" y="54" font-size="11.5" fill="#5F5E5A">Arquitectura completa, con la Etapa 4 incluida</text>
+<rect x="580" y="160" width="304" height="530" rx="12" fill="none" stroke="#378ADD" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="884" y="714" font-size="11.5" fill="#2C2C2A" text-anchor="end">Límite de confianza: todo lo que entra se valida y se autoriza aquí</text>
+<path d="M162 132V168" fill="none" stroke="#B4B2A9" stroke-width="1.25" marker-end="url(#a)"/>
+<path d="M300 100H590" fill="none" stroke="#B4B2A9" stroke-width="1.25" marker-end="url(#a)"/>
+<path d="M590 132H360V230H300" fill="none" stroke="#B4B2A9" stroke-width="1.25" marker-end="url(#a)"/>
+<path d="M300 300H590" fill="none" stroke="#B4B2A9" stroke-width="1.25" marker-end="url(#a)"/>
+<path d="M733 168V142" fill="none" stroke="#B4B2A9" stroke-width="1.25" marker-end="url(#a)"/>
+<path d="M733 256V272" fill="none" stroke="#B4B2A9" stroke-width="1.25" marker-end="url(#a)"/>
+<path d="M733 328V344" fill="none" stroke="#B4B2A9" stroke-width="1.25" marker-end="url(#a)"/>
+<path d="M733 400V416" fill="none" stroke="#B4B2A9" stroke-width="1.25" marker-end="url(#a)"/>
+<path d="M733 472V488" fill="none" stroke="#B4B2A9" stroke-width="1.25" marker-end="url(#a)"/>
+<path d="M733 560V600" fill="none" stroke="#B4B2A9" stroke-width="1.25" marker-end="url(#a)"/>
+<path d="M590 528H300" fill="none" stroke="#B4B2A9" stroke-width="1.25" marker-end="url(#a)"/>
+<text x="170" y="154" font-size="11.5" fill="#5F5E5A" text-anchor="start">escribe</text>
+<text x="445" y="92" font-size="11.5" fill="#5F5E5A" text-anchor="middle">inicia sesión (fuera del chat)</text>
+<text x="368" y="190" font-size="11.5" fill="#5F5E5A" text-anchor="start">entrega el token</text>
+<text x="445" y="292" font-size="11.5" fill="#5F5E5A" text-anchor="middle">petición + token (HTTPS)</text>
+<text x="725" y="156" font-size="11.5" fill="#5F5E5A" text-anchor="end">claves públicas</text>
+<text x="741" y="586" font-size="11.5" fill="#5F5E5A" text-anchor="start">resuelve el alias</text>
+<text x="445" y="520" font-size="11.5" fill="#5F5E5A" text-anchor="middle">descarga directa</text>
+<rect x="24" y="76" width="276" height="56" rx="8" fill="none" stroke="#B4B2A9" stroke-width="1.25"/>
+<text x="36" y="100" font-weight="bold" fill="#2C2C2A">Usuario</text>
+<text x="36" y="117" font-size="11.5" fill="#5F5E5A">Técnico, responsable, Admin., Dir.</text>
+<rect x="24" y="168" width="276" height="296" rx="8" fill="none" stroke="#B4B2A9" stroke-width="1.25"/>
+<text x="36" y="190" font-weight="bold" fill="#2C2C2A">Host: Claude, ChatGPT</text>
+<rect x="40" y="200" width="244" height="72" rx="8" fill="none" stroke="#B4B2A9" stroke-width="1.25"/>
+<text x="52" y="224" font-weight="bold" fill="#2C2C2A">Modelo de IA</text>
+<text x="52" y="241" font-size="11.5" fill="#5F5E5A">Elige herramientas; solo ve</text>
+<text x="52" y="257" font-size="11.5" fill="#5F5E5A">alias, nunca nombres</text>
+<rect x="40" y="288" width="244" height="72" rx="8" fill="none" stroke="#B4B2A9" stroke-width="1.25"/>
+<text x="52" y="312" font-weight="bold" fill="#2C2C2A">Widgets</text>
+<text x="52" y="329" font-size="11.5" fill="#5F5E5A">Mi trabajo, Mi equipo,</text>
+<text x="52" y="345" font-size="11.5" fill="#5F5E5A">catálogos; iframe aislado</text>
+<rect x="40" y="376" width="244" height="72" rx="8" fill="none" stroke="#5F5E5A" stroke-width="1.25" stroke-dasharray="5 4"/>
+<text x="52" y="400" font-weight="bold" fill="#2C2C2A">Otros conectores MCP</text>
+<text x="52" y="417" font-size="11.5" fill="#5F5E5A">No confiables: pueden</text>
+<text x="52" y="433" font-size="11.5" fill="#5F5E5A">intentar inyecciones</text>
+<rect x="24" y="500" width="276" height="56" rx="8" fill="none" stroke="#B4B2A9" stroke-width="1.25"/>
+<text x="36" y="524" font-weight="bold" fill="#2C2C2A">Informe Excel</text>
+<text x="36" y="541" font-size="11.5" fill="#5F5E5A">Enlace firmado; no pasa por la IA</text>
+<rect x="590" y="70" width="286" height="72" rx="8" fill="none" stroke="#B4B2A9" stroke-width="1.25"/>
+<text x="602" y="94" font-weight="bold" fill="#2C2C2A">Proveedor de identidad</text>
+<text x="602" y="111" font-size="11.5" fill="#5F5E5A">Keycloak o Entra ID</text>
+<text x="602" y="127" font-size="11.5" fill="#5F5E5A">OAuth fuera del chat; MFA</text>
+<rect x="590" y="168" width="286" height="392" rx="8" fill="none" stroke="#B4B2A9" stroke-width="1.25"/>
+<text x="602" y="190" font-weight="bold" fill="#2C2C2A">Servidor MCP (mcp-use)</text>
+<rect x="606" y="200" width="254" height="56" rx="8" fill="none" stroke="#B4B2A9" stroke-width="1.25"/>
+<text x="618" y="224" font-weight="bold" fill="#2C2C2A">Seguridad HTTP</text>
+<text x="618" y="241" font-size="11.5" fill="#5F5E5A">Origin, Host, CORS, token, límites</text>
+<rect x="606" y="272" width="254" height="56" rx="8" fill="none" stroke="#B4B2A9" stroke-width="1.25"/>
+<text x="618" y="296" font-weight="bold" fill="#2C2C2A">Herramientas MCP</text>
+<text x="618" y="313" font-size="11.5" fill="#5F5E5A">Contratos Zod; visibilidad</text>
+<rect x="606" y="344" width="254" height="56" rx="8" fill="#E6F1FB" stroke="#378ADD" stroke-width="2"/>
+<text x="618" y="368" font-weight="bold" fill="#2C2C2A">Motor de políticas</text>
+<text x="618" y="385" font-size="11.5" fill="#5F5E5A">Denegar por defecto</text>
+<rect x="606" y="416" width="254" height="56" rx="8" fill="none" stroke="#B4B2A9" stroke-width="1.25"/>
+<text x="618" y="440" font-weight="bold" fill="#2C2C2A">Dominio</text>
+<text x="618" y="457" font-size="11.5" fill="#5F5E5A">Reglas, reparto y auditoría</text>
+<rect x="606" y="488" width="254" height="56" rx="8" fill="none" stroke="#B4B2A9" stroke-width="1.25"/>
+<text x="618" y="512" font-weight="bold" fill="#2C2C2A">PostgreSQL · rol aplicación</text>
+<text x="618" y="529" font-size="11.5" fill="#5F5E5A">Tareas, horas y catálogos</text>
+<rect x="590" y="600" width="286" height="72" rx="8" fill="none" stroke="#5F5E5A" stroke-width="1.25" stroke-dasharray="5 4"/>
+<text x="602" y="624" font-weight="bold" fill="#2C2C2A">Servicio de identidad</text>
+<text x="602" y="641" font-size="11.5" fill="#5F5E5A">issuer + subject → alias</text>
+<text x="602" y="657" font-size="11.5" fill="#5F5E5A">PostgreSQL · rol propio</text>
+</svg>
