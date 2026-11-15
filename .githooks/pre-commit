@@ -1,0 +1,12 @@
+#!/usr/bin/env sh
+# Pre-commit gate (Plan V5, Part 0, T5). Git runs this file directly (core.hooksPath=.githooks) on every
+# commit inside the dev container. There is deliberately no skip switch and no user config file read here
+# (Husky's launcher had both: HUSKY=0 and ~/.config/husky/init.sh; see odd/tasks/parte-00-entorno.md L44-L45).
+# Security configuration: read-only inside the container; changes require approval (CLAUDE.md).
+set -eu
+
+# --no-stash: tasks only check (they never rewrite files), so no backup stash is needed. With the stash,
+# a failed commit tried to restore files in read-only mounts and left other unstaged changes reverted (L45).
+npx --no-install lint-staged --no-stash --config .githooks/lint-staged.json
+npm run --silent typecheck
+gitleaks git --pre-commit --staged --redact --no-banner
