@@ -1,0 +1,74 @@
+# Development services for MCP App (Plan V5, Part 0, tasks T1a and T1b).
+# Security configuration: changes require explicit approval from the project owner (see CLAUDE.md).
+name: mcp-app-dev
+
+services:
+  firewall:
+    # Egress firewall (T1b). Owns the network namespace that "dev" uses; the only service with NET_ADMIN.
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: firewall
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      # Healthy only after the self-check passed and while the DNS filter is running.
+      test: ["CMD-SHELL", "test -f /run/firewall-ready && kill -0 \"$(cat /run/dnsmasq.pid)\""]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+      start_period: 30s
+    depends_on:
+      - db
+
+  dev:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: dev
+    user: node
+    # No network of its own: all traffic goes through the firewall service's rules.
+    network_mode: "service:firewall"
+    command: ["sleep", "infinity"]
+    security_opt:
+      # No process inside can gain privileges (setuid, sudo). Root access only from the host via `docker exec -u root`.
+      - no-new-privileges:true
+    volumes:
+      - ..:/workspace:cached
+      - node_modules:/workspace/node_modules
+      # Security configuration is read-only inside the container: enforced by the OS, so it also
+      # covers scripts that Claude Code permission rules do not see (T1c).
+      - ../.devcontainer:/workspace/.devcontainer:ro
+      - ../.claude:/workspace/.claude:ro
+      - ../CLAUDE.md:/workspace/CLAUDE.md:ro
+      # .env is hidden behind an empty file: the agent cannot read the database passwords.
+      - ./empty-env:/workspace/.env:ro
+      # Home of the node user: Claude Code session, Gentle-AI configuration and Engram memory.
+      - home:/home/node
+      # Deliberately NOT mounted: /var/run/docker.sock, ~/.ssh, host credentials.
+    depends_on:
+      firewall:
+        condition: service_healthy
+
+  db:
+    # Official PostgreSQL 18 on Debian trixie, pinned by digest.
+    image: postgres:18-trixie@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42
+    env_file:
+      - ../.env
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      # Published only on the host loopback interface (Plan V5, bloque C).
+      - "127.0.0.1:5432:5432"
+    volumes:
+      # PostgreSQL 18 images keep data under /var/lib/postgresql/18/docker.
+      - pgdata:/var/lib/postgresql
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+
+volumes:
+  home:
+  node_modules:
+  pgdata:
