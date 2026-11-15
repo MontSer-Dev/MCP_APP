@@ -44,6 +44,10 @@ Dentro del contenedor:
 | Preparar una entrega | `bash scripts/dev/git-contenedor.sh deliver` (crea `.bundles/entrega.bundle`) |
 | Actualizar tras importar en Windows | `bash scripts/dev/git-contenedor.sh sync` |
 
+### Control antes de cada commit
+
+`init` configura `core.hooksPath .githooks`, así que Git ejecuta `.githooks/pre-commit` en cada commit dentro del contenedor: lint-staged (ESLint y `prettier --check` sobre los ficheros preparados), `npm run typecheck` y `gitleaks git --pre-commit --staged --redact`. Si algo falla, el commit no se crea. `.githooks/` es de solo lectura dentro del contenedor, y el guardia no tiene interruptor para saltárselo. No se usa Husky: su lanzador permitía desactivar el hook con `HUSKY=0` o con `~/.config/husky/init.sh` (registro L44–L45 de `odd/tasks/parte-00-entorno.md`).
+
 ### Entregar commits (en Windows)
 
 Escribe estos comandos tú mismo, desde la raíz del repositorio (PowerShell o Git Bash). **No** los conviertas en un script del repositorio: el contenedor puede modificar los ficheros del repositorio, y ejecutarlos en Windows reabriría el agujero. El paquete (`bundle`) es solo datos: sin hooks ni configuración.
