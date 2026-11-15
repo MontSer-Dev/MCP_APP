@@ -44,6 +44,10 @@ services:
       - ../.devcontainer:/workspace/.devcontainer:ro
       - ../.claude:/workspace/.claude:ro
       - ../CLAUDE.md:/workspace/CLAUDE.md:ro
+      # Git (review finding R1-git-dir-host-escape): the host .git is read-only and the container
+      # uses its own git directory, so nothing written here can be executed by Git on Windows.
+      - ../.git:/host-git:ro
+      - repo-git:/workspace/.git
       # .env is hidden behind an empty file: the agent cannot read the database passwords.
       - ./empty-env:/workspace/.env:ro
       # Home of the node user: Claude Code session, Gentle-AI configuration and Engram memory.
@@ -72,3 +76,4 @@ volumes:
   home:
   node_modules:
   pgdata:
+  repo-git:

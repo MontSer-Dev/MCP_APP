@@ -49,8 +49,9 @@ RUN tar -xzf /tmp/gentle-ai.tar.gz -C /usr/local/bin gentle-ai \
 COPY claude/managed-settings.json /etc/claude-code/managed-settings.json
 RUN chmod 0755 /etc/claude-code && chmod 0644 /etc/claude-code/managed-settings.json
 
-# node_modules lives in a named volume; creating the path here makes the volume owned by the node user.
-RUN mkdir -p /workspace/node_modules \
+# node_modules and the container git directory live in named volumes; creating the paths here makes
+# those volumes owned by the node user when Docker first creates them.
+RUN mkdir -p /workspace/node_modules /workspace/.git \
     && chown -R node:node /workspace
 
 USER node

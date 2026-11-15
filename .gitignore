@@ -26,6 +26,9 @@ reports/
 # Gentle-AI skill registry: machine-local absolute paths, regenerated per environment
 .atl/
 
+# Git bundles written by the dev container for delivery to the host (scripts/dev/git-contenedor.sh)
+.bundles/
+
 # Logs and OS/editor noise
 *.log
 logs/
