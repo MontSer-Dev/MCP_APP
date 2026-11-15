@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "disableBypassPermissionsMode": "disable",
+    "disableAutoMode": "disable",
+    "deny": [
+      "Read(**/.env)",
+      "Read(**/.env.*)",
+      "Edit(**/.env)",
+      "Edit(**/.env.*)",
+      "Edit(//workspace/.devcontainer/**)",
+      "Edit(//workspace/.claude/**)",
+      "Edit(//workspace/CLAUDE.md)",
+      "Edit(//etc/claude-code/**)"
+    ]
+  },
+  "disableClaudeAiConnectors": true,
+  "env": {
+    "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+    "DISABLE_UPDATES": "1",
+    "ENABLE_CLAUDEAI_MCP_SERVERS": "false"
+  }
+}

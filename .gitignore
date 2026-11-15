@@ -1,0 +1,36 @@
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+
+# Dependencies and build output
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Database files, dumps and backups
+*.db
+*.sqlite
+*.sqlite3
+*.dump
+*.backup
+pgdata/
+backups/
+
+# Generated reports and real client data (Plan V5: never versioned)
+reports/
+*.xlsx
+*.xls
+
+# Gentle-AI skill registry: machine-local absolute paths, regenerated per environment
+.atl/
+
+# Git bundles written by the dev container for delivery to the host (scripts/dev/git-contenedor.sh)
+.bundles/
+
+# Logs and OS/editor noise
+*.log
+logs/
+.DS_Store
+Thumbs.db
