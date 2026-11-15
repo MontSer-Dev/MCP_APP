@@ -32,6 +32,8 @@ cmd_init() {
   git init --quiet --initial-branch="$branch"
   # Files mounted from Windows look executable here; ignore the mode bit, as Git on Windows does.
   git config core.fileMode false
+  # Pre-commit gate (T5): Git runs .githooks/pre-commit directly; the folder is read-only in the container.
+  git config core.hooksPath .githooks
   git remote add host "$HOST_GIT"
   git fetch --quiet host
   # Point the branch at the host commit without touching the working tree, which already holds it.

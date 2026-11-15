@@ -39,11 +39,16 @@ ADD --checksum=sha256:1f72ca13b32e87cb7f65b29e7fae6df4490b53d69d4763cdf23e944165
 ADD --checksum=sha256:bc1acef625f16923b2ba548e0c911996b30d65c7c7cf15e949ecbc58136b127b \
     https://github.com/Gentleman-Programming/engram/releases/download/v3.7.1/engram_3.7.1_linux_amd64.tar.gz \
     /tmp/engram.tar.gz
+# Secret scanner for the pre-commit gate (T5), same version as the host.
+ADD --checksum=sha256:551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb \
+    https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz \
+    /tmp/gitleaks.tar.gz
 RUN tar -xzf /tmp/gentle-ai.tar.gz -C /usr/local/bin gentle-ai \
     && tar -xzf /tmp/engram.tar.gz -C /usr/local/bin engram \
-    && chown root:root /usr/local/bin/gentle-ai /usr/local/bin/engram \
-    && chmod 0755 /usr/local/bin/gentle-ai /usr/local/bin/engram \
-    && rm /tmp/gentle-ai.tar.gz /tmp/engram.tar.gz
+    && tar -xzf /tmp/gitleaks.tar.gz -C /usr/local/bin gitleaks \
+    && chown root:root /usr/local/bin/gentle-ai /usr/local/bin/engram /usr/local/bin/gitleaks \
+    && chmod 0755 /usr/local/bin/gentle-ai /usr/local/bin/engram /usr/local/bin/gitleaks \
+    && rm /tmp/gentle-ai.tar.gz /tmp/engram.tar.gz /tmp/gitleaks.tar.gz
 
 # Claude Code managed settings: highest precedence, owned by root, read-only for the node user.
 COPY claude/managed-settings.json /etc/claude-code/managed-settings.json

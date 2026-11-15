@@ -11,7 +11,15 @@
       "Edit(//workspace/.devcontainer/**)",
       "Edit(//workspace/.claude/**)",
       "Edit(//workspace/CLAUDE.md)",
-      "Edit(//etc/claude-code/**)"
+      "Edit(//etc/claude-code/**)",
+      "Edit(//workspace/.githooks/**)",
+      "Bash(git commit *--no-verify*)",
+      "Bash(git commit -n *)",
+      "Bash(git commit * -n)",
+      "Bash(git commit * -n *)",
+      "Bash(git config *core.hooksPath*)",
+      "Bash(git -c core.hooksPath*)",
+      "Bash(git * -c core.hooksPath*)"
     ]
   },
   "disableClaudeAiConnectors": true,
