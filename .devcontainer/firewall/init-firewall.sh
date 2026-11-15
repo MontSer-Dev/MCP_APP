@@ -8,6 +8,7 @@
 # - Outbound TCP 5432 only to the "db" service.
 # - DNS: every query is redirected to a local dnsmasq that only answers the approved domains and "db".
 #   Only dnsmasq may reach Docker's embedded DNS, which closes DNS exfiltration to arbitrary domains.
+# - Inbound: only TCP 3000 (mcp-use dev server, published on the host loopback only).
 # - Everything else, inbound and outbound, is dropped or rejected. IPv6 is dropped.
 set -euo pipefail
 
@@ -24,6 +25,7 @@ DNSMASQ_CONF=/etc/dnsmasq-firewall.conf
 DNSMASQ_PID=/run/dnsmasq.pid
 DB_HOST=db
 DB_PORT=5432
+DEV_SERVER_PORT=3000
 READY_FILE=/run/firewall-ready
 
 log() { echo "[firewall] $*"; }
@@ -86,6 +88,8 @@ iptables -P OUTPUT DROP
 
 iptables -A INPUT -i lo -j ACCEPT
 iptables -A INPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+# mcp-use dev server and Inspector (T2, approved). Docker publishes it only on 127.0.0.1 of the host.
+iptables -A INPUT -p tcp --dport "$DEV_SERVER_PORT" -j ACCEPT
 
 # Only dnsmasq may talk to Docker's embedded DNS (must come before the loopback rule).
 iptables -A OUTPUT -d "$DOCKER_DNS" -m owner --uid-owner "$dnsmasq_uid" -j ACCEPT

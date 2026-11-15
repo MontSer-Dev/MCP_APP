@@ -12,6 +12,10 @@ services:
     cap_add:
       - NET_ADMIN
       - NET_RAW
+    ports:
+      # mcp-use dev server and Inspector (T2). Published only on the host loopback; "dev" shares this
+      # network namespace, so the port is declared here. Needs the INPUT rule in init-firewall.sh.
+      - "127.0.0.1:3000:3000"
     security_opt:
       - no-new-privileges:true
     healthcheck:
