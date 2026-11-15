@@ -1,0 +1,17 @@
+# Prettier formats code and JSON only (T3).
+# Documents keep their own format: the plan is a verbatim copy and the task logs are hand-written.
+*.md
+docs/
+odd/
+
+# Security configuration: read-only inside the dev container and changed only with approval.
+.devcontainer/
+.claude/
+
+# Generated files
+package-lock.json
+mcp-env.d.ts
+.mcp-use/
+.vite/
+dist/
+coverage/
