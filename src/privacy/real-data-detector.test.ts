@@ -28,6 +28,7 @@ describe("findRealDataSuspects", () => {
     ["IBAN with a wrong checksum", join("ES00", "2100", "0418", "4502", "0005", "1332")],
     ["card number that fails Luhn", join("4111 ", "1111 ", "1111 ", "1112")],
     ["version number", "2.1.311"],
+    ["npm package with version", "@anthropic-ai/claude-code@2.1.311"],
     ["ISO date", "2026-11-16"],
     ["hexadecimal hash", "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"],
   ])("accepts synthetic data: %s", (_name, value) => {

@@ -66,7 +66,7 @@ function passesLuhn(value: string): boolean {
 const DETECTORS: readonly Detector[] = [
   {
     kind: "email",
-    pattern: /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g,
+    pattern: /[A-Za-z0-9._%+-]+@(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}\b/g,
     isReal: isRealEmailDomain,
   },
   {
@@ -99,4 +99,18 @@ export function findRealDataSuspects(text: string): RealDataSuspect[] {
     }
   }
   return suspects.sort((a, b) => a.index - b.index);
+}
+
+export interface FileSuspect {
+  readonly path: string;
+  readonly line: number;
+  readonly kind: RealDataKind;
+}
+
+export function findSuspectsInFile(path: string, content: string): FileSuspect[] {
+  return content
+    .split("\n")
+    .flatMap((text, i) =>
+      findRealDataSuspects(text).map(({ kind }) => ({ path, line: i + 1, kind })),
+    );
 }
