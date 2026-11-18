@@ -37,6 +37,10 @@ services:
     # No network of its own: all traffic goes through the firewall service's rules.
     network_mode: "service:firewall"
     command: ["sleep", "infinity"]
+    environment:
+      # mcp-use telemetry off (T11): server and Inspector. The Inspector runs in the Windows
+      # browser, outside the firewall, so the firewall alone does not stop it.
+      MCP_USE_ANONYMIZED_TELEMETRY: "false"
     security_opt:
       # No process inside can gain privileges (setuid, sudo). Root access only from the host via `docker exec -u root`.
       - no-new-privileges:true
