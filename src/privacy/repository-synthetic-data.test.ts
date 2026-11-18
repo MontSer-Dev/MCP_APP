@@ -16,7 +16,7 @@ function trackedTextFiles(): { path: string; content: string }[] {
 
 describe("findSuspectsInFile", () => {
   it("reports path, line and kind for each suspect, without the value", () => {
-    const content = join("first line\n", "call ", "612 345 678", " today\n");
+    const content = join("first line\n", "call ", "612 345", " 678", " today\n");
 
     expect(findSuspectsInFile("notes.md", content)).toEqual([
       { path: "notes.md", line: 2, kind: "phone" },
