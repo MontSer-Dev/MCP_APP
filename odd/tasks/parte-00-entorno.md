@@ -70,7 +70,7 @@ Ruta de todas las tareas: en línea (son secuenciales y dependen unas de otras; 
 | T8 | S3, S7 | Plantilla de PR (pruebas, seguridad, UX); skills `revision-seguridad` y `cerrar-parte` (contenido revisado con el usuario) | Las skills se cargan y su contenido está aprobado por el usuario | Seguridad: instrucciones que consume el agente | T5 | hecha (L57–L58): plantilla de PR y skills `revision-seguridad` y `cerrar-parte`, contenido aprobado por el usuario; falta ver `/skills` | — |
 | T9 | S6, S7, S8 | Estructura `docs/` y plantillas vacías V3/V4 (seguridad, privacidad, identidad) | Existen todos los ficheros que nombran S6 y S7 | Bajo | T0 | hecha (L54–L55): 9 plantillas e índice; matriz V4 con los 34 requisitos copiados del plan | `d9682ef` (merge `d37aad8`, PR #8) |
 | T11 | S7 | Telemetría y datos sintéticos: comprobar si mcp-use, su generador, Claude Code y las herramientas del contenedor envían datos de uso, y desactivarlos; comprobación ejecutable de que ejemplos y fixtures solo contienen datos sintéticos | Cada fuente de telemetría documentada con su variable de desactivación verificada; la comprobación de datos sintéticos falla con un dato real simulado y pasa con los ficheros del repo | Privacidad | T2 | pendiente | — |
-| T12 | S5 | Auditoría de dependencias: el aviso alto de `picomatch` (GHSA-fc5q-39xc-vjpf) no tiene versión corregida y bloquea la CI; filtro de `npm audit` con excepciones por aviso que caducan | La CI bloquea todo aviso alto o crítico sin excepción vigente; una excepción vencida o sin uso también bloquea; entrada inválida falla cerrada | Seguridad (CI) | T6 | hecha en su rama (L64), inline | `bf600dd`, `5f67f93`, ciclo 3 |
+| T12 | S5 | Auditoría de dependencias: el aviso alto de `picomatch` (GHSA-fc5q-39xc-vjpf) no tiene versión corregida y bloquea la CI; filtro de `npm audit` con excepciones por aviso que caducan | La CI bloquea todo aviso alto o crítico sin excepción vigente; una excepción vencida o sin uso también bloquea; entrada inválida falla cerrada | Seguridad (CI) | T6 | hecha en su rama (L64), inline | `bf600dd`, `5f67f93`, `66b9481`, `48a83c6`, `fdd97cf`, `d233bc5`, `15485b1` |
 | T10 | S5–S8 | Cierre: verificar cada criterio con evidencia observada | Todos los criterios de S5 con su evidencia | — | T1a–T11 y **bloque B** | pendiente | — |
 
 Notas:
@@ -155,4 +155,10 @@ Decisiones:
   - `mcp-use build` y `typecheck` funcionan con la opción nueva.
   - Contra el informe real: pasa (EXCEPTED). Control negativo en un directorio temporal: sin excepción y con la excepción vencida, sale con código 1.
   - Documentado en `docs/seguridad/excepciones-auditoria.md`.
+  - Revisión Gentle-AI en el contenedor (riesgo, resiliencia y fiabilidad): aprobada y confirmada.
+  - El usuario dijo «Sí, arregla los avisos 1, 2 y 3 antes de entregar»:
+    - **Aviso 2:** el límite de 30 días ahora se aplica en código (`TOO LONG`); RED 3 y GREEN, commit `d233bc5`.
+    - **Avisos 1 y 3:** `decide` se movió a `audit-decision.ts`, así que `audit-gate-cli.ts` siempre ejecuta `main()`, sin guarda `import.meta.main` que pueda fallar abierta, y el log muestra el motivo de cada fallo. Las pruebas ejecutan el script con Node en un directorio temporal. RED 1, GREEN 37/37, commit `15485b1`.
+    - Mutación: sin ejecutar `main()`, fallan las 2 pruebas.
+  - Avisos menores anotados para más adelante: probar `main` por dentro, la fecha en UTC, y que el chequeo de excepciones sin uso cuente también los avisos moderados.
   - Riesgo: item 5 (CI).
