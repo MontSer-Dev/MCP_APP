@@ -1,17 +1,14 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { findSuspectsInFile } from "./real-data-detector.js";
+import { readTextFiles, type TextFile } from "./tracked-files.js";
 
 const join = (...parts: string[]): string => parts.join("");
 
-function trackedTextFiles(): { path: string; content: string }[] {
+function trackedTextFiles(): TextFile[] {
   const listing = execFileSync("git", ["ls-files", "-z"], { encoding: "utf8" });
-  return listing
-    .split("\0")
-    .filter((path) => path !== "")
-    .map((path) => ({ path, content: readFileSync(path, "utf8") }))
-    .filter(({ content }) => !content.includes("\0"));
+  const paths = listing.split("\0").filter((path) => path !== "");
+  return readTextFiles(process.cwd(), paths);
 }
 
 describe("findSuspectsInFile", () => {
