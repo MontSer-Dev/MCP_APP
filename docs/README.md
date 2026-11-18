@@ -11,6 +11,7 @@
 | `privacidad/matriz-proveedores.md` | Proveedores que reciben datos | Parte 2 y Parte 10 |
 | `privacidad/politica-retencion.md` | Plazos de conservación y borrado | Parte 2 y Parte 10 |
 | `privacidad/evaluacion-eipd.md` | Cribado inicial de la evaluación de impacto | Parte 2 y Parte 10 |
+| `privacidad/telemetria.md` | Herramientas que envían datos de uso y cómo se desactiva cada una | Parte 0 (T11); se revisa en la Parte 10 |
 | `identidad/arquitectura-alias.md` | Alias de técnicos (TEC-0001) e identidad por emisor y `subject` | Parte 2 y Parte 10 |
 
 Plan V5, Parte 0: «se crean la estructura de carpetas docs/ y las plantillas vacías de los documentos V3 y V4. Su contenido se elabora en la Parte 2 (diseño) y se completa en la Parte 10, antes de usar datos reales: en las Etapas 1 a 3 los datos son ficticios».
