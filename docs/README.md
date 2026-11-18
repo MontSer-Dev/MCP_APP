@@ -5,6 +5,7 @@
 | `plan/` | Plan V5 (fuente de verdad), copia literal | — |
 | `seguridad/matriz-requisitos-v4.md` | Los 34 requisitos verificables de V4.6 con prueba negativa, evidencia, propietario y puerta | En cada parte; completa en la Parte 10 |
 | `seguridad/matriz-acceso.md` | Usuario × rol × equipo × periodo × finalidad × detalle | Parte 2 y Parte 10 |
+| `seguridad/excepciones-auditoria.md` | Avisos de `npm audit` exceptuados temporalmente, con motivo y caducidad | Cuando se añade, renueva o borra una excepción |
 | `privacidad/clasificacion-datos.md` | Cada dato con su categoría, sensibilidad y si llega al modelo | Parte 2 y Parte 10 |
 | `privacidad/registro-tratamientos.md` | Registro de actividades de tratamiento | Parte 2 y Parte 10 |
 | `privacidad/mapa-flujos-datos.md` | Por dónde viaja cada dato y qué límites cruza | Parte 2 y Parte 10 |

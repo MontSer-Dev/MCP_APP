@@ -1,0 +1,10 @@
+{
+  "exceptions": [
+    {
+      "id": "GHSA-fc5q-39xc-vjpf",
+      "packageName": "picomatch",
+      "reason": "No patched picomatch release exists (all versions up to 4.0.7 affected). Dev and build tooling only; no user-controlled glob patterns. Owner approved, Part 0 log.",
+      "expires": "2026-12-18"
+    }
+  ]
+}
