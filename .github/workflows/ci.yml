@@ -51,8 +51,10 @@ jobs:
       - name: Install exact dependencies
         run: npm ci
 
+      # Same rule as `npm audit --audit-level=high`, plus expiring per-advisory exceptions from
+      # .github/audit-exceptions.json (docs/seguridad/excepciones-auditoria.md).
       - name: Block high and critical advisories
-        run: npm audit --audit-level=high
+        run: node src/security/audit-gate-cli.ts
 
       - name: Formatting
         run: npm run format:check
