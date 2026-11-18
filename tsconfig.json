@@ -14,6 +14,7 @@
     "forceConsistentCasingInFileNames": true,
     "skipLibCheck": true,
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "noUncheckedSideEffectImports": true
   },
   "include": ["index.ts", "src/**/*", "views/**/*", ".mcp-use/**/*.d.ts"],
