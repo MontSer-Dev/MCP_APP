@@ -1,7 +1,7 @@
 // Turns untrusted JSON (the exceptions file and `npm audit --json` output) into validated data for
 // the audit gate. Anything malformed throws, so the gate fails closed instead of passing.
 import { z } from "zod";
-import { type Advisory, type AuditException, SEVERITIES } from "./audit-gate.js";
+import { type Advisory, type AuditException, SEVERITIES } from "./audit-gate.ts";
 
 const GHSA_ID = /^GHSA(?:-[a-z0-9]{4}){3}$/;
 const GHSA_AT_URL_END = /\/(GHSA(?:-[a-z0-9]{4}){3})$/;
