@@ -1,7 +1,7 @@
 // CI gate for npm audit with expiring, per-advisory exceptions (Part 0, deps-audit task).
 // Any high or critical advisory blocks the build unless an exception names that exact advisory
 // and package and has not expired. Expired or unused exceptions also block, so none outlives
-// its reason.
+// its reason, and so does an exception set to expire more than 30 days ahead.
 
 export const SEVERITIES = ["info", "low", "moderate", "high", "critical"] as const;
 
@@ -28,7 +28,15 @@ export interface GateResult {
   readonly excepted: readonly Advisory[];
   readonly expired: readonly AuditException[];
   readonly unused: readonly AuditException[];
+  readonly tooLong: readonly AuditException[];
 }
+
+export const MAX_EXCEPTION_DAYS = 30;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const addDays = (isoDate: string, days: number): string =>
+  new Date(Date.parse(`${isoDate}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
 
 const BLOCKING_SEVERITIES: ReadonlySet<Severity> = new Set(["high", "critical"]);
 
@@ -44,7 +52,11 @@ export function evaluateAudit(
   today: string,
 ): GateResult {
   const serious = advisories.filter((advisory) => BLOCKING_SEVERITIES.has(advisory.severity));
-  const active = exceptions.filter((exception) => isActive(exception, today));
+  const latestExpiry = addDays(today, MAX_EXCEPTION_DAYS);
+  const tooLong = exceptions.filter((exception) => exception.expires > latestExpiry);
+  const active = exceptions.filter(
+    (exception) => isActive(exception, today) && !tooLong.includes(exception),
+  );
   const isExcepted = (advisory: Advisory): boolean => active.some((e) => covers(e, advisory));
 
   const blocking = serious.filter((advisory) => !isExcepted(advisory));
@@ -52,6 +64,6 @@ export function evaluateAudit(
   const expired = exceptions.filter((exception) => !isActive(exception, today));
   const unused = exceptions.filter((exception) => !advisories.some((a) => covers(exception, a)));
 
-  const passed = blocking.length === 0 && expired.length === 0 && unused.length === 0;
-  return { passed, blocking, excepted, expired, unused };
+  const passed = [blocking, expired, unused, tooLong].every((list) => list.length === 0);
+  return { passed, blocking, excepted, expired, unused, tooLong };
 }

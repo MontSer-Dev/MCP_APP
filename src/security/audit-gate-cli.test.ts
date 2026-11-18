@@ -51,6 +51,13 @@ describe("decide", () => {
     expect(decision.messages.join("\n")).toMatch(/EXPIRED .*GHSA-aaaa-bbbb-cccc/);
   });
 
+  it("fails and explains why when an exception lasts more than 30 days", () => {
+    const decision = decide(reportWith("high"), exceptionsFile("2026-12-19"), TODAY);
+
+    expect(decision.exitCode).toBe(1);
+    expect(decision.messages.join("\n")).toMatch(/TOO LONG .*GHSA-aaaa-bbbb-cccc.*30 days/);
+  });
+
   it("fails when an exception no longer matches any advisory", () => {
     const stale = exceptionsFile("2026-12-18", "GHSA-gone-gone-gone");
     const decision = decide(reportWith("moderate"), stale, TODAY);

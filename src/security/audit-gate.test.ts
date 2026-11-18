@@ -57,6 +57,19 @@ describe("evaluateAudit", () => {
     expect(result).toMatchObject({ passed: false, blocking: [advisory()], expired: [old] });
   });
 
+  it("blocks an exception that expires more than 30 days after today", () => {
+    const tooLong = exception({ expires: "2026-12-19" });
+    const result = evaluateAudit([advisory()], [tooLong], TODAY);
+
+    expect(result).toMatchObject({ passed: false, blocking: [advisory()], tooLong: [tooLong] });
+  });
+
+  it("accepts an exception that expires exactly 30 days after today", () => {
+    const result = evaluateAudit([advisory()], [exception({ expires: "2026-12-18" })], TODAY);
+
+    expect(result).toMatchObject({ passed: true, tooLong: [] });
+  });
+
   it("does not apply an exception to another package with the same advisory id", () => {
     const other = advisory({ packageName: "other-glob" });
     const result = evaluateAudit([advisory(), other], [exception()], TODAY);

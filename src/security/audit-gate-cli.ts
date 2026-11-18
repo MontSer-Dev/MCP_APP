@@ -3,7 +3,12 @@
 // .github/audit-exceptions.json; see docs/seguridad/excepciones-auditoria.md.
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { type AuditException, evaluateAudit, type GateResult } from "./audit-gate.ts";
+import {
+  type AuditException,
+  evaluateAudit,
+  type GateResult,
+  MAX_EXCEPTION_DAYS,
+} from "./audit-gate.ts";
 import { parseAuditReport, parseExceptions } from "./audit-input.ts";
 
 export interface GateDecision {
@@ -24,6 +29,10 @@ function describeResult(result: GateResult, exceptions: readonly AuditException[
     ),
     ...result.expired.map((e) => `EXPIRED exception ${e.id} for ${e.packageName} (${e.expires})`),
     ...result.unused.map((e) => `UNUSED exception ${e.id} for ${e.packageName}: remove it`),
+    ...result.tooLong.map(
+      (e) =>
+        `TOO LONG exception ${e.id} for ${e.packageName} (${e.expires}): at most ${String(MAX_EXCEPTION_DAYS)} days`,
+    ),
   ];
 }
 
