@@ -3,7 +3,9 @@
 // and package and has not expired. Expired or unused exceptions also block, so none outlives
 // its reason.
 
-export type Severity = "info" | "low" | "moderate" | "high" | "critical";
+export const SEVERITIES = ["info", "low", "moderate", "high", "critical"] as const;
+
+export type Severity = (typeof SEVERITIES)[number];
 
 export interface Advisory {
   readonly id: string;
