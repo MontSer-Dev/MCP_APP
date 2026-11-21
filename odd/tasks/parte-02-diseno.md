@@ -2,7 +2,7 @@
 
 Objetivo: dejar por escrito la arquitectura, los límites de confianza, las amenazas con su mitigación, la matriz de acceso, los contratos Zod de las cinco herramientas, la estructura de carpetas, los ADR abiertos, los borradores de privacidad y los bocetos de los widgets, antes de programar la lógica. Fuente de verdad: `docs/plan/Plan_MCP_App_V5.md` (sección «Parte 2», anexos V3, V4 y V5), `docs/auditoria-mcp-use.md` y `docs/adr/`.
 Rama: `stacked-to-main` en tres PR: A `parte-02/arquitectura-amenazas` (T1–T3), B (T4–T5), C (T6–T9). Ejecutor de pruebas: Vitest. Paradas tras cada punto (D-2 y prompt de la parte).
-Estado: T1–T3 en `main` (PR #18). T4 aprobada y T5 en revisión, en la rama B `parte-02/contratos` (L10). Siguiente: PR B.
+Estado: T1–T3 en `main` (PR #18). T4 y T5 aprobadas en la rama B `parte-02/contratos` (L10–L12). Siguiente: PR B; después T6 en la rama C.
 
 ## Specs
 
@@ -41,7 +41,7 @@ Ruta de todas las tareas: en línea (secuenciales; sin motivo para delegar escri
 | T2 | S2.2, S5, S6, S7 | `docs/amenazas.md`: STRIDE + OWASP LLM + ampliaciones V3/V4, con todos los campos por amenaza | Revisión del usuario; cada amenaza con parte y prueba | hecho (L4–L5): aprobado | `bf09af0`, `4736c6b` |
 | T3 | S6 (S2) | `docs/seguridad/matriz-acceso.md`: actor × herramienta × recurso × rol × impacto, modelo frente a widget | Revisión del usuario | hecho (L6): aprobada | `eae7aae` |
 | T4 | S2.3, S9 | Contratos Zod de las cinco herramientas (`src/mcp/contracts.ts`), un ciclo TDD por herramienta | Rojo visto, verde, revisión del usuario | hecho (L7–L10): contratos aprobados | `ba97afa`, `f04ec8f`, `a8f710a`, `2b779d3`, `ab96af5` |
-| T5 | S2.4 | Estructura de carpetas y su motivo | Revisión del usuario | pendiente | — |
+| T5 | S2.4 | Estructura de carpetas y su motivo | Revisión del usuario | hecho (L10–L12): aprobada, pruebas en `test/` | `6a47c11`, `dde6459` |
 | T6 | S2.5 | ADR-002 (PostgreSQL y migraciones), ADR-003 (widget), ADR-004 (transporte local) | Revisión del usuario | pendiente | — |
 | T7 | S7, S8 | Borradores de privacidad, PRIV-003 y MCP-002 | Revisión del usuario | pendiente | — |
 | T8 | S3 | Bocetos de los widgets (lista y Etapa 4) | Revisión del usuario | pendiente | — |
@@ -65,3 +65,4 @@ Ruta de todas las tareas: en línea (secuenciales; sin motivo para delegar escri
   - Sin vulnerabilidades ni problemas que requieran al usuario. Falta la revisión de los contratos por el usuario (criterio S4).
 - **L10 (2026-11-21, T4 aprobada y T5, literal):** «Sí, apruebo los contratos, sigue con T5». T5: sección «Estructura de carpetas» en `docs/arquitectura.md` (nombres en inglés por L2): `src/domain`, `src/persistence`, `src/mcp`, `src/security`, `src/privacy`, `src/config`, `src/characterization`, `views/` (donde mcp-use busca las vistas) y `migrations/`; pruebas junto al código, con sufijo `.integration.test.ts` para las que usan PostgreSQL; regla de dependencias del dominio comprobada con una prueba en la Parte 3.
 - **L11 (2026-11-21, T5: pruebas en `test/`, literal):** usuario: «Creo que quedaria más limpio, generar una carpeta de test, y ahi meterlas pruebas. Y así, estar separado del proyecto final.» Comprobado antes de responder: `mcp-use build` ya dejaba fuera las pruebas (salida de un solo `index.js`, 0 ficheros de prueba). Se presentaron las dos opciones con sus ventajas y el coste de mover. Decisión: «Pásalas todas a una carpeta test/». Hecho como tarea solo de movimiento: un script (desechable, en `.bundles/`) movió con `git mv` los 26 ficheros (todos los `*.test.ts` de `src/` y la carpeta `src/characterization/` con su `harness.ts`) a la misma ruta bajo `test/` y recalculó las rutas relativas de `import` y `new URL(...)` en 12 de ellos; `tsconfig.json` incluye `test/**/*`. Antes y después: 25 ficheros y 192 pruebas en verde; `lint`, `typecheck`, `format:check` y `mcp-use build` limpios (0 pruebas en la construcción); filtro de auditoría en verde. Referencias actualizadas en el ADR-001, el informe de auditoría, el modelo de amenazas, la telemetría, la matriz V4 y `docs/arquitectura.md`; el comentario de `mcp004-tool-shadowing.test.ts` se tradujo al español al corregir su ruta (S9). `src/security/tool-catalog.json` se queda en `src/`: es el catálogo revisado, no una prueba.
+- **L12 (2026-11-21, T5 aprobada, literal):** «Sí, apruebo la estructura, sigue». PR B lista con T4 y T5.
