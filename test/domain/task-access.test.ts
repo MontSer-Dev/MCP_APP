@@ -122,3 +122,29 @@ describe("POL-001: si la política deniega, no se toca nada", () => {
     expect(repository.snapshot()).toEqual([]);
   });
 });
+
+describe("una escritura no se aplica sobre una tarea que ya no está activa (R1-001)", () => {
+  // Simula la carrera: la tarea se encontró activa, pero se borra antes de guardar el cambio.
+  class RepositorioConBorradoConcurrente extends InMemoryTaskRepository {
+    override async findActiveById(id: string, ownerId: string) {
+      const task = await super.findActiveById(id, ownerId);
+      if (task !== null) await super.update({ ...task, deletedAt: DESPUES });
+      return task;
+    }
+  }
+
+  it("completar una tarea borrada a la vez responde «no encontrada» y no la resucita", async () => {
+    const repository = new RepositorioConBorradoConcurrente();
+    const service = createTaskService({
+      authorizer: ownerOnlyPolicy,
+      repository,
+      now: () => AHORA,
+    });
+    const tarea = await service.createTask(PEPE, { title: "Tarea" });
+
+    await expect(service.setStatus(PEPE, tarea.id, "completada")).rejects.toMatchObject({
+      code: "no_encontrada",
+    });
+    expect(repository.snapshot()).toEqual([{ ...tarea, deletedAt: DESPUES }]);
+  });
+});

@@ -5,8 +5,10 @@ import { type Task, type TaskFilters, type TaskPage } from "./task.ts";
 
 export interface TaskRepository {
   insert(task: Task): Promise<void>;
-  // Guarda los cambios de una tarea existente del mismo propietario (task.ownerId).
-  update(task: Task): Promise<void>;
+  // Guarda los cambios solo si la tarea sigue activa (no borrada) y es del mismo propietario
+  // (task.ownerId). Devuelve si se aplicó: así una escritura nunca resucita una tarea borrada a la vez
+  // (R1-001 de la revisión de la PR A).
+  update(task: Task): Promise<boolean>;
   // La tarea con ese id si es del propietario y no está borrada; si no, null.
   findActiveById(id: string, ownerId: string): Promise<Task | null>;
   // Tareas no borradas del propietario: es lo que cuenta para el límite de 500.

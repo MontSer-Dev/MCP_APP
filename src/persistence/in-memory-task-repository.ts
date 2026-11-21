@@ -11,10 +11,12 @@ export class InMemoryTaskRepository implements TaskRepository {
     return Promise.resolve();
   }
 
-  update(task: Task): Promise<void> {
+  update(task: Task): Promise<boolean> {
     const stored = this.#tasks.get(task.id);
-    if (stored?.ownerId === task.ownerId) this.#tasks.set(task.id, task);
-    return Promise.resolve();
+    if (stored?.ownerId !== task.ownerId || stored.deletedAt !== null)
+      return Promise.resolve(false);
+    this.#tasks.set(task.id, task);
+    return Promise.resolve(true);
   }
 
   findActiveById(id: string, ownerId: string): Promise<Task | null> {

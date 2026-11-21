@@ -55,8 +55,9 @@ export function createTaskService(deps: TaskServiceDeps) {
     return task;
   }
 
+  // Si la tarea dejó de estar activa entre la búsqueda y el guardado, la escritura no se aplica.
   async function save(task: Task): Promise<Task> {
-    await deps.repository.update(task);
+    if (!(await deps.repository.update(task))) throw notFound();
     return task;
   }
 
