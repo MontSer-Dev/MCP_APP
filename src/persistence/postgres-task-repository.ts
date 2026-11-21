@@ -11,7 +11,7 @@ import {
   type TaskFilters,
   type TaskPage,
 } from "../domain/task.ts";
-import { type TaskRepository } from "../domain/task-repository.ts";
+import { assertPageLimit, type TaskRepository } from "../domain/task-repository.ts";
 
 interface TaskRow {
   id: string;
@@ -41,10 +41,10 @@ const toTask = (row: TaskRow): Task => ({
 });
 
 export class PostgresTaskRepository implements TaskRepository {
-  readonly #pool: Pick<pg.Pool, "query">;
+  readonly #pool: Pick<pg.Pool, "query" | "connect">;
 
-  // Solo necesita poder enviar consultas: así las pruebas pueden inspeccionarlas (POL-005).
-  constructor(pool: Pick<pg.Pool, "query">) {
+  // Solo necesita enviar consultas y abrir transacciones: así las pruebas pueden inspeccionarlas (POL-005).
+  constructor(pool: Pick<pg.Pool, "query" | "connect">) {
     this.#pool = pool;
   }
 
@@ -65,6 +65,61 @@ export class PostgresTaskRepository implements TaskRepository {
         task.deletedAt,
       ],
     );
+  }
+
+  // Contar e insertar en una sola transacción, con un bloqueo por propietario (C12): las altas simultáneas
+  // del mismo propietario esperan en fila y la segunda ya ve la primera; las de propietarios distintos no
+  // se esperan entre sí. El bloqueo se suelta solo al terminar la transacción.
+  async insertWithinLimit(task: Task, max: number): Promise<boolean> {
+    const client = await this.#pool.connect();
+    try {
+      const inserted = await this.#insertWithinLimitIn(client, task, max);
+      client.release();
+      return inserted;
+    } catch (error) {
+      // Si también falla el ROLLBACK (conexión perdida), la conexión se descarta en vez de volver al pool,
+      // y el error que llega es el original, no el del ROLLBACK (revisión de la PR C).
+      const rolledBack = await client.query("ROLLBACK").then(
+        () => true,
+        () => false,
+      );
+      client.release(rolledBack ? undefined : true);
+      throw error;
+    }
+  }
+
+  // Pasos de la transacción; quien la llama decide qué hacer con la conexión si algo falla.
+  async #insertWithinLimitIn(client: pg.PoolClient, task: Task, max: number): Promise<boolean> {
+    await client.query("BEGIN");
+    await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))", [
+      task.ownerId,
+    ]);
+    const { rows } = await client.query<{ count: number }>(
+      "SELECT count(*)::int AS count FROM app.tasks WHERE owner_id = $1 AND deleted_at IS NULL",
+      [task.ownerId],
+    );
+    if ((rows[0]?.count ?? 0) >= max) {
+      await client.query("ROLLBACK");
+      return false;
+    }
+    await client.query(
+      `INSERT INTO app.tasks (id, owner_id, title, description, priority, status, due_date, created_at, updated_at, deleted_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+      [
+        task.id,
+        task.ownerId,
+        task.title,
+        task.description,
+        task.priority,
+        task.status,
+        task.dueDate,
+        task.createdAt,
+        task.updatedAt,
+        task.deletedAt,
+      ],
+    );
+    await client.query("COMMIT");
+    return true;
   }
 
   // Solo se aplica sobre una tarea activa del mismo propietario: nunca resucita una borrada (R1-001).
@@ -108,6 +163,7 @@ export class PostgresTaskRepository implements TaskRepository {
 
   // El total se calcula antes del LIMIT con una función de ventana: una sola consulta.
   async findActiveByOwner(ownerId: string, filters: TaskFilters, limit: number): Promise<TaskPage> {
+    assertPageLimit(limit);
     const { rows } = await this.#pool.query<TaskRow & { total: number }>(
       `SELECT id, owner_id, title, description, priority, status, due_date::text AS due_date, created_at, updated_at, deleted_at,
          count(*) OVER ()::int AS total

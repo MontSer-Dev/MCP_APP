@@ -24,8 +24,9 @@ let migrator: pg.Pool;
 let registro: Registro[];
 
 // Envuelve el pool real: deja pasar cada consulta y anota su texto y cuántas filas devolvió.
-function poolQueRegistra(real: pg.Pool): Pick<pg.Pool, "query"> {
+function poolQueRegistra(real: pg.Pool): Pick<pg.Pool, "query" | "connect"> {
   return {
+    connect: (() => real.connect()) as pg.Pool["connect"],
     query: (async (text: string, values?: unknown[]) => {
       const result = await real.query(text, values);
       registro.push({ text, rowsReturned: result.rows.length });

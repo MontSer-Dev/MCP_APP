@@ -1,7 +1,7 @@
 // Repositorio de tareas en memoria, para pruebas rápidas (Parte 3). Implementa el mismo puerto que el
 // repositorio PostgreSQL (C7) y debe pasar la misma batería de pruebas.
 import { type Task, type TaskFilters, type TaskPage } from "../domain/task.ts";
-import { type TaskRepository } from "../domain/task-repository.ts";
+import { assertPageLimit, type TaskRepository } from "../domain/task-repository.ts";
 
 export class InMemoryTaskRepository implements TaskRepository {
   readonly #tasks = new Map<string, Task>();
@@ -9,6 +9,17 @@ export class InMemoryTaskRepository implements TaskRepository {
   insert(task: Task): Promise<void> {
     this.#tasks.set(task.id, task);
     return Promise.resolve();
+  }
+
+  // En memoria contar e insertar ya es atómico: JavaScript ejecuta este método sin interrupciones.
+  insertWithinLimit(task: Task, max: number): Promise<boolean> {
+    let active = 0;
+    for (const stored of this.#tasks.values()) {
+      if (stored.ownerId === task.ownerId && stored.deletedAt === null) active++;
+    }
+    if (active >= max) return Promise.resolve(false);
+    this.#tasks.set(task.id, task);
+    return Promise.resolve(true);
   }
 
   update(task: Task): Promise<boolean> {
@@ -33,6 +44,12 @@ export class InMemoryTaskRepository implements TaskRepository {
   }
 
   findActiveByOwner(ownerId: string, filters: TaskFilters, limit: number): Promise<TaskPage> {
+    // El error llega como promesa rechazada, igual que en PostgreSQL (este método no es async).
+    try {
+      assertPageLimit(limit);
+    } catch (error) {
+      return Promise.reject(error instanceof Error ? error : new Error(String(error)));
+    }
     // Mismo orden que PostgreSQL: por fecha de creación y, a igualdad, por id.
     const matching = [...this.#tasks.values()]
       .filter(

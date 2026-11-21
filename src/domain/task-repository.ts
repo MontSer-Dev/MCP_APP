@@ -5,6 +5,9 @@ import { type Task, type TaskFilters, type TaskPage } from "./task.ts";
 
 export interface TaskRepository {
   insert(task: Task): Promise<void>;
+  // Inserta solo si el propietario tiene menos de `max` tareas activas, de forma atómica: dos altas
+  // simultáneas no pueden superar el límite (C12). Devuelve si insertó.
+  insertWithinLimit(task: Task, max: number): Promise<boolean>;
   // Guarda los cambios solo si la tarea sigue activa (no borrada) y es del mismo propietario
   // (task.ownerId). Devuelve si se aplicó: así una escritura nunca resucita una tarea borrada a la vez
   // (R1-001 de la revisión de la PR A).
@@ -15,4 +18,12 @@ export interface TaskRepository {
   countActiveByOwner(ownerId: string): Promise<number>;
   // Propietario, no borradas, filtros y tope.
   findActiveByOwner(ownerId: string, filters: TaskFilters, limit: number): Promise<TaskPage>;
+}
+
+// Aviso R3-001 de la revisión de la PR B: con un tope menor que 1 la página vendría vacía y el total no
+// sería fiable. Lo comprueban las dos implementaciones del puerto.
+export function assertPageLimit(limit: number): void {
+  if (!Number.isInteger(limit) || limit < 1) {
+    throw new Error("El tope de página debe ser un entero mayor que 0.");
+  }
 }

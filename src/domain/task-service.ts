@@ -67,11 +67,6 @@ export function createTaskService(deps: TaskServiceDeps) {
     async createTask(subject: string, input: NewTaskInput): Promise<Task> {
       const ownerId = scope(subject, "crear");
       const fields = validNewTask(input);
-      // Límite de tareas por propietario (AM-08, AM-14). En PostgreSQL, la cuenta y el alta van en la
-      // misma transacción para que dos altas simultáneas no lo superen (C12).
-      if ((await deps.repository.countActiveByOwner(ownerId)) >= MAX_TASKS_PER_OWNER) {
-        throw new DomainError("limite_alcanzado", "Has llegado al máximo de 500 tareas.");
-      }
       const createdAt = now();
       const task: Task = {
         ...fields,
@@ -82,7 +77,11 @@ export function createTaskService(deps: TaskServiceDeps) {
         updatedAt: createdAt,
         deletedAt: null,
       };
-      await deps.repository.insert(task);
+      // Límite de tareas por propietario (AM-08, AM-14): contar e insertar es una sola operación atómica
+      // del repositorio, así que dos altas simultáneas no pueden superarlo (C12).
+      if (!(await deps.repository.insertWithinLimit(task, MAX_TASKS_PER_OWNER))) {
+        throw new DomainError("limite_alcanzado", "Has llegado al máximo de 500 tareas.");
+      }
       return task;
     },
 
