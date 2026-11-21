@@ -74,3 +74,28 @@ describe("prueba 1: crear una tarea válida", () => {
     expect(tarea.createdAt.getTime()).toBeGreaterThanOrEqual(antes);
   });
 });
+
+describe("prueba 2: el título", () => {
+  it.each([
+    ["vacío", ""],
+    ["solo con espacios", "   "],
+    ["de más de 120 caracteres", "a".repeat(121)],
+  ])("rechaza un título %s y no guarda nada", async (_caso, title) => {
+    const { repository, service } = servicioDePrueba();
+
+    await expect(service.createTask(PEPE, { title })).rejects.toMatchObject({
+      code: "entrada_invalida",
+    });
+    expect(repository.snapshot()).toEqual([]);
+  });
+
+  it("acepta un título de 120 caracteres y lo guarda sin los espacios de los extremos", async () => {
+    const { service } = servicioDePrueba();
+
+    const largo = await service.createTask(PEPE, { title: "a".repeat(120) });
+    const conEspacios = await service.createTask(PEPE, { title: "  Comprar pan  " });
+
+    expect(largo.title).toHaveLength(120);
+    expect(conEspacios.title).toBe("Comprar pan");
+  });
+});
