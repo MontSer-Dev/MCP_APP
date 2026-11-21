@@ -1,6 +1,6 @@
 # ADR-004: Transporte en local
 
-- **Estado:** Propuesto. Pendiente de revisión del responsable del proyecto.
+- **Estado:** Aceptado el 2026-11-21 por el responsable del proyecto («Sí, apruebo los tres ADR»).
 - **Fecha:** 2026-11-21.
 - **Origen (Plan V5, Parte 2):** «Escribir los ADR de las decisiones abiertas: […] y transporte en local (stdio o HTTP)». Prompt: «compara al menos dos alternativas con ventajas, inconvenientes e implicaciones de seguridad».
 
