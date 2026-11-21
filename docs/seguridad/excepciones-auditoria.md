@@ -15,9 +15,13 @@ Hay una sola vía de escape: una excepción en `.github/audit-exceptions.json`. 
 
 ## Excepciones vigentes
 
-| Aviso | Paquete | Motivo | Caduca |
-| ----- | ------- | ------ | ------ |
-| [GHSA-fc5q-39xc-vjpf](https://github.com/advisories/GHSA-fc5q-39xc-vjpf) | `picomatch` | ReDoS sin parche: todas las versiones hasta la 4.0.7 están afectadas. Solo lo usan herramientas de desarrollo y build (`vitest`, `vite`, `lint-staged`, CLI de `mcp-use`). El proyecto no pasa patrones de búsqueda controlados por usuarios. | 2026-12-18 |
+Ninguna.
+
+## Excepciones retiradas
+
+| Aviso | Paquete | Vigencia | Motivo de la retirada |
+| ----- | ------- | -------- | --------------------- |
+| [GHSA-fc5q-39xc-vjpf](https://github.com/advisories/GHSA-fc5q-39xc-vjpf) | `picomatch` | 2026-11-18 a 2026-11-21 | GitHub retiró el aviso el 2026-11-18 («Withdrawn Advisory»). `npm audit` dejó de mostrarlo y la CI marcó la excepción como sin uso (`UNUSED`). Se borró en la T13 de la Parte 0. |
 
 ## Cuando caduque una excepción
 
