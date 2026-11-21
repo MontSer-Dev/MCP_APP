@@ -33,13 +33,16 @@ export class InMemoryTaskRepository implements TaskRepository {
   }
 
   findActiveByOwner(ownerId: string, filters: TaskFilters, limit: number): Promise<TaskPage> {
-    const matching = [...this.#tasks.values()].filter(
-      (task) =>
-        task.ownerId === ownerId &&
-        task.deletedAt === null &&
-        (filters.status === undefined || task.status === filters.status) &&
-        (filters.priority === undefined || task.priority === filters.priority),
-    );
+    // Mismo orden que PostgreSQL: por fecha de creación y, a igualdad, por id.
+    const matching = [...this.#tasks.values()]
+      .filter(
+        (task) =>
+          task.ownerId === ownerId &&
+          task.deletedAt === null &&
+          (filters.status === undefined || task.status === filters.status) &&
+          (filters.priority === undefined || task.priority === filters.priority),
+      )
+      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id));
     return Promise.resolve({ tasks: matching.slice(0, limit), total: matching.length });
   }
 
