@@ -60,6 +60,36 @@ export async function send(
   return { status: response.status, headers: response.headers, body: await response.text() };
 }
 
+// A stateless 2026-07-28 JSON-RPC call. The transport requires Mcp-Method, and Mcp-Name for calls
+// that target a named tool or resource (tools/call name, resources/read uri).
+export async function callModern(
+  server: MCPServer,
+  method: string,
+  params: Record<string, unknown> = {},
+  name?: string,
+): Promise<{ status: number; message: Record<string, unknown> }> {
+  const response = await send(server, {
+    headers: {
+      "mcp-protocol-version": "2026-07-28",
+      "mcp-method": method,
+      ...(name === undefined ? {} : { "mcp-name": name }),
+    },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method,
+      params: {
+        ...params,
+        _meta: {
+          "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+          "io.modelcontextprotocol/clientCapabilities": {},
+        },
+      },
+    }),
+  });
+  return { status: response.status, message: JSON.parse(response.body) as Record<string, unknown> };
+}
+
 // Real HTTP over a socket, so the Host header can be chosen (fetch does not allow setting it).
 export function postOverSocket(
   host: string,
