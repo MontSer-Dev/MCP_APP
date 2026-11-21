@@ -2,7 +2,7 @@
 
 **Origen (Plan V5, Parte 2):** «se bocetan los widgets (lista de tareas y, para la Etapa 4, «Mi trabajo», «Mi equipo», «Catálogos», «Periodos» e informe) y se revisan contigo antes de programarlos». Criterio UX de la Parte 2: «Bocetos de los widgets revisados y aprobados por ti».
 
-**Estado:** bocetos de la Parte 2, pendientes de revisión del responsable del proyecto. Son esquemas de contenido y comportamiento, no diseño visual: el aspecto final adopta el tema del host (principio 5).
+**Estado:** bocetos de la Parte 2, aprobados por el responsable del proyecto el 2026-11-21 («Sí, apruebo los bocetos con la opción A»). Son esquemas de contenido y comportamiento, no diseño visual: el aspecto final adopta el tema del host (principio 5).
 
 **Datos:** todos los ejemplos son ficticios.
 
@@ -190,9 +190,11 @@ Asistente:  He generado el informe de noviembre de tu equipo: 112 h en
 - El Excel tiene el mismo aspecto que el actual (criterio de la Parte 13) y muestra el nombre visible y el alias (D3).
 - **Pedirlo en una frase o un clic** (criterio de la Parte 13).
 
-## Punto a decidir
+## Decisión: sin «Deshacer» tras borrar
 
-El borrado de tareas es **lógico y reversible durante 30 días** (AM-11 y `politica-retencion.md`), pero en estos bocetos el widget no ofrece «Deshacer» tras borrar: la recuperación queda para Administración. Las dos opciones:
+El borrado de tareas es **lógico y reversible durante 30 días** (AM-11 y `politica-retencion.md`). Se estudiaron dos opciones:
 
-- **A (bocetos actuales):** confirmación antes de borrar, sin «Deshacer». Encaja con el catálogo del plan («Solo App, con confirmación») y no añade herramientas.
-- **B:** confirmación y además «Deshacer» durante unos segundos. Necesita una herramienta nueva de restaurar, que no está en el catálogo de cinco herramientas.
+- **A:** confirmación antes de borrar, sin «Deshacer»; la recuperación queda para Administración. Encaja con el catálogo del plan («Solo App, con confirmación») y no añade herramientas.
+- **B:** confirmación y además «Deshacer» durante unos segundos, con una herramienta nueva de restaurar fuera del catálogo.
+
+**Decisión del responsable: A.** La confirmación cubre el error y no se amplía la superficie con una sexta herramienta.
