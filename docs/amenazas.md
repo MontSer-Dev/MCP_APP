@@ -279,9 +279,10 @@ Qué dato puede circular por dónde. El modelo y el host ven todo lo que el serv
   - mínimo de herramientas visibles para el modelo (solo listar, crear y completar);
   - una tarea por llamada;
   - límite de 500 tareas y de peticiones por minuto;
+  - **límite de escrituras por persona**, más estricto que el general: del orden de 20 escrituras por minuto y un tope diario, con valores exactos fijados en la Parte 6 (decisión del responsable, L4);
   - completar es reversible.
 - **Parte:** 3, 5 y 6.
-- **Prueba de abuso:** Parte 3, prueba 4 (la 501 se rechaza); Parte 6, prueba 6 (429).
+- **Prueba de abuso:** Parte 3, prueba 4 (la 501 se rechaza); Parte 6, prueba 6 (429); prueba nueva en la Parte 6: superar el límite de escrituras por persona devuelve 429, aunque el límite general no se haya alcanzado.
 - **Riesgo residual:** cambios reversibles dentro del límite. **Pendiente de aceptación.**
 
 ### AM-15. Tool poisoning desde otro servidor MCP (MCP-001)
@@ -297,7 +298,8 @@ Qué dato puede circular por dónde. El modelo y el host ven todo lo que el serv
   - autorización por usuario en cada llamada;
   - el modelo no puede editar ni borrar;
   - contenido no fiable delimitado;
-  - el servidor no confía en `clientInfo`, que se declara sin comprobar (Parte 1).
+  - el servidor no confía en `clientInfo`, que se declara sin comprobar (Parte 1);
+  - **regla de uso** RU-1 (ver «Reglas de uso»): no conectar en la misma conversación servidores MCP de origen desconocido.
 - **Parte:** 5 y 9.
 - **Prueba de abuso:** Parte 5, prueba 7; Parte 9, tarea 3 (flujo completo en Claude con varios servidores).
 - **Riesgo residual:** cómo combina el host las listas y salidas de varios servidores no es controlable (Parte 1). **Pendiente de aceptación.**
@@ -330,10 +332,10 @@ Qué dato puede circular por dónde. El modelo y el host ven todo lo que el serv
 - **Efecto observable:** cambia el comportamiento o la descripción de una herramienta.
 - **Mitigación:**
   - catálogo revisado `src/security/tool-catalog.json` con su prueba (implementado en la Parte 1);
-  - función de registro propia que rechace nombres repetidos (Parte 4);
-  - entre servidores, depende del host.
+  - función de registro propia que rechace nombres repetidos: con un nombre repetido el servidor no arranca (Parte 4; decisión del responsable, L4). Elimina el caso interno;
+  - entre servidores, depende del host; RU-1 reduce la exposición.
 - **Parte:** 1, 4 y 9.
-- **Prueba de abuso:** `src/security/tool-catalog.test.ts` (falla ante cualquier cambio); prueba de registro duplicado (Parte 4).
+- **Prueba de abuso:** `src/security/tool-catalog.test.ts` (falla ante cualquier cambio); prueba de registro duplicado en la Parte 4 (registrar dos veces un nombre lanza un error y el servidor no se monta).
 - **Riesgo residual:** colisiones de nombres entre servidores en el host. **Pendiente de aceptación.**
 
 ### AM-18. Rug pull: cambio silencioso de nombres o descripciones
@@ -457,6 +459,12 @@ Qué dato puede circular por dónde. El modelo y el host ven todo lo que el serv
 - **Parte:** 4.
 - **Prueba de abuso:** Parte 4, prueba 7 (manual en el host de pruebas y en Claude Desktop); pruebas de contrato de salida (T4).
 - **Riesgo residual:** comportamiento de cada host (Parte 1, no verificado).
+
+## Reglas de uso
+
+Medidas operativas que el código no puede imponer. Se incluyen en la guía de uso de la Parte 9 (runbooks) y se recuerdan en la documentación para quien use la App.
+
+- **RU-1 (AM-15, AM-21):** no conectar en la misma conversación servidores MCP de origen desconocido o no revisado. El texto que devuelva otro servidor puede dirigir al modelo contra nuestras herramientas, y lo que el modelo ya ha leído puede acabar en ese otro servidor.
 
 ## Decisión que este modelo propone para T4
 
