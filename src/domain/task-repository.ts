@@ -16,3 +16,11 @@ export interface TaskRepository {
   // Propietario, no borradas, filtros y tope.
   findActiveByOwner(ownerId: string, filters: TaskFilters, limit: number): Promise<TaskPage>;
 }
+
+// Aviso R3-001 de la revisión de la PR B: con un tope menor que 1 la página vendría vacía y el total no
+// sería fiable. Lo comprueban las dos implementaciones del puerto.
+export function assertPageLimit(limit: number): void {
+  if (!Number.isInteger(limit) || limit < 1) {
+    throw new Error("El tope de página debe ser un entero mayor que 0.");
+  }
+}

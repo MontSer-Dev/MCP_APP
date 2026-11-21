@@ -107,6 +107,11 @@ export function describeTaskRepositoryContract(
       expect(await repo.countActiveByOwner(PEPE)).toBe(2);
     });
 
+    // Aviso R3-001 de la revisión de la PR B: con un tope menor que 1 el total no sería fiable.
+    it("rechaza un tope de página menor que 1", async () => {
+      await expect(repo.findActiveByOwner(PEPE, {}, 0)).rejects.toThrow(/tope/);
+    });
+
     it("lista las activas del propietario con filtros, en orden de creación, con tope y total", async () => {
       const a = tarea({ priority: "alta" });
       const b = tarea({ priority: "baja" });

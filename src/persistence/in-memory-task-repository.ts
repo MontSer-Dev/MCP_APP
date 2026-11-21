@@ -1,7 +1,7 @@
 // Repositorio de tareas en memoria, para pruebas rápidas (Parte 3). Implementa el mismo puerto que el
 // repositorio PostgreSQL (C7) y debe pasar la misma batería de pruebas.
 import { type Task, type TaskFilters, type TaskPage } from "../domain/task.ts";
-import { type TaskRepository } from "../domain/task-repository.ts";
+import { assertPageLimit, type TaskRepository } from "../domain/task-repository.ts";
 
 export class InMemoryTaskRepository implements TaskRepository {
   readonly #tasks = new Map<string, Task>();
@@ -33,6 +33,12 @@ export class InMemoryTaskRepository implements TaskRepository {
   }
 
   findActiveByOwner(ownerId: string, filters: TaskFilters, limit: number): Promise<TaskPage> {
+    // El error llega como promesa rechazada, igual que en PostgreSQL (este método no es async).
+    try {
+      assertPageLimit(limit);
+    } catch (error) {
+      return Promise.reject(error instanceof Error ? error : new Error(String(error)));
+    }
     // Mismo orden que PostgreSQL: por fecha de creación y, a igualdad, por id.
     const matching = [...this.#tasks.values()]
       .filter(

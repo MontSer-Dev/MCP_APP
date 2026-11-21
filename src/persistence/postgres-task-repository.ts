@@ -11,7 +11,7 @@ import {
   type TaskFilters,
   type TaskPage,
 } from "../domain/task.ts";
-import { type TaskRepository } from "../domain/task-repository.ts";
+import { assertPageLimit, type TaskRepository } from "../domain/task-repository.ts";
 
 interface TaskRow {
   id: string;
@@ -108,6 +108,7 @@ export class PostgresTaskRepository implements TaskRepository {
 
   // El total se calcula antes del LIMIT con una función de ventana: una sola consulta.
   async findActiveByOwner(ownerId: string, filters: TaskFilters, limit: number): Promise<TaskPage> {
+    assertPageLimit(limit);
     const { rows } = await this.#pool.query<TaskRow & { total: number }>(
       `SELECT id, owner_id, title, description, priority, status, due_date::text AS due_date, created_at, updated_at, deleted_at,
          count(*) OVER ()::int AS total
