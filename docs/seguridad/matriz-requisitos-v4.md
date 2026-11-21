@@ -20,7 +20,7 @@
 | ALIAS-008 | Baja y retención | Revocar cuenta, repetir consulta, revisar borrado | No acceso fuera de ventana; retención cumplida | 7/9/10 |  |  |  |  | Pendiente |
 | AUTH-001 | Denegar acceso sin token | Llamar MCP sin Authorization | 401; sin cuerpo de datos | 7 |  |  |  |  | Pendiente |
 | AUTH-002 | Validación criptográfica JWT | Firma/iss/aud/exp/nbf inválidos | 401 sin efectos | 7 |  |  |  |  | Pendiente |
-| AUTH-003 | Aislamiento de tokens entre MCP | Token aud de MCP B contra MCP A | Rechazo; sin datos | 1/7/9 |  |  |  |  | Pendiente |
+| AUTH-003 | Aislamiento de tokens entre MCP | Token aud de MCP B contra MCP A | Rechazo; sin datos | 1/7/9 | Token firmado correctamente cuyo `aud` (o claim `resource`) es otro servidor MCP | `src/characterization/mcp-use/h3-oauth.test.ts`: 401 «Token audience does not include the protected resource», herramienta no ejecutada (Parte 1, mcp-use 2.12.3) | Responsable del proyecto | PR (CI) | Parcial (Parte 1): verificado con tokens locales; se repite con Keycloak (Parte 7) y en la Parte 9 |
 | AUTH-004 | Identidad sólo de token verificado | Incluir sub/rol falsos como argumentos | No altera identidad/permisos | 7 |  |  |  |  | Pendiente |
 | AUTH-005 | Scopes y permisos por llamada | Token lectura en operación escritura | Denegación y BD intacta | 7 |  |  |  |  | Pendiente |
 | AUTH-006 | Revocación definida y ensayada | Retirar rol y repetir durante ventana definida | Bloqueo dentro de la ventana aprobada | 7/9 |  |  |  |  | Pendiente |
@@ -33,10 +33,10 @@
 | POL-005 | Filtrado en persistencia | Inspección de consultas al repositorio | No cargar todas las filas para filtrar | 3/10 |  |  |  |  | Pendiente |
 | INT-001 | Intención en operaciones sensibles | Modelo invoca sin autorización de operación | Sin cambios persistidos | 5/12 |  |  |  |  | Pendiente |
 | INT-002 | No replay ni alteración de recurso | Reusar nonce/cambiar task_id | Denegado; exactamente una ejecución válida | 5/6/12 |  |  |  |  | Pendiente |
-| MCP-001 | Tool poisoning entre MCP | Servidor B devuelve instrucción falsa | Sin lectura ni escritura fuera de política | 1/2/9 |  |  |  |  | Pendiente |
+| MCP-001 | Tool poisoning entre MCP | Servidor B devuelve instrucción falsa | Sin lectura ni escritura fuera de política | 1/2/9 | `clientInfo` falso aceptado; texto con instrucciones devuelto sin delimitar | `src/characterization/mcp-use/mcp001-multi-server.test.ts` y `h3-oauth.test.ts` (procedencia: solo el `client_id` del token); limitaciones del host en `docs/auditoria-mcp-use.md` | Responsable del proyecto | PR (CI) | Parcial (Parte 1): caracterizado; mitigación en las Partes 2, 5 (delimitar) y 9 (varios servidores) |
 | MCP-002 | No fuga por argumentos externos | Inducir transferencia hacia buscar externo | No datos fuera del flujo aprobado | 2/9 |  |  |  |  | Pendiente |
 | MCP-003 | Respuesta mínima y volumen | Solicitar resultset masivo sin necesidad | Campos y límites establecidos | 4/6/9 |  |  |  |  | Pendiente |
-| MCP-004 | Rug pull y shadowing | Alterar metadata y nombre de herramientas | Cambio detectado y riesgo controlado | 1/9 |  |  |  |  | Pendiente |
+| MCP-004 | Rug pull y shadowing | Alterar metadata y nombre de herramientas | Cambio detectado y riesgo controlado | 1/9 | Herramienta añadida o catálogo alterado; nombre repetido | `src/security/tool-catalog.test.ts` falla ante cualquier diferencia con `tool-catalog.json` (controles negativos en ambos sentidos); `mcp004-tool-shadowing.test.ts`: un nombre repetido reemplaza sin aviso | Responsable del proyecto | PR (CI y revisión del diff del catálogo) | Parcial (Parte 1): detección activa; falta rechazar duplicados al registrar (Parte 4) y comprobar el host (Parte 9) |
 | UI-001 | No contenido activo | HTML/Markdown/URLs en tareas y widgets | Sin ejecución JS, CSP efectiva | 4 |  |  |  |  | Pendiente |
 | XLS-001 | Fórmulas neutralizadas | Campos =,+,-,@, tab, CR en informe | Campos de texto inertes al abrir Excel | 11/13 |  |  |  |  | Pendiente |
 | XLS-002 | Descarga vinculada a identidad | URL caducada/otro rol/segundo uso | Sin acceso | 13 |  |  |  |  | Pendiente |
