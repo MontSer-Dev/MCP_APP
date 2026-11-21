@@ -11,6 +11,17 @@ export class InMemoryTaskRepository implements TaskRepository {
     return Promise.resolve();
   }
 
+  update(task: Task): Promise<void> {
+    const stored = this.#tasks.get(task.id);
+    if (stored?.ownerId === task.ownerId) this.#tasks.set(task.id, task);
+    return Promise.resolve();
+  }
+
+  findActiveById(id: string, ownerId: string): Promise<Task | null> {
+    const task = this.#tasks.get(id);
+    return Promise.resolve(task?.ownerId === ownerId && task.deletedAt === null ? task : null);
+  }
+
   countActiveByOwner(ownerId: string): Promise<number> {
     let count = 0;
     for (const task of this.#tasks.values()) {

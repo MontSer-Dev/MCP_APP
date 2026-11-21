@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { type NewTaskInput } from "../../src/domain/task.ts";
 import { createTaskService } from "../../src/domain/task-service.ts";
 import { InMemoryTaskRepository } from "../../src/persistence/in-memory-task-repository.ts";
+import { ownerOnlyPolicy } from "../../src/security/authorization.ts";
 
 const PEPE = "0000aaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
 const ID_GENERADO = "3f8b5a2e-6c1d-4e9a-8b7f-2d4c6e8a0b1c";
@@ -12,7 +13,12 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 
 function servicioDePrueba() {
   const repository = new InMemoryTaskRepository();
-  const service = createTaskService({ repository, now: () => AHORA, newId: () => ID_GENERADO });
+  const service = createTaskService({
+    authorizer: ownerOnlyPolicy,
+    repository,
+    now: () => AHORA,
+    newId: () => ID_GENERADO,
+  });
   return { repository, service };
 }
 
@@ -65,7 +71,10 @@ describe("prueba 1: crear una tarea válida", () => {
   });
 
   it("genera por defecto un id UUID y la fecha actual", async () => {
-    const service = createTaskService({ repository: new InMemoryTaskRepository() });
+    const service = createTaskService({
+      authorizer: ownerOnlyPolicy,
+      repository: new InMemoryTaskRepository(),
+    });
     const antes = Date.now();
 
     const tarea = await service.createTask(PEPE, { title: "Comprar pan" });
@@ -156,7 +165,11 @@ describe("prueba 4: el límite de 500 tareas", () => {
 
   it("al llegar a 500 tareas, crear otra se rechaza y no se guarda", async () => {
     const repository = new InMemoryTaskRepository();
-    const service = createTaskService({ repository, now: () => AHORA });
+    const service = createTaskService({
+      authorizer: ownerOnlyPolicy,
+      repository,
+      now: () => AHORA,
+    });
     await conTareas(service, 500);
 
     await expect(service.createTask(PEPE, { title: "La 501" })).rejects.toMatchObject({
@@ -167,7 +180,11 @@ describe("prueba 4: el límite de 500 tareas", () => {
 
   it("el límite es por propietario: otro usuario puede seguir creando", async () => {
     const repository = new InMemoryTaskRepository();
-    const service = createTaskService({ repository, now: () => AHORA });
+    const service = createTaskService({
+      authorizer: ownerOnlyPolicy,
+      repository,
+      now: () => AHORA,
+    });
     await conTareas(service, 500);
 
     await expect(service.createTask(LUIS, { title: "La de Luis" })).resolves.toMatchObject({
@@ -177,7 +194,11 @@ describe("prueba 4: el límite de 500 tareas", () => {
 
   it("las tareas borradas no cuentan para el límite", async () => {
     const repository = new InMemoryTaskRepository();
-    const service = createTaskService({ repository, now: () => AHORA });
+    const service = createTaskService({
+      authorizer: ownerOnlyPolicy,
+      repository,
+      now: () => AHORA,
+    });
     await conTareas(service, 499);
     const borrada = await service.createTask(PEPE, { title: "Borrada" });
     await repository.insert({ ...borrada, deletedAt: AHORA });
@@ -193,7 +214,11 @@ describe("prueba 5: listar", () => {
 
   async function escenario() {
     const repository = new InMemoryTaskRepository();
-    const service = createTaskService({ repository, now: () => AHORA });
+    const service = createTaskService({
+      authorizer: ownerOnlyPolicy,
+      repository,
+      now: () => AHORA,
+    });
     const pan = await service.createTask(PEPE, { title: "Comprar pan", priority: "alta" });
     const leche = await service.createTask(PEPE, { title: "Comprar leche", priority: "baja" });
     const hecha = await service.createTask(PEPE, { title: "Hecha", priority: "alta" });
@@ -233,7 +258,10 @@ describe("prueba 5: listar", () => {
   });
 
   it("devuelve como mucho 100 tareas e informa del total", async () => {
-    const service = createTaskService({ repository: new InMemoryTaskRepository() });
+    const service = createTaskService({
+      authorizer: ownerOnlyPolicy,
+      repository: new InMemoryTaskRepository(),
+    });
     for (let i = 0; i < 130; i++) await service.createTask(PEPE, { title: `T${String(i)}` });
 
     const resultado = await service.listTasks(PEPE, {});

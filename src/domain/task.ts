@@ -26,6 +26,14 @@ export interface NewTaskInput {
   readonly dueDate?: string;
 }
 
+// Cambios de una edición: null vacía la descripción o la fecha; el título no se puede vaciar.
+export interface TaskChanges {
+  readonly title?: string;
+  readonly description?: string | null;
+  readonly priority?: Priority;
+  readonly dueDate?: string | null;
+}
+
 export interface TaskFilters {
   readonly status?: Status;
   readonly priority?: Priority;

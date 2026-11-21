@@ -1,7 +1,14 @@
 // Reglas de los campos de una tarea (modelo de datos de docs/arquitectura.md). Se comprueban aquí aunque
 // los contratos Zod ya las validen en la entrada: defensa en profundidad.
 import { DomainError } from "./errors.ts";
-import { type NewTaskInput, PRIORITIES, type Priority } from "./task.ts";
+import {
+  type NewTaskInput,
+  PRIORITIES,
+  type Priority,
+  type Status,
+  STATUSES,
+  type TaskChanges,
+} from "./task.ts";
 
 export const MAX_TITLE_LENGTH = 120;
 export const MAX_DESCRIPTION_LENGTH = 1000;
@@ -58,4 +65,33 @@ export function validNewTask(input: NewTaskInput) {
     priority: validPriority(input.priority),
     dueDate: validDueDate(input.dueDate),
   };
+}
+
+// Valida los cambios de una edición con las mismas reglas que al crear. null vacía la descripción o la
+// fecha límite; tiene que llegar al menos un cambio.
+export function validChanges(changes: TaskChanges) {
+  const fields: {
+    title?: string;
+    description?: string | null;
+    priority?: Priority;
+    dueDate?: string | null;
+  } = {};
+  if (changes.title !== undefined) fields.title = validTitle(changes.title);
+  if (changes.description !== undefined) {
+    fields.description =
+      changes.description === null ? null : validDescription(changes.description);
+  }
+  if (changes.priority !== undefined) fields.priority = validPriority(changes.priority);
+  if (changes.dueDate !== undefined) {
+    fields.dueDate = changes.dueDate === null ? null : validDueDate(changes.dueDate);
+  }
+  if (Object.keys(fields).length === 0) throw invalid("Indica al menos un campo que cambiar.");
+  return fields;
+}
+
+export function validStatus(status: Status): Status {
+  if (!(STATUSES as readonly string[]).includes(status)) {
+    throw invalid("El estado debe ser pendiente o completada.");
+  }
+  return status;
 }
