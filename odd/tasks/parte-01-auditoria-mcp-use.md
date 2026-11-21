@@ -2,7 +2,7 @@
 
 Objetivo: verificar con pruebas de caracterización qué hace realmente `mcp-use` 2.12.3 en las hipótesis H1–H9 y en las caracterizaciones de los refuerzos V3 y V4, y decidir su adopción (ADR-001). Fuente de verdad: `docs/plan/Plan_MCP_App_V5.md` (sección «Parte 1», anexos V3, V4 y V5).
 Rama: `stacked-to-main` en tres PR: A `parte-01/auditoria-servidor` (C0–C4), B (C5–C8), C (C9–C12). Ejecutor de pruebas: Vitest. Sin paradas entre ciclos (D-6, L2).
-Estado: C0–C8 en `main` (PR #14 y #15). C9–C12 hechos en la rama C `parte-01/auditoria-oauth` (L6). Pendiente: revisión del ADR-001 por el usuario y PR C; después, cierre de la Parte 1.
+Estado: C0–C8 en `main` (PR #14 y #15). C9–C12 hechos en la rama C `parte-01/auditoria-oauth` y ADR-001 aceptado (L6–L7). Pendiente: PR C; después, cierre de la Parte 1 (`/cerrar-parte`).
 
 ## Specs
 
@@ -52,7 +52,7 @@ Ruta: en línea (ciclos secuenciales; ningún motivo de escritor delegado). Expl
 | C9 | S2 H3, S5, S7 AUTH-003 | OAuth integrado: firma, `iss`, `exp`, `aud`, rutas, CIMD | Tokens firmados en local; `aud` de otro servidor rechazado | Bajo | hecho (L6) | `b9417d3`, `3f8e957` |
 | C10 | S7 MCP-004 | Detección de cambios en nombres y descripciones de herramientas | Instantánea de `tools/list` que falla si cambian | Bajo | hecho (L6) | `15d4932` |
 | C11 | S6, S7 MCP-001 | Varios servidores MCP en el mismo host | Qué controla el servidor y qué depende del host o del proveedor (documentado) | Bajo | hecho (L6) | `3f8e957` |
-| C12 | S3.3, S3.4, S4 | `docs/auditoria-mcp-use.md`, `docs/adr/001-adoptar-mcp-use.md`, filas AUTH-003, MCP-001 y MCP-004 de la matriz | Revisión del ADR por el usuario | Bajo | escrito (L6); falta la revisión del ADR | rama C |
+| C12 | S3.3, S3.4, S4 | `docs/auditoria-mcp-use.md`, `docs/adr/001-adoptar-mcp-use.md`, filas AUTH-003, MCP-001 y MCP-004 de la matriz | Revisión del ADR por el usuario | Bajo | hecho (L6–L7): ADR-001 aceptado | `119d77d` y commit de L7 |
 
 Decisiones:
 - **D-6 (L2):** sin paradas entre ciclos en la Parte 1 (sustituye a D-2 solo en esta parte; CLAUDE.md no cambia). Se para solo ante una dependencia nueva, un cambio de configuración de seguridad o CI, una decisión de producto, el final de cada PR y la revisión del ADR-001. Lo que depende del host y no se puede probar desde el servidor queda como «depende del host, no verificado» y se revisa en la prueba manual de la Parte 4.
@@ -83,3 +83,4 @@ Decisiones:
   - **C11, MCP-001** (`3f8e957`): el `clientInfo` lo declara el cliente y se acepta sin comprobar; mcp-use devuelve el texto de una herramienta (con instrucciones inyectadas, sintéticas) sin delimitar. Lo demás (combinación de listas de varios servidores, bloqueo entre servidores de herramientas «solo App») depende del host: documentado. Control: con otro `client_id` esperado, la prueba de procedencia falla.
   - **C12:** `docs/auditoria-mcp-use.md` (versiones, resumen, una sección por hipótesis con comportamiento, evidencia, riesgo y mitigación con su parte, requisitos V4.6, cadena de suministro y lista de lo no verificado), `docs/adr/001-adoptar-mcp-use.md` (estado «Propuesto», pendiente de revisión), filas AUTH-003, MCP-001 y MCP-004 de la matriz e índice de `docs/`. Propuestas de cambio al plan que deja la auditoría: Parte 5 prueba 3 (la lista que ve el modelo no se puede comprobar desde el servidor) y Parte 6 prueba 9 (el Inspector no depende de `NODE_ENV`).
   - Comprobaciones: 69 pruebas de caracterización y de catálogo; suite completa 137/137; `lint`, `typecheck` y `format:check` limpios. El primer `lint` de todo el repositorio falló por dos *spikes* olvidados en `.bundles/` (ignorados por git pero leídos por ESLint); borrados.
+- **L7 (2026-11-21, revisión y ADR-001 aceptado, literal):** Gentle-AI `assess` sobre la rama C → `high` (`high_risk`); lentes riesgo, fiabilidad y legibilidad; consentimiento del usuario: «Revisar este cambio». Resultado `approved`, confirmado (`authority: burned`), con 4 avisos no bloqueantes que se repasan en el cierre de la parte: R2 `callModern` con demasiados argumentos posicionales (`harness.ts:69-73`); R2 petición repetida a mano en `mcp001-multi-server.test.ts:17-37`; R3-001 aviso de fiabilidad en `src/security/tool-catalog.test.ts:15-21`; R3-002 aviso de fiabilidad en la preparación OAuth de `h3-oauth.test.ts:44-62` (el informe no da más detalle). El usuario revisó el ADR-001: «Sí, apruebo el ADR-001 tal cual». Estado del ADR cambiado a «Aceptado».

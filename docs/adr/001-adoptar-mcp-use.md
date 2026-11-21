@@ -1,6 +1,6 @@
 # ADR-001: Adoptar mcp-use como framework del servidor MCP
 
-- **Estado:** Propuesto. Pendiente de revisión del responsable del proyecto (criterio de la Parte 1: «El ADR-001 está escrito y revisado por ti»).
+- **Estado:** Aceptado el 2026-11-21 por el responsable del proyecto («Sí, apruebo el ADR-001 tal cual»), como pide el criterio de la Parte 1: «El ADR-001 está escrito y revisado por ti».
 - **Fecha:** 2026-11-21.
 - **Evidencia:** `docs/auditoria-mcp-use.md` y las pruebas de `src/characterization/mcp-use/`.
 
