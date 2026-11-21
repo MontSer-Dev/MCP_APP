@@ -11,6 +11,17 @@ export class InMemoryTaskRepository implements TaskRepository {
     return Promise.resolve();
   }
 
+  // En memoria contar e insertar ya es atómico: JavaScript ejecuta este método sin interrupciones.
+  insertWithinLimit(task: Task, max: number): Promise<boolean> {
+    let active = 0;
+    for (const stored of this.#tasks.values()) {
+      if (stored.ownerId === task.ownerId && stored.deletedAt === null) active++;
+    }
+    if (active >= max) return Promise.resolve(false);
+    this.#tasks.set(task.id, task);
+    return Promise.resolve(true);
+  }
+
   update(task: Task): Promise<boolean> {
     const stored = this.#tasks.get(task.id);
     if (stored?.ownerId !== task.ownerId || stored.deletedAt !== null)

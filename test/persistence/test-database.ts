@@ -11,7 +11,8 @@ const connection = {
 };
 
 // Rol de la aplicación: solo lee y escribe datos.
-export const appPool = (): pg.Pool => new pg.Pool({ ...connection, user: "test_app" });
+export const appPool = (max?: number): pg.Pool =>
+  new pg.Pool({ ...connection, user: "test_app", ...(max === undefined ? {} : { max }) });
 
 // Rol de migraciones: dueño del esquema app; crea tablas y limpia entre pruebas.
 export const migratorPool = (): pg.Pool => new pg.Pool({ ...connection, user: "test_migrator" });

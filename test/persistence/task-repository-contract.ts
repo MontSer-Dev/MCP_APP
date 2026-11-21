@@ -107,6 +107,15 @@ export function describeTaskRepositoryContract(
       expect(await repo.countActiveByOwner(PEPE)).toBe(2);
     });
 
+    it("inserta dentro del límite y se niega al alcanzarlo, sin contar las borradas", async () => {
+      await repo.insert(tarea({ deletedAt: new Date(Date.UTC(2026, 10, 22)) }));
+
+      expect(await repo.insertWithinLimit(tarea(), 2)).toBe(true);
+      expect(await repo.insertWithinLimit(tarea(), 2)).toBe(true);
+      expect(await repo.insertWithinLimit(tarea(), 2)).toBe(false);
+      expect(await repo.countActiveByOwner(PEPE)).toBe(2);
+    });
+
     // Aviso R3-001 de la revisión de la PR B: con un tope menor que 1 el total no sería fiable.
     it("rechaza un tope de página menor que 1", async () => {
       await expect(repo.findActiveByOwner(PEPE, {}, 0)).rejects.toThrow(/tope/);

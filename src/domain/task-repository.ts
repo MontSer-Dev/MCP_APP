@@ -5,6 +5,9 @@ import { type Task, type TaskFilters, type TaskPage } from "./task.ts";
 
 export interface TaskRepository {
   insert(task: Task): Promise<void>;
+  // Inserta solo si el propietario tiene menos de `max` tareas activas, de forma atómica: dos altas
+  // simultáneas no pueden superar el límite (C12). Devuelve si insertó.
+  insertWithinLimit(task: Task, max: number): Promise<boolean>;
   // Guarda los cambios solo si la tarea sigue activa (no borrada) y es del mismo propietario
   // (task.ownerId). Devuelve si se aplicó: así una escritura nunca resucita una tarea borrada a la vez
   // (R1-001 de la revisión de la PR A).
