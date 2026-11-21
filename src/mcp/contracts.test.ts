@@ -2,7 +2,14 @@
 // Cada prueba corresponde a una regla del plan (catálogo y modelo de datos de la tarea) o del
 // modelo de amenazas (docs/amenazas.md: AM-02 sin identificadores de usuario, AM-22 salida mínima).
 import { describe, expect, it } from "vitest";
-import { listarTareasEntrada, listarTareasSalida, MAX_TAREAS_POR_RESPUESTA } from "./contracts.ts";
+import {
+  crearTareaEntrada,
+  crearTareaSalida,
+  errorHerramienta,
+  listarTareasEntrada,
+  listarTareasSalida,
+  MAX_TAREAS_POR_RESPUESTA,
+} from "./contracts.ts";
 
 const ID = "3f8b5a2e-6c1d-4e9a-8b7f-2d4c6e8a0b1c";
 
@@ -58,5 +65,84 @@ describe("listar_tareas: salida", () => {
     const demasiadas = Array.from({ length: MAX_TAREAS_POR_RESPUESTA + 1 }, () => tareaPublica);
 
     expect(listarTareasSalida.safeParse({ tareas: demasiadas, total: 500 }).success).toBe(false);
+  });
+});
+
+describe("crear_tarea: entrada", () => {
+  it("acepta solo el título", () => {
+    expect(crearTareaEntrada.safeParse({ titulo: "Comprar pan" }).success).toBe(true);
+  });
+
+  it("acepta descripción, prioridad y fecha límite opcionales", () => {
+    const completa = {
+      titulo: "Comprar pan",
+      descripcion: "Integral",
+      prioridad: "alta",
+      fecha_limite: "2026-12-01",
+    };
+
+    expect(crearTareaEntrada.safeParse(completa).success).toBe(true);
+  });
+
+  it.each([
+    ["vacío", ""],
+    ["solo con espacios", "   "],
+    ["de más de 120 caracteres", "a".repeat(121)],
+  ])("rechaza un título %s", (_caso, titulo) => {
+    expect(crearTareaEntrada.safeParse({ titulo }).success).toBe(false);
+  });
+
+  it("acepta un título de exactamente 120 caracteres", () => {
+    expect(crearTareaEntrada.safeParse({ titulo: "a".repeat(120) }).success).toBe(true);
+  });
+
+  it("rechaza una descripción de más de 1000 caracteres", () => {
+    const larga = { titulo: "x", descripcion: "a".repeat(1001) };
+
+    expect(crearTareaEntrada.safeParse(larga).success).toBe(false);
+  });
+
+  it("rechaza una prioridad fuera de la lista o una fecha que no es AAAA-MM-DD", () => {
+    expect(crearTareaEntrada.safeParse({ titulo: "x", prioridad: "urgente" }).success).toBe(false);
+    expect(crearTareaEntrada.safeParse({ titulo: "x", fecha_limite: "01/12/2026" }).success).toBe(
+      false,
+    );
+  });
+
+  it.each(["id", "estado", "creada_en", "actualizada_en", "propietario", "usuario_id"])(
+    "rechaza un campo que solo pone el servidor (%s)",
+    (campo) => {
+      expect(crearTareaEntrada.safeParse({ titulo: "x", [campo]: ID }).success).toBe(false);
+    },
+  );
+});
+
+describe("crear_tarea: salida", () => {
+  it("devuelve la tarea creada con los campos públicos", () => {
+    expect(crearTareaSalida.safeParse({ tarea: tareaPublica }).success).toBe(true);
+  });
+});
+
+describe("errores de las herramientas", () => {
+  it("acepta un código de la lista cerrada con un mensaje genérico", () => {
+    const error = { codigo: "limite_alcanzado", mensaje: "Has llegado al máximo de tareas." };
+
+    expect(errorHerramienta.safeParse(error).success).toBe(true);
+  });
+
+  it("rechaza un código que no está en la lista", () => {
+    expect(errorHerramienta.safeParse({ codigo: "sql_error", mensaje: "x" }).success).toBe(false);
+  });
+
+  it("rechaza detalles internos como la traza o la consulta", () => {
+    const conTraza = { codigo: "error_interno", mensaje: "x", traza: "at db.query (...)" };
+
+    expect(errorHerramienta.safeParse(conTraza).success).toBe(false);
+  });
+
+  it("rechaza un mensaje de más de 200 caracteres", () => {
+    expect(
+      errorHerramienta.safeParse({ codigo: "error_interno", mensaje: "a".repeat(201) }).success,
+    ).toBe(false);
   });
 });

@@ -13,15 +13,20 @@ export const PRIORIDADES = ["baja", "media", "alta"] as const;
 
 const estado = z.enum(ESTADOS);
 const prioridad = z.enum(PRIORIDADES);
+// Campos que escribe la persona: se comparten entre crear_tarea y editar_tarea.
+// El título se recorta antes de medirlo, así que un título solo con espacios cuenta como vacío.
+const titulo = z.string().trim().min(1).max(120);
+const descripcion = z.string().max(1000);
+const fechaLimite = z.iso.date();
 
 // Tarea tal como sale hacia el modelo y el widget: nunca lleva el propietario (matriz de finalidad).
 export const tareaPublica = z.strictObject({
   id: z.uuid(),
-  titulo: z.string().min(1).max(120),
-  descripcion: z.string().max(1000).nullable(),
+  titulo,
+  descripcion: descripcion.nullable(),
   prioridad,
   estado,
-  fecha_limite: z.iso.date().nullable(),
+  fecha_limite: fechaLimite.nullable(),
   creada_en: z.iso.datetime(),
   actualizada_en: z.iso.datetime(),
 });
@@ -34,4 +39,31 @@ export const listarTareasEntrada = z.strictObject({
 export const listarTareasSalida = z.strictObject({
   tareas: z.array(tareaPublica).max(MAX_TAREAS_POR_RESPUESTA),
   total: z.number().int().min(0).max(MAX_TAREAS_POR_USUARIO),
+});
+
+// El servidor pone el id, el estado inicial (pendiente), las fechas y el propietario: la entrada no
+// los admite. Sin prioridad, el dominio usará la prioridad por defecto (Parte 3).
+export const crearTareaEntrada = z.strictObject({
+  titulo,
+  descripcion: descripcion.optional(),
+  prioridad: prioridad.optional(),
+  fecha_limite: fechaLimite.optional(),
+});
+
+export const crearTareaSalida = z.strictObject({ tarea: tareaPublica });
+
+// Errores hacia fuera: código de una lista cerrada y mensaje genérico, nunca detalles internos
+// (CLAUDE.md; docs/amenazas.md, AM-06). El detalle va solo a los registros internos.
+export const CODIGOS_DE_ERROR = [
+  "entrada_invalida",
+  "no_encontrada",
+  "limite_alcanzado",
+  "confirmacion_requerida",
+  "no_autorizado",
+  "error_interno",
+] as const;
+
+export const errorHerramienta = z.strictObject({
+  codigo: z.enum(CODIGOS_DE_ERROR),
+  mensaje: z.string().min(1).max(200),
 });
