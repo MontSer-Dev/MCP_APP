@@ -99,3 +99,50 @@ describe("prueba 2: el título", () => {
     expect(conEspacios.title).toBe("Comprar pan");
   });
 });
+
+describe("prueba 3: la prioridad y el resto de campos", () => {
+  it("rechaza una prioridad fuera de la lista cerrada", async () => {
+    const { repository, service } = servicioDePrueba();
+    const entrada = { title: "x", priority: "urgente" } as unknown as NewTaskInput;
+
+    await expect(service.createTask(PEPE, entrada)).rejects.toMatchObject({
+      code: "entrada_invalida",
+    });
+    expect(repository.snapshot()).toEqual([]);
+  });
+
+  it.each(["baja", "media", "alta"] as const)("acepta la prioridad %s", async (priority) => {
+    const { service } = servicioDePrueba();
+
+    await expect(service.createTask(PEPE, { title: "x", priority })).resolves.toMatchObject({
+      priority,
+    });
+  });
+
+  it("rechaza una descripción de más de 1000 caracteres", async () => {
+    const { service } = servicioDePrueba();
+
+    await expect(
+      service.createTask(PEPE, { title: "x", description: "a".repeat(1001) }),
+    ).rejects.toMatchObject({ code: "entrada_invalida" });
+  });
+
+  it.each(["01/12/2026", "2026-13-01", "2026-02-30", "mañana"])(
+    "rechaza una fecha límite que no es una fecha AAAA-MM-DD válida (%s)",
+    async (dueDate) => {
+      const { service } = servicioDePrueba();
+
+      await expect(service.createTask(PEPE, { title: "x", dueDate })).rejects.toMatchObject({
+        code: "entrada_invalida",
+      });
+    },
+  );
+
+  it("acepta una fecha límite válida", async () => {
+    const { service } = servicioDePrueba();
+
+    await expect(
+      service.createTask(PEPE, { title: "x", dueDate: "2026-12-01" }),
+    ).resolves.toMatchObject({ dueDate: "2026-12-01" });
+  });
+});
