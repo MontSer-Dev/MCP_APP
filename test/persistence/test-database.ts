@@ -15,3 +15,6 @@ export const appPool = (): pg.Pool => new pg.Pool({ ...connection, user: "test_a
 
 // Rol de migraciones: dueño del esquema app; crea tablas y limpia entre pruebas.
 export const migratorPool = (): pg.Pool => new pg.Pool({ ...connection, user: "test_migrator" });
+
+// Rol del servicio de identidad: dueño del esquema identity; el de la aplicación no puede leerlo.
+export const identityPool = (): pg.Pool => new pg.Pool({ ...connection, user: "test_identity" });

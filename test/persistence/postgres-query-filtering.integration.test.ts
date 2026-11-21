@@ -9,7 +9,7 @@ import { runMigrations } from "../../src/persistence/migrations.ts";
 import { PostgresTaskRepository } from "../../src/persistence/postgres-task-repository.ts";
 import { appPool, migratorPool } from "./test-database.ts";
 
-const MIGRATIONS = fileURLToPath(new URL("../../migrations", import.meta.url));
+const MIGRATIONS = fileURLToPath(new URL("../../migrations/app", import.meta.url));
 // Propietarios propios de este fichero: no coinciden con los de la batería de contrato.
 const PEPE = "5555aaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
 const LUIS = "6666aaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
@@ -53,7 +53,7 @@ function tarea(n: number, ownerId = PEPE): Task {
 beforeAll(async () => {
   app = appPool();
   migrator = migratorPool();
-  await runMigrations(migrator, MIGRATIONS);
+  await runMigrations(migrator, MIGRATIONS, "app");
 });
 
 afterAll(async () => {

@@ -8,7 +8,7 @@ import { PostgresTaskRepository } from "../../src/persistence/postgres-task-repo
 import { CONTRACT_OWNERS, describeTaskRepositoryContract } from "./task-repository-contract.ts";
 import { appPool, migratorPool } from "./test-database.ts";
 
-const MIGRATIONS = fileURLToPath(new URL("../../migrations", import.meta.url));
+const MIGRATIONS = fileURLToPath(new URL("../../migrations/app", import.meta.url));
 
 let app: pg.Pool;
 let migrator: pg.Pool;
@@ -16,7 +16,7 @@ let migrator: pg.Pool;
 beforeAll(async () => {
   app = appPool();
   migrator = migratorPool();
-  await runMigrations(migrator, MIGRATIONS);
+  await runMigrations(migrator, MIGRATIONS, "app");
 });
 
 afterAll(async () => {
