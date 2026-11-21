@@ -146,3 +146,44 @@ describe("prueba 3: la prioridad y el resto de campos", () => {
     ).resolves.toMatchObject({ dueDate: "2026-12-01" });
   });
 });
+
+describe("prueba 4: el límite de 500 tareas", () => {
+  const LUIS = "1111aaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
+
+  async function conTareas(service: ReturnType<typeof servicioDePrueba>["service"], n: number) {
+    for (let i = 0; i < n; i++) await service.createTask(PEPE, { title: `Tarea ${String(i)}` });
+  }
+
+  it("al llegar a 500 tareas, crear otra se rechaza y no se guarda", async () => {
+    const repository = new InMemoryTaskRepository();
+    const service = createTaskService({ repository, now: () => AHORA });
+    await conTareas(service, 500);
+
+    await expect(service.createTask(PEPE, { title: "La 501" })).rejects.toMatchObject({
+      code: "limite_alcanzado",
+    });
+    expect(repository.snapshot()).toHaveLength(500);
+  });
+
+  it("el límite es por propietario: otro usuario puede seguir creando", async () => {
+    const repository = new InMemoryTaskRepository();
+    const service = createTaskService({ repository, now: () => AHORA });
+    await conTareas(service, 500);
+
+    await expect(service.createTask(LUIS, { title: "La de Luis" })).resolves.toMatchObject({
+      ownerId: LUIS,
+    });
+  });
+
+  it("las tareas borradas no cuentan para el límite", async () => {
+    const repository = new InMemoryTaskRepository();
+    const service = createTaskService({ repository, now: () => AHORA });
+    await conTareas(service, 499);
+    const borrada = await service.createTask(PEPE, { title: "Borrada" });
+    await repository.insert({ ...borrada, deletedAt: AHORA });
+
+    await expect(service.createTask(PEPE, { title: "Cabe" })).resolves.toMatchObject({
+      title: "Cabe",
+    });
+  });
+});

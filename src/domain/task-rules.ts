@@ -5,6 +5,7 @@ import { type NewTaskInput, PRIORITIES, type Priority } from "./task.ts";
 
 export const MAX_TITLE_LENGTH = 120;
 export const MAX_DESCRIPTION_LENGTH = 1000;
+export const MAX_TASKS_PER_OWNER = 500;
 
 const invalid = (message: string): DomainError => new DomainError("entrada_invalida", message);
 

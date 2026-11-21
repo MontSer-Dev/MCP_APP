@@ -11,6 +11,14 @@ export class InMemoryTaskRepository implements TaskRepository {
     return Promise.resolve();
   }
 
+  countActiveByOwner(ownerId: string): Promise<number> {
+    let count = 0;
+    for (const task of this.#tasks.values()) {
+      if (task.ownerId === ownerId && task.deletedAt === null) count++;
+    }
+    return Promise.resolve(count);
+  }
+
   // Solo para pruebas: copia de todo lo guardado.
   snapshot(): Task[] {
     return [...this.#tasks.values()];

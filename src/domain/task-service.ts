@@ -1,9 +1,10 @@
 // Servicio de tareas del dominio (Parte 3). No importa nada de mcp-use, de PostgreSQL ni de Zod
 // (docs/arquitectura.md, «Estructura de carpetas»).
 import { randomUUID } from "node:crypto";
+import { DomainError } from "./errors.ts";
 import { type NewTaskInput, type Task } from "./task.ts";
 import { type TaskRepository } from "./task-repository.ts";
-import { validNewTask } from "./task-rules.ts";
+import { MAX_TASKS_PER_OWNER, validNewTask } from "./task-rules.ts";
 
 export interface TaskServiceDeps {
   readonly repository: TaskRepository;
@@ -21,6 +22,11 @@ export function createTaskService(deps: TaskServiceDeps) {
     // los campos permitidos de la entrada, y cualquier otro campo que llegue se ignora (S3).
     async createTask(ownerId: string, input: NewTaskInput): Promise<Task> {
       const fields = validNewTask(input);
+      // Límite de tareas por propietario (AM-08, AM-14). En PostgreSQL, la cuenta y el alta van en la
+      // misma transacción para que dos altas simultáneas no lo superen (C12).
+      if ((await deps.repository.countActiveByOwner(ownerId)) >= MAX_TASKS_PER_OWNER) {
+        throw new DomainError("limite_alcanzado", "Has llegado al máximo de 500 tareas.");
+      }
       const createdAt = now();
       const task: Task = {
         ...fields,
