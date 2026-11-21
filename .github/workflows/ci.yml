@@ -12,6 +12,10 @@ on:
 permissions:
   contents: read
 
+env:
+  # mcp-use telemetry off in every job (T11), explicit even though CI starts no server.
+  MCP_USE_ANONYMIZED_TELEMETRY: "false"
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
