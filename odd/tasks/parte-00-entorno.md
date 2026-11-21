@@ -2,7 +2,7 @@
 
 Objetivo: proyecto TypeScript + mcp-use vacío de lógica, con todas las puertas de calidad y seguridad funcionando, construido dentro de un contenedor de desarrollo aislado (S3 del Plan V5). Fuente de verdad: `docs/plan/Plan_MCP_App_V5.md` (sección «Parte 0» y anexos V3, V4 y V5).
 Rama: una rama por tarea desde `main` (desde T2); T0–T1c entraron en `main` con la PR #1. Entrega: `ask-on-risk`; cadena de PR `stacked-to-main` (D-3 revisada, L29). Ejecutor de pruebas: Vitest (se instala en T3; hoy no existe).
-Estado: T0–T6, T8, T9 y T12 en `main`. T11 hecha en la rama `parte-00/t11-telemetria` (L62–L63, PR #10), con `main` mezclada (L65). Queda T10 (cierre).
+Estado: T0–T6, T8, T9, T11 y T12 en `main`. T13 hecha en la rama `parte-00/t13-deps` (L66), pendiente de push y PR. Queda T10 (cierre).
 
 ## Specs
 
@@ -71,7 +71,8 @@ Ruta de todas las tareas: en línea (son secuenciales y dependen unas de otras; 
 | T9 | S6, S7, S8 | Estructura `docs/` y plantillas vacías V3/V4 (seguridad, privacidad, identidad) | Existen todos los ficheros que nombran S6 y S7 | Bajo | T0 | hecha (L54–L55): 9 plantillas e índice; matriz V4 con los 34 requisitos copiados del plan | `d9682ef` (merge `d37aad8`, PR #8) |
 | T11 | S7 | Telemetría y datos sintéticos: comprobar si mcp-use, su generador, Claude Code y las herramientas del contenedor envían datos de uso, y desactivarlos; comprobación ejecutable de que ejemplos y fixtures solo contienen datos sintéticos | Cada fuente de telemetría documentada con su variable de desactivación verificada; la comprobación de datos sintéticos falla con un dato real simulado y pasa con los ficheros del repo | Privacidad | T2 | hecha (L60–L62): telemetría de mcp-use apagada en `dev` y CI; barrido de datos sintéticos | `0dc7150`, `c12ffd0`, `8ce2eb4`, `1890ff0`, `f0cd693`, `b705d89`, `79ff3d7`, `679837a` y R3-003 (L63) |
 | T12 | S5 | Auditoría de dependencias: el aviso alto de `picomatch` (GHSA-fc5q-39xc-vjpf) no tiene versión corregida y bloquea la CI; filtro de `npm audit` con excepciones por aviso que caducan | La CI bloquea todo aviso alto o crítico sin excepción vigente; una excepción vencida o sin uso también bloquea; entrada inválida falla cerrada | Seguridad (CI) | T6 | hecha (L64–L65), inline | `bf600dd`, `5f67f93`, `66b9481`, `48a83c6`, `fdd97cf`, `d233bc5`, `15485b1` (PR #11, merge `90eb3df`) |
-| T10 | S5–S8 | Cierre: verificar cada criterio con evidencia observada | Todos los criterios de S5 con su evidencia | — | T1a–T12 y **bloque B** | pendiente | — |
+| T13 | S5 | Mantenimiento de dependencias: GitHub retiró el aviso de `picomatch` y el filtro marca su excepción como sin uso; subir `typescript-eslint` a 8.73.0 para corregir `minimatch` | El filtro pasa sin excepciones; `npm audit` sin avisos de ningún nivel | Seguridad (CI, dependencias) | T12 | hecha en su rama (L66), inline | `70c5ae9`, `93cb313` |
+| T10 | S5–S8 | Cierre: verificar cada criterio con evidencia observada | Todos los criterios de S5 con su evidencia | — | T1a–T13 y **bloque B** | pendiente | — |
 
 Notas:
 - **Bloque B:** T6 y T10 dependen de que el usuario cree el repositorio privado en GitHub con la rama `main` protegida (sección B de infraestructura del plan).
@@ -168,3 +169,7 @@ Decisiones:
   - Avisos menores anotados para más adelante: probar `main` por dentro, la fecha en UTC, y que el chequeo de excepciones sin uso cuente también los avisos moderados.
   - Riesgo: item 5 (CI).
 - **L65 (2026-11-18, T12 en `main` y mezcla en T11):** usuario: «PR creada, es la número 11» y «ya está fusionada la PR #11» (merge `90eb3df`). `main` se mezcló en `parte-00/t11-telemetria`; el único conflicto fue este documento (filas de T11 y T12, y entradas L59–L63 frente a L64), resuelto conservando ambas. Así la PR #10 vuelve a pasar por la CI con el filtro nuevo de `npm audit`.
+- **L66 (2026-11-21, T13, literal):** PR #10 fusionada (merge `937fcdf`); Windows y contenedor sincronizados en `main`. El contenedor no arrancaba: `open-webui` (otro proyecto) ocupaba el puerto 3000; el usuario lo paró. Usuario: «Sí, apruebo subir typescript-eslint a 8.73.0». Antes de instalar, el filtro de `main` falló con `UNUSED exception GHSA-fc5q-39xc-vjpf for picomatch: remove it`: la API de avisos de GitHub marca el aviso como «Withdrawn Advisory» (retirado el 2026-11-18) y `picomatch` sigue en 4.0.7. Usuario: «Sí, apruebo quitar la excepción de picomatch en la T13». Rama `parte-00/t13-deps`.
+  - **Ciclo 1:** RED, el filtro sale con 1 (`UNUSED`); lista de excepciones vacía y sección «Excepciones retiradas» en `docs/seguridad/excepciones-auditoria.md`; GREEN, `Audit gate passed.`, 68/68. Commit `70c5ae9`.
+  - **Ciclo 2** (usuario: «Sí, sigue con el ciclo 2»): RED, `npm audit` con 7 avisos moderados, todos de `minimatch` GHSA-g3hv-75wg-m249; `npm install --save-exact typescript-eslint@8.73.0` (`latest`, no obsoleta, el arreglo que propone `npm audit` sin cambio mayor); GREEN, 0 avisos. Lockfile: `@typescript-eslint/*` a 8.73.0, `ignore` 7.0.14 → 7.0.16, `minimatch` unificado en 11.0.9 (antes 10.2.6 y dos copias de 11.0.8). Ningún paquete nuevo: `@isaacs/nonrecursive-glob-match` ya estaba en `main`. `lint`, `typecheck`, `format:check`, `mcp-use build` y el filtro limpios. Commit `93cb313`.
+  - Riesgo: item 5 (CI y dependencias).
