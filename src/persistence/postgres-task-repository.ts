@@ -73,42 +73,53 @@ export class PostgresTaskRepository implements TaskRepository {
   async insertWithinLimit(task: Task, max: number): Promise<boolean> {
     const client = await this.#pool.connect();
     try {
-      await client.query("BEGIN");
-      await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))", [
-        task.ownerId,
-      ]);
-      const { rows } = await client.query<{ count: number }>(
-        "SELECT count(*)::int AS count FROM app.tasks WHERE owner_id = $1 AND deleted_at IS NULL",
-        [task.ownerId],
-      );
-      if ((rows[0]?.count ?? 0) >= max) {
-        await client.query("ROLLBACK");
-        return false;
-      }
-      await client.query(
-        `INSERT INTO app.tasks (id, owner_id, title, description, priority, status, due_date, created_at, updated_at, deleted_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-        [
-          task.id,
-          task.ownerId,
-          task.title,
-          task.description,
-          task.priority,
-          task.status,
-          task.dueDate,
-          task.createdAt,
-          task.updatedAt,
-          task.deletedAt,
-        ],
-      );
-      await client.query("COMMIT");
-      return true;
-    } catch (error) {
-      await client.query("ROLLBACK");
-      throw error;
-    } finally {
+      const inserted = await this.#insertWithinLimitIn(client, task, max);
       client.release();
+      return inserted;
+    } catch (error) {
+      // Si también falla el ROLLBACK (conexión perdida), la conexión se descarta en vez de volver al pool,
+      // y el error que llega es el original, no el del ROLLBACK (revisión de la PR C).
+      const rolledBack = await client.query("ROLLBACK").then(
+        () => true,
+        () => false,
+      );
+      client.release(rolledBack ? undefined : true);
+      throw error;
     }
+  }
+
+  // Pasos de la transacción; quien la llama decide qué hacer con la conexión si algo falla.
+  async #insertWithinLimitIn(client: pg.PoolClient, task: Task, max: number): Promise<boolean> {
+    await client.query("BEGIN");
+    await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))", [
+      task.ownerId,
+    ]);
+    const { rows } = await client.query<{ count: number }>(
+      "SELECT count(*)::int AS count FROM app.tasks WHERE owner_id = $1 AND deleted_at IS NULL",
+      [task.ownerId],
+    );
+    if ((rows[0]?.count ?? 0) >= max) {
+      await client.query("ROLLBACK");
+      return false;
+    }
+    await client.query(
+      `INSERT INTO app.tasks (id, owner_id, title, description, priority, status, due_date, created_at, updated_at, deleted_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+      [
+        task.id,
+        task.ownerId,
+        task.title,
+        task.description,
+        task.priority,
+        task.status,
+        task.dueDate,
+        task.createdAt,
+        task.updatedAt,
+        task.deletedAt,
+      ],
+    );
+    await client.query("COMMIT");
+    return true;
   }
 
   // Solo se aplica sobre una tarea activa del mismo propietario: nunca resucita una borrada (R1-001).
