@@ -1,8 +1,8 @@
-// Part 1 audit, MCP-004 (rug pull and shadowing): what happens when two tools share a name?
-// mcp-use 2.12.3 accepts the second registration silently and it replaces the first: the listed
-// description and the code that runs both change, with no error or warning. Mitigation: the tool
-// catalog check in src/security/tool-catalog.test.ts (detects any change in names, descriptions,
-// schemas or _meta) and, from Part 4, a registration helper that rejects duplicate names.
+// Auditoría de la Parte 1, MCP-004 (rug pull y shadowing): ¿qué pasa si dos herramientas comparten
+// nombre? mcp-use 2.12.3 acepta el segundo registro sin avisar y reemplaza al primero: cambian la
+// descripción listada y el código que se ejecuta, sin error ni aviso. Mitigación: la comprobación del
+// catálogo en test/security/tool-catalog.test.ts (detecta cualquier cambio de nombres, descripciones,
+// esquemas o _meta) y, desde la Parte 4, una función de registro que rechace nombres repetidos.
 import { MCPServer } from "mcp-use";
 import { describe, expect, it } from "vitest";
 import { callModern, SERVER_INFO } from "./harness.ts";

@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 describe("running the CLI with node", () => {
-  const cli = fileURLToPath(new URL("./audit-gate-cli.ts", import.meta.url));
+  const cli = fileURLToPath(new URL("../../src/security/audit-gate-cli.ts", import.meta.url));
   let dir: string;
 
   beforeEach(() => {

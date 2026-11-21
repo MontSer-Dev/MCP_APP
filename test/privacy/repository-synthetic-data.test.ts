@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
-import { findSuspectsInFile } from "./real-data-detector.js";
-import { readTextFiles, type TextFile } from "./tracked-files.js";
+import { findSuspectsInFile } from "../../src/privacy/real-data-detector.js";
+import { readTextFiles, type TextFile } from "../../src/privacy/tracked-files.js";
 
 const join = (...parts: string[]): string => parts.join("");
 

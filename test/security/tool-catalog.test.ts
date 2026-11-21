@@ -8,7 +8,7 @@ import server from "../../index.ts";
 import { callModern } from "../characterization/mcp-use/harness.ts";
 
 const reviewedCatalog: unknown = JSON.parse(
-  readFileSync(new URL("./tool-catalog.json", import.meta.url), "utf8"),
+  readFileSync(new URL("../../src/security/tool-catalog.json", import.meta.url), "utf8"),
 );
 
 describe("MCP-004: reviewed tool catalog", () => {

@@ -6,7 +6,7 @@
 
 ## Versión auditada
 
-La evidencia vale solo para estas versiones. La prueba `src/characterization/mcp-use/audited-versions.test.ts` falla si cualquiera cambia, y entonces hay que repetir la auditoría.
+La evidencia vale solo para estas versiones. La prueba `test/characterization/mcp-use/audited-versions.test.ts` falla si cualquiera cambia, y entonces hay que repetir la auditoría.
 
 | Paquete | Versión | Papel |
 | ------- | ------- | ----- |
@@ -24,7 +24,7 @@ Node 26.13.1. Especificaciones de referencia: MCP 2026-07-28 (modelcontextprotoc
 **Cómo leer la evidencia:**
 
 - El código de mcp-use en Node es `node_modules/mcp-use/dist/index-node.js`, minificado; se cita el fichero y el nombre de la función. Los `.d.ts` son legibles.
-- Cada hipótesis tiene una prueba en `src/characterization/mcp-use/`, con un control que demuestra que la prueba distingue los casos.
+- Cada hipótesis tiene una prueba en `test/characterization/mcp-use/`, con un control que demuestra que la prueba distingue los casos.
 - **Verificado** quiere decir que hay una prueba ejecutable o una línea de código concreta. **Depende del host** quiere decir que el servidor no puede comprobarlo; se revisa en la prueba manual de la Parte 4.
 
 ## Resumen
@@ -318,7 +318,7 @@ Se repite con el proveedor real en la Parte 7 y en la verificación final (Parte
 - mcp-use acepta sin error una segunda herramienta con el mismo nombre, y esta reemplaza a la primera: cambian la descripción y el código que se ejecuta.
 - Prueba: `mcp004-tool-shadowing.test.ts`.
 
-**Control implementado en esta parte.** `src/security/tool-catalog.test.ts` compara el `tools/list` real del servidor con el catálogo revisado `src/security/tool-catalog.json`:
+**Control implementado en esta parte.** `test/security/tool-catalog.test.ts` compara el `tools/list` real del servidor con el catálogo revisado `src/security/tool-catalog.json`:
 
 - cualquier cambio de nombre, descripción, esquema o `_meta` hace fallar la prueba;
 - el catálogo se actualiza a mano, así que el cambio aparece en el diff de la PR;

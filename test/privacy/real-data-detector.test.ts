@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findRealDataSuspects } from "./real-data-detector.js";
+import { findRealDataSuspects } from "../../src/privacy/real-data-detector.js";
 
 // Simulated real-looking values are assembled from pieces so that this file
 // does not trigger the repository scan itself.

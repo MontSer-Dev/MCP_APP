@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { yamlEntries } from "./yaml-block.js";
+import { yamlEntries } from "../../src/privacy/yaml-block.js";
 
 const readProjectFile = (name: string): string =>
   readFileSync(new URL(`../../${name}`, import.meta.url), "utf8");

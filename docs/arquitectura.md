@@ -141,6 +141,8 @@ src/
   security/              autorizar(), Origin/Host, auditoría, catálogo de herramientas, filtro de npm audit
   privacy/               Comprobaciones de datos sintéticos y de telemetría (Parte 0)
   config/                Configuración validada al arrancar e identidad del servidor
+test/                    Todas las pruebas, con la misma estructura que src/
+  domain/ persistence/ mcp/ security/ privacy/ config/   Pruebas de cada carpeta de src/
   characterization/      Pruebas de caracterización de dependencias (Parte 1: mcp-use)
 views/                   Widgets (mcp-use los busca aquí): views/task-list/ en la Parte 4
 migrations/              Migraciones de PostgreSQL, en el formato que elija el ADR-002 (Parte 3)
@@ -154,13 +156,13 @@ docs/  odd/  scripts/  .github/   Documentación, documentos ODD, utilidades de 
 | `src/mcp/` | `contracts.ts` (hecho en T4); el registro de herramientas con la regla de nombres no repetidos (AM-17); la traducción entre el contrato y el dominio; la conexión con la vista | Es el borde del protocolo (LC2 y LC3): valida, llama a `autorizar()` y da forma a la respuesta. Ninguna regla de negocio vive aquí |
 | `src/security/` | `autorizar()`; middleware de Origin y Host (Parte 6); auditoría; permisos temporales (AM-11); catálogo revisado y filtro de `npm audit`, que ya existen | Todo lo que decide quién puede qué, en un solo sitio: «ninguna herramienta comprueba permisos por su cuenta» |
 | `src/privacy/`, `src/config/` | Ya existen desde la Parte 0; `config/` sumará la configuración validada al arrancar (Parte 6, prueba 1) | Se mantienen donde están |
-| `src/characterization/` | Pruebas que vigilan el comportamiento de dependencias de terceros | Separadas del código propio: documentan lo que no escribimos nosotros |
+| `test/` | Todas las pruebas, en la misma ruta relativa que el código que prueban (`src/domain/tarea.ts` → `test/domain/tarea.test.ts`); `test/characterization/` para las pruebas de dependencias de terceros | Decisión del responsable (L11): `src/` queda solo con el código del producto, y excluir las pruebas (por ejemplo en la imagen Docker) es ignorar una carpeta. La construcción de producción ya no las incluía: `mcp-use build` empaqueta solo lo que se usa desde `index.ts` |
 | `views/` | El widget «Lista de tareas» (Parte 4) y, en la Etapa 4, «Mi trabajo», «Mi equipo», «Catálogos» y «Periodos» | Es la carpeta donde mcp-use busca las vistas para construirlas y servirlas como `ui://` (Parte 1, H2) |
 | `migrations/` | Migraciones versionadas de la base de datos | Fuera de `src/` porque las ejecuta la herramienta de migraciones, no la aplicación |
 
-**Pruebas:** junto al código que prueban (`tarea.ts` y `tarea.test.ts`), como hasta ahora. Las que necesitan PostgreSQL llevan el sufijo `.integration.test.ts`, para poder separarlas si hiciera falta. No hay una carpeta `tests/` aparte.
+**Pruebas:** en `test/`, replicando la estructura de `src/`. Al mover o renombrar un fichero de `src/`, se mueve también su prueba. Las que necesitan PostgreSQL llevan el sufijo `.integration.test.ts`, para poder separarlas si hiciera falta.
 
-**Regla de dependencias, comprobada con una prueba.** «El dominio no importa nada de mcp-use» no se deja a la disciplina. En la Parte 3, una prueba recorre `src/domain/` y falla si algún fichero importa `mcp-use`, `@modelcontextprotocol/*`, el cliente de PostgreSQL o `src/mcp`, `src/persistence` o `src/security`. Es el mismo enfoque que el barrido de datos sintéticos de la Parte 0.
+**Regla de dependencias, comprobada con una prueba.** «El dominio no importa nada de mcp-use» no se deja a la disciplina. En la Parte 3, una prueba (en `test/domain/`) recorre `src/domain/` y falla si algún fichero importa `mcp-use`, `@modelcontextprotocol/*`, el cliente de PostgreSQL o `src/mcp`, `src/persistence` o `src/security`. Es el mismo enfoque que el barrido de datos sintéticos de la Parte 0.
 
 ## Función de autorización centralizada
 

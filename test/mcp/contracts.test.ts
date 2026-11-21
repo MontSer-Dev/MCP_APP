@@ -15,7 +15,7 @@ import {
   listarTareasEntrada,
   listarTareasSalida,
   MAX_TAREAS_POR_RESPUESTA,
-} from "./contracts.ts";
+} from "../../src/mcp/contracts.ts";
 
 const ID = "3f8b5a2e-6c1d-4e9a-8b7f-2d4c6e8a0b1c";
 

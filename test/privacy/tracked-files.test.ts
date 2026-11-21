@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { readTextFiles } from "./tracked-files.js";
+import { readTextFiles } from "../../src/privacy/tracked-files.js";
 
 describe("readTextFiles", () => {
   let root: string;
