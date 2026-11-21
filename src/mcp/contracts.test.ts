@@ -7,6 +7,8 @@ import {
   completarTareaEntrada,
   completarTareaSalida,
   crearTareaSalida,
+  editarTareaEntrada,
+  editarTareaSalida,
   errorHerramienta,
   listarTareasEntrada,
   listarTareasSalida,
@@ -179,5 +181,54 @@ describe("completar_tarea: salida", () => {
     const completada = { ...tareaPublica, estado: "completada" };
 
     expect(completarTareaSalida.safeParse({ tarea: completada }).success).toBe(true);
+  });
+});
+
+describe("editar_tarea: entrada", () => {
+  it("acepta el id con uno o varios campos que cambian", () => {
+    expect(editarTareaEntrada.safeParse({ id: ID, titulo: "Comprar pan integral" }).success).toBe(
+      true,
+    );
+    expect(
+      editarTareaEntrada.safeParse({ id: ID, prioridad: "baja", fecha_limite: "2026-12-05" })
+        .success,
+    ).toBe(true);
+  });
+
+  it("acepta null para vaciar la descripción o la fecha límite", () => {
+    expect(editarTareaEntrada.safeParse({ id: ID, descripcion: null }).success).toBe(true);
+    expect(editarTareaEntrada.safeParse({ id: ID, fecha_limite: null }).success).toBe(true);
+  });
+
+  it("rechaza una edición sin ningún cambio", () => {
+    expect(editarTareaEntrada.safeParse({ id: ID }).success).toBe(false);
+  });
+
+  it("aplica las mismas reglas de campo que crear_tarea", () => {
+    expect(editarTareaEntrada.safeParse({ id: ID, titulo: "   " }).success).toBe(false);
+    expect(editarTareaEntrada.safeParse({ id: ID, titulo: "a".repeat(121) }).success).toBe(false);
+    expect(editarTareaEntrada.safeParse({ id: ID, descripcion: "a".repeat(1001) }).success).toBe(
+      false,
+    );
+    expect(editarTareaEntrada.safeParse({ id: ID, prioridad: "urgente" }).success).toBe(false);
+  });
+
+  it("rechaza un título nulo: el título no se puede vaciar", () => {
+    expect(editarTareaEntrada.safeParse({ id: ID, titulo: null }).success).toBe(false);
+  });
+
+  it.each(["estado", "propietario", "usuario_id", "creada_en"])(
+    "rechaza campos que no se editan aquí (%s)",
+    (campo) => {
+      expect(editarTareaEntrada.safeParse({ id: ID, titulo: "x", [campo]: "x" }).success).toBe(
+        false,
+      );
+    },
+  );
+});
+
+describe("editar_tarea: salida", () => {
+  it("devuelve la tarea editada", () => {
+    expect(editarTareaSalida.safeParse({ tarea: tareaPublica }).success).toBe(true);
   });
 });

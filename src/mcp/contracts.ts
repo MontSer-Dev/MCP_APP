@@ -76,3 +76,22 @@ export const completarTareaEntrada = z.strictObject({
 });
 
 export const completarTareaSalida = z.strictObject({ tarea: tareaPublica });
+
+// Solo App (catálogo): cambia título, descripción, prioridad o fecha límite, con las mismas reglas que
+// crear_tarea. null vacía la descripción o la fecha; el título no se puede vaciar. El estado se cambia
+// con completar_tarea. Tiene que llegar al menos un cambio.
+const CAMPOS_EDITABLES = ["titulo", "descripcion", "prioridad", "fecha_limite"] as const;
+
+export const editarTareaEntrada = z
+  .strictObject({
+    id: z.uuid(),
+    titulo: titulo.optional(),
+    descripcion: descripcion.nullable().optional(),
+    prioridad: prioridad.optional(),
+    fecha_limite: fechaLimite.nullable().optional(),
+  })
+  .refine((edicion) => CAMPOS_EDITABLES.some((campo) => edicion[campo] !== undefined), {
+    message: "Indica al menos un campo que cambiar.",
+  });
+
+export const editarTareaSalida = z.strictObject({ tarea: tareaPublica });
