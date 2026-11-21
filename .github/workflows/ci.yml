@@ -69,7 +69,23 @@ jobs:
       - name: Type check
         run: npm run typecheck
 
+      - name: Create the test database (roles and schemas, ephemeral passwords)
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: postgres
+          PGPASSWORD: ci-ephemeral-${{ github.run_id }}
+          TEST_DB_PASSWORD: ci-test-${{ github.run_id }}
+        run: |
+          psql -v ON_ERROR_STOP=1 -d postgres -f .devcontainer/postgres/init/02-test-database.sql
+          for role in test_migrator test_app test_identity; do
+            echo 'ALTER ROLE :"role" PASSWORD :'"'"'password'"'"';' |
+              psql -v ON_ERROR_STOP=1 -d postgres -v role="$role" -v password="$TEST_DB_PASSWORD"
+          done
+
       - name: Tests
+        env:
+          TEST_PGHOST: 127.0.0.1
+          TEST_PGPASSWORD: ci-test-${{ github.run_id }}
         run: npm test
 
       - name: Secret scan (gitleaks, full history)
