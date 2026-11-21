@@ -8,6 +8,10 @@ const PEPE = "0000aaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
 const LUIS = "1111aaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
 const NADIE = "2222aaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
 
+// Propietarios que usa esta batería: la limpieza en PostgreSQL borra solo sus filas, para no interferir
+// con otros ficheros de prueba que se ejecutan en paralelo sobre la misma tabla.
+export const CONTRACT_OWNERS: readonly string[] = [PEPE, LUIS, NADIE];
+
 let secuencia = 0;
 function tarea(cambios: Partial<Task> = {}): Task {
   secuencia += 1;

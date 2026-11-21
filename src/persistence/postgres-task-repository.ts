@@ -41,9 +41,10 @@ const toTask = (row: TaskRow): Task => ({
 });
 
 export class PostgresTaskRepository implements TaskRepository {
-  readonly #pool: pg.Pool;
+  readonly #pool: Pick<pg.Pool, "query">;
 
-  constructor(pool: pg.Pool) {
+  // Solo necesita poder enviar consultas: así las pruebas pueden inspeccionarlas (POL-005).
+  constructor(pool: Pick<pg.Pool, "query">) {
     this.#pool = pool;
   }
 

@@ -5,7 +5,7 @@ import type pg from "pg";
 import { afterAll, beforeAll } from "vitest";
 import { runMigrations } from "../../src/persistence/migrations.ts";
 import { PostgresTaskRepository } from "../../src/persistence/postgres-task-repository.ts";
-import { describeTaskRepositoryContract } from "./task-repository-contract.ts";
+import { CONTRACT_OWNERS, describeTaskRepositoryContract } from "./task-repository-contract.ts";
 import { appPool, migratorPool } from "./test-database.ts";
 
 const MIGRATIONS = fileURLToPath(new URL("../../migrations", import.meta.url));
@@ -25,6 +25,6 @@ afterAll(async () => {
 });
 
 describeTaskRepositoryContract("PostgreSQL", async () => {
-  await migrator.query("TRUNCATE app.tasks");
+  await migrator.query("DELETE FROM app.tasks WHERE owner_id = ANY($1::uuid[])", [CONTRACT_OWNERS]);
   return new PostgresTaskRepository(app);
 });
