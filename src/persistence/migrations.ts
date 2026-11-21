@@ -8,6 +8,11 @@ import type pg from "pg";
 
 export type MigrationSchema = "app" | "identity";
 
+export interface MigrationOptions {
+  // Cuánto se espera, como mucho, a que termine otra migración en curso (por defecto, 30 segundos).
+  readonly lockTimeoutMs?: number;
+}
+
 // Consultas fijas por esquema: el nombre del esquema nunca se concatena en el texto SQL.
 const CONTROL_QUERIES: Readonly<
   Record<MigrationSchema, { create: string; list: string; record: string }>
@@ -28,19 +33,25 @@ const CONTROL_QUERIES: Readonly<
 
 // Bloqueo consultivo de PostgreSQL: si dos procesos migran a la vez, el segundo espera al primero.
 const MIGRATION_LOCK_ID = 735_240_101;
+const DEFAULT_LOCK_TIMEOUT_MS = 30_000;
+const POLL_INTERVAL_MS = 100;
 
 export async function runMigrations(
   pool: pg.Pool,
   directory: string,
   schema: MigrationSchema = "app",
+  options: MigrationOptions = {},
 ): Promise<string[]> {
   const queries = CONTROL_QUERIES[schema];
   const files = readdirSync(directory)
     .filter((file) => file.endsWith(".sql"))
     .sort();
   const client = await pool.connect();
+  let locked = false;
+  let brokenConnection = false;
   try {
-    await client.query("SELECT pg_advisory_lock($1)", [MIGRATION_LOCK_ID]);
+    await acquireLock(client, options.lockTimeoutMs ?? DEFAULT_LOCK_TIMEOUT_MS);
+    locked = true;
     await client.query(queries.create);
     const { rows } = await client.query<{ name: string }>(queries.list);
     const alreadyApplied = new Set(rows.map((row) => row.name));
@@ -57,8 +68,35 @@ export async function runMigrations(
     }
     return applied;
   } finally {
-    await client.query("SELECT pg_advisory_unlock($1)", [MIGRATION_LOCK_ID]);
-    client.release();
+    // Desbloquear nunca impide liberar la conexión ni oculta el error de una migración (avisos R1-002 y
+    // R4-001). Si el desbloqueo falla, la conexión se descarta: PostgreSQL suelta el bloqueo al cerrarla.
+    if (locked) {
+      try {
+        await client.query("SELECT pg_advisory_unlock($1)", [MIGRATION_LOCK_ID]);
+      } catch {
+        brokenConnection = true;
+      }
+    }
+    client.release(brokenConnection ? true : undefined);
+  }
+}
+
+// Espera el bloqueo con límite (avisos R3-002 y R4-002): sin él, un despliegue podría quedarse colgado
+// para siempre detrás de otra migración.
+async function acquireLock(client: pg.PoolClient, timeoutMs: number): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const { rows } = await client.query<{ locked: boolean }>(
+      "SELECT pg_try_advisory_lock($1) AS locked",
+      [MIGRATION_LOCK_ID],
+    );
+    if (rows[0]?.locked === true) return;
+    if (Date.now() >= deadline) {
+      throw new Error(
+        `Hay otra migración en curso: no se obtuvo el bloqueo en ${String(timeoutMs)} ms.`,
+      );
+    }
+    await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
   }
 }
 
