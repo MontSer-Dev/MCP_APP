@@ -86,6 +86,23 @@ export function describeTaskRepositoryContract(
       expect(await repo.countActiveByOwner(NADIE)).toBe(0);
     });
 
+    // Prueba 7 del plan (abuso): «un título con texto de inyección SQL se guarda literalmente y la tabla
+    // sigue intacta».
+    it("guarda literalmente un título y una descripción con inyección SQL, y la tabla sigue intacta", async () => {
+      const anterior = tarea();
+      await repo.insert(anterior);
+      const maliciosa = tarea({
+        title: "'); DROP TABLE app.tasks; --",
+        description: "x' OR '1'='1",
+      });
+
+      await repo.insert(maliciosa);
+
+      expect(await repo.findActiveById(maliciosa.id, PEPE)).toEqual(maliciosa);
+      expect(await repo.findActiveById(anterior.id, PEPE)).toEqual(anterior);
+      expect(await repo.countActiveByOwner(PEPE)).toBe(2);
+    });
+
     it("lista las activas del propietario con filtros, en orden de creación, con tope y total", async () => {
       const a = tarea({ priority: "alta" });
       const b = tarea({ priority: "baja" });
