@@ -67,3 +67,12 @@ export const errorHerramienta = z.strictObject({
   codigo: z.enum(CODIGOS_DE_ERROR),
   mensaje: z.string().min(1).max(200),
 });
+
+// Cambia solo el estado, en los dos sentidos (catálogo: «la marca como completada o la devuelve a
+// pendiente»). La autorización comprueba en el servidor que la tarea es del llamante (AM-03).
+export const completarTareaEntrada = z.strictObject({
+  id: z.uuid(),
+  estado,
+});
+
+export const completarTareaSalida = z.strictObject({ tarea: tareaPublica });

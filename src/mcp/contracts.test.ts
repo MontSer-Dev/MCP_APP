@@ -4,6 +4,8 @@
 import { describe, expect, it } from "vitest";
 import {
   crearTareaEntrada,
+  completarTareaEntrada,
+  completarTareaSalida,
   crearTareaSalida,
   errorHerramienta,
   listarTareasEntrada,
@@ -144,5 +146,38 @@ describe("errores de las herramientas", () => {
     expect(
       errorHerramienta.safeParse({ codigo: "error_interno", mensaje: "a".repeat(201) }).success,
     ).toBe(false);
+  });
+});
+
+describe("completar_tarea: entrada", () => {
+  it("acepta el id de la tarea y el estado nuevo en ambos sentidos", () => {
+    expect(completarTareaEntrada.safeParse({ id: ID, estado: "completada" }).success).toBe(true);
+    expect(completarTareaEntrada.safeParse({ id: ID, estado: "pendiente" }).success).toBe(true);
+  });
+
+  it("rechaza un id que no es un UUID", () => {
+    expect(completarTareaEntrada.safeParse({ id: "42", estado: "completada" }).success).toBe(false);
+  });
+
+  it("rechaza un estado fuera de la lista o ausente", () => {
+    expect(completarTareaEntrada.safeParse({ id: ID, estado: "borrada" }).success).toBe(false);
+    expect(completarTareaEntrada.safeParse({ id: ID }).success).toBe(false);
+  });
+
+  it.each(["titulo", "propietario", "usuario_id"])(
+    "rechaza campos que no le corresponden (%s): completar solo cambia el estado",
+    (campo) => {
+      const conExtra = { id: ID, estado: "completada", [campo]: "x" };
+
+      expect(completarTareaEntrada.safeParse(conExtra).success).toBe(false);
+    },
+  );
+});
+
+describe("completar_tarea: salida", () => {
+  it("devuelve la tarea con su estado nuevo", () => {
+    const completada = { ...tareaPublica, estado: "completada" };
+
+    expect(completarTareaSalida.safeParse({ tarea: completada }).success).toBe(true);
   });
 });
