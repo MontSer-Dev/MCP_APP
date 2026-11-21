@@ -2,7 +2,10 @@
 // Requests go through `server.fetch` (in process, no port) unless a test needs a real socket.
 import { request } from "node:http";
 import { networkInterfaces } from "node:os";
-import type { MCPServer } from "mcp-use";
+// Only the Web-standard handler is needed, so servers with or without OAuth (any user type) fit.
+export interface FetchHandler {
+  fetch(request: Request): Response | Promise<Response>;
+}
 
 export const SERVER_INFO = { name: "characterization", version: "0.0.0" } as const;
 
@@ -44,7 +47,7 @@ export interface SimpleResponse {
 }
 
 export async function send(
-  server: MCPServer,
+  server: FetchHandler,
   init: { method?: string; path?: string; headers?: Record<string, string>; body?: string } = {},
 ): Promise<SimpleResponse> {
   const method = init.method ?? "POST";
@@ -63,16 +66,18 @@ export async function send(
 // A stateless 2026-07-28 JSON-RPC call. The transport requires Mcp-Method, and Mcp-Name for calls
 // that target a named tool or resource (tools/call name, resources/read uri).
 export async function callModern(
-  server: MCPServer,
+  server: FetchHandler,
   method: string,
   params: Record<string, unknown> = {},
   name?: string,
-): Promise<{ status: number; message: Record<string, unknown> }> {
+  extraHeaders: Record<string, string> = {},
+): Promise<{ status: number; headers: Headers; message: Record<string, unknown> }> {
   const response = await send(server, {
     headers: {
       "mcp-protocol-version": "2026-07-28",
       "mcp-method": method,
       ...(name === undefined ? {} : { "mcp-name": name }),
+      ...extraHeaders,
     },
     body: JSON.stringify({
       jsonrpc: "2.0",
@@ -87,7 +92,11 @@ export async function callModern(
       },
     }),
   });
-  return { status: response.status, message: JSON.parse(response.body) as Record<string, unknown> };
+  return {
+    status: response.status,
+    headers: response.headers,
+    message: JSON.parse(response.body) as Record<string, unknown>,
+  };
 }
 
 // Real HTTP over a socket, so the Host header can be chosen (fetch does not allow setting it).
