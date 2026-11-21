@@ -1,8 +1,8 @@
-# Parte 3: Dominio y persistencia
+hecho (L5) | `4b8e537` |hecho (L5) | `c32cfa1` |hecho (L5) | `4ae2b4a` |hecho (L5) | `b7ef6b4` |hecho (L5) | `dfcb883`, `296c966` |# Parte 3: Dominio y persistencia
 
 Objetivo: las reglas de las tareas y su almacenamiento, con TDD estricto y sin dependencia de mcp-use; autorización centralizada que deniega por defecto; repositorio en memoria y en PostgreSQL con la misma batería de pruebas. Fuente de verdad: `docs/plan/Plan_MCP_App_V5.md` (sección «Parte 3», anexos V3, V4 y V5), `docs/arquitectura.md`, `docs/amenazas.md`, `src/mcp/contracts.ts` y ADR-002.
 Rama: `stacked-to-main` en tres PR: A `parte-03/dominio` (C1–C6), B (configuración, dependencias y C7–C10), C (C11–C13 y cobertura). Ejecutor de pruebas: Vitest. Paradas tras cada ciclo (D-2).
-Estado: plan aprobado (L2). En curso: C1.
+Estado: C1–C6 hechos en la rama A `parte-03/dominio` (L3–L5). Siguiente: PR A; después la configuración (CF) y C7 en la rama B.
 
 ## Specs
 
@@ -41,12 +41,12 @@ Ruta: en línea (ciclos secuenciales; sin motivo para delegar escritura). Riesgo
 
 | ID | Specs | Ciclo | Comprobación | Estado | Commit |
 |----|-------|-------|--------------|--------|--------|
-| C1 | S2.1, S3 | Crear tarea válida: pendiente, id UUID y fechas del sistema | Rojo visto, verde | hecho (L3) | ver L3 |
-| C2 | S2.2 | Título vacío o de más de 120 caracteres | Rojo visto, verde | pendiente | — |
-| C3 | S2.3 | Prioridad fuera de la lista | Rojo visto, verde | pendiente | — |
-| C4 | S2.4 | Límite de 500 tareas | Rojo visto, verde | pendiente | — |
-| C5 | S2.5 | Listar solo lo propio, con filtros y sin borradas | Rojo visto, verde | pendiente | — |
-| C6 | S2.6, S6, S7 POL-001 | Abuso entre propietarios: «no encontrada»; `autorizar()` deniega por defecto; borrado lógico | Rojo visto, verde | pendiente | — |
+| C1 | S2.1, S3 | Crear tarea válida: pendiente, id UUID y fechas del sistema | Rojo visto, verde | hecho (L3) | `4d2c71c` |
+| C2 | S2.2 | Título vacío o de más de 120 caracteres | Rojo visto, verde | hecho (L5) | `dfcb883`, `296c966` |
+| C3 | S2.3 | Prioridad fuera de la lista | Rojo visto, verde | hecho (L5) | `b7ef6b4` |
+| C4 | S2.4 | Límite de 500 tareas | Rojo visto, verde | hecho (L5) | `4ae2b4a` |
+| C5 | S2.5 | Listar solo lo propio, con filtros y sin borradas | Rojo visto, verde | hecho (L5) | `c32cfa1` |
+| C6 | S2.6, S6, S7 POL-001 | Abuso entre propietarios: «no encontrada»; `autorizar()` deniega por defecto; borrado lógico | Rojo visto, verde | hecho (L5) | `4b8e537` |
 | C7 | S2.8, S3 | Interfaz del repositorio, PostgreSQL y batería común | Rojo visto, verde en memoria y PostgreSQL | pendiente | — |
 | C8 | S2.7 | Inyección SQL guardada literal | Rojo visto, verde | pendiente | — |
 | C9 | S7 POL-005 | Filtrado dentro de la consulta | Rojo visto, verde | pendiente | — |
@@ -61,3 +61,11 @@ Ruta: en línea (ciclos secuenciales; sin motivo para delegar escritura). Riesgo
 - **L1 (2026-11-21, petición original, literal):** «Mergeado, propón el plan de la Parte 3».
 - **L2 (2026-11-21, plan aprobado, literal):** antes de proponer se comprobó: el servicio `dev` no recibe credenciales de la base de datos (están en `.env`, protegido); la CI solo crea el superusuario de PostgreSQL; `app_user` es dueño del esquema `app` (puede cambiar el esquema), contra el ADR-002. El usuario pidió el plan en español («muestrame el plan en español») porque se había mostrado en inglés. Aprobación: «si, apruebo el plan 3.», que incluye las dependencias `pg` 8.23.1, `@types/pg`, `node-pg-migrate` 9.0.0 y `@vitest/coverage-v8` (misma versión que Vitest), y los cambios de configuración de seguridad en `docker-compose.yml`, `ci.yml` y `01-roles.sh`. Orden: C7 (PostgreSQL) antes que la prueba de inyección SQL (C8), que necesita la base real. Rama A creada desde `main` `f30b7e3`.
 - **L3 (2026-11-21, C1, crear tarea válida):** `test/domain/task-service.test.ts` (4 pruebas); `src/domain/task.ts` (entidad, prioridades y estados), `src/domain/task-repository.ts` (puerto), `src/domain/task-service.ts` (`createTaskService` con reloj y generador de id inyectables), `src/persistence/in-memory-task-repository.ts`. RED con esqueletos: 4 fallos. GREEN: la tarea se construye solo con los campos permitidos (título, descripción, prioridad, fecha límite); id con `randomUUID`, estado `pendiente`, fechas del reloj, propietario del llamante; lo que llegue de más se ignora (S3, «identificadores generados por el servidor»); prioridad `media` por defecto. 4/4; suite 196/196; `lint` y `typecheck` limpios. Refactorización: ninguna necesaria todavía.
+- **L4 (2026-11-21, forma de trabajar, literal):** «Podemos hacer los ciclos sin preguntar. A no ser que dependa de algo que si exiga de mi?». **D-8:** sin paradas entre ciclos en la Parte 3; se para ante los cambios de configuración de seguridad (se muestra cada diff antes de aplicarlo), una decisión del usuario o algo fuera del plan, una vulnerabilidad o un problema que deba resolver, el final de cada PR y el criterio «Puedes explicar por qué se responde "no encontrada" y no "prohibida"».
+- **L5 (2026-11-21, C2 a C6, PR A):**
+  - **C2, título** (`dfcb883`, `296c966`): RED 4; GREEN con `src/domain/errors.ts` (`DomainError` con los códigos de los contratos) y `src/domain/task-rules.ts` (`validTitle`: recorta y exige 1 a 120). Incidente: la suite completa falló porque el barrido de datos sintéticos de la Parte 0 marcó como tarjeta el UUID de prueba `11111111-…` (falso positivo conocido, R3-002); el script de ayuda hizo el commit igual. Corregido: UUID de prueba con letras (`296c966`) y el script ya no hace commit si la suite falla.
+  - **C3, prioridad y demás campos** (`b7ef6b4`): RED 6 (prioridad fuera de lista, descripción de 1001, cuatro fechas no válidas como `2026-02-30`); GREEN con `validPriority`, `validDescription` y `validDueDate` (fecha de calendario real); refactorización: `validNewTask` valida todo antes de construir la tarea.
+  - **C4, límite de 500** (`4ae2b4a`): RED 1 (la regla); GREEN con `countActiveByOwner` en el puerto y en memoria; las borradas no cuentan; el límite es por propietario.
+  - **C5, listar** (`c32cfa1`): RED 3; GREEN con `findActiveByOwner(ownerId, filtros, tope)` en el puerto (el filtro se aplica en el almacenamiento, base de POL-005); tope de 100 con total aparte; sin borradas.
+  - **C6, abuso entre propietarios y POL-001** (`4b8e537`): RED 16. GREEN: puerto `TaskAuthorizer` en `src/domain/authorization.ts` y política `ownerOnlyPolicy` en `src/security/authorization.ts` (deniega por defecto acciones desconocidas y sujeto vacío; limita el ámbito al propio sujeto). El servicio consulta la política antes de tocar el repositorio y busca por id y propietario a la vez (`findActiveById`), así que una tarea ajena nunca se carga; ajena e inexistente dan el mismo error (`no_encontrada`, mismo mensaje); nuevas operaciones `getTask`, `setStatus`, `editTask` (mismas reglas que al crear; `null` vacía descripción o fecha) y `deleteTask` (borrado lógico con `deletedAt`); con una política que deniega todo, nada se crea ni se lista (`no_autorizado`). Error propio encontrado por las pruebas: `listTasks` no era `async` y lanzaba de forma síncrona al denegar; corregido.
+  - Comprobaciones: 42 pruebas de dominio y seguridad; suite 234/234; `lint` y `typecheck` limpios; todos los commits pasaron los hooks.
