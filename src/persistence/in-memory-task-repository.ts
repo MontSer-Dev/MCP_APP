@@ -1,0 +1,50 @@
+// Repositorio de tareas en memoria, para pruebas rápidas (Parte 3). Implementa el mismo puerto que el
+// repositorio PostgreSQL (C7) y debe pasar la misma batería de pruebas.
+import { type Task, type TaskFilters, type TaskPage } from "../domain/task.ts";
+import { type TaskRepository } from "../domain/task-repository.ts";
+
+export class InMemoryTaskRepository implements TaskRepository {
+  readonly #tasks = new Map<string, Task>();
+
+  insert(task: Task): Promise<void> {
+    this.#tasks.set(task.id, task);
+    return Promise.resolve();
+  }
+
+  update(task: Task): Promise<boolean> {
+    const stored = this.#tasks.get(task.id);
+    if (stored?.ownerId !== task.ownerId || stored.deletedAt !== null)
+      return Promise.resolve(false);
+    this.#tasks.set(task.id, task);
+    return Promise.resolve(true);
+  }
+
+  findActiveById(id: string, ownerId: string): Promise<Task | null> {
+    const task = this.#tasks.get(id);
+    return Promise.resolve(task?.ownerId === ownerId && task.deletedAt === null ? task : null);
+  }
+
+  countActiveByOwner(ownerId: string): Promise<number> {
+    let count = 0;
+    for (const task of this.#tasks.values()) {
+      if (task.ownerId === ownerId && task.deletedAt === null) count++;
+    }
+    return Promise.resolve(count);
+  }
+
+  findActiveByOwner(ownerId: string, filters: TaskFilters, limit: number): Promise<TaskPage> {
+    const matching = [...this.#tasks.values()].filter(
+      (task) =>
+        task.ownerId === ownerId &&
+        task.deletedAt === null &&
+        (filters.status === undefined || task.status === filters.status) &&
+        (filters.priority === undefined || task.priority === filters.priority),
+    );
+    return Promise.resolve({ tasks: matching.slice(0, limit), total: matching.length });
+  }
+
+  // Solo para pruebas: copia de todo lo guardado.
+  snapshot(): Task[] {
+    return [...this.#tasks.values()];
+  }
+}
