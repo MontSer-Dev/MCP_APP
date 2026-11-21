@@ -95,3 +95,26 @@ export const editarTareaEntrada = z
   });
 
 export const editarTareaSalida = z.strictObject({ tarea: tareaPublica });
+
+// Solo App, en dos pasos (docs/amenazas.md, AM-11; Anexo V4.3). Primer paso: sin permiso, el servidor
+// emite uno de un solo uso, vinculado a usuario, tarea y caducidad. Segundo paso: con el permiso, la
+// tarea queda borrada de forma lógica y auditada. Ningún booleano «confirmado» se acepta: no prueba
+// intención. El permiso es opaco, en base64url, de al menos 256 bits (43 caracteres).
+const permisoDeBorrado = z.string().regex(/^[A-Za-z0-9_-]{43,128}$/);
+
+export const borrarTareaEntrada = z.strictObject({
+  id: z.uuid(),
+  confirmacion: permisoDeBorrado.optional(),
+});
+
+export const borrarTareaSalida = z.discriminatedUnion("resultado", [
+  z.strictObject({
+    resultado: z.literal("confirmacion_requerida"),
+    confirmacion: permisoDeBorrado,
+    caduca_en: z.iso.datetime(),
+  }),
+  z.strictObject({
+    resultado: z.literal("borrada"),
+    id: z.uuid(),
+  }),
+]);

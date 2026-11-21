@@ -4,6 +4,8 @@
 import { describe, expect, it } from "vitest";
 import {
   crearTareaEntrada,
+  borrarTareaEntrada,
+  borrarTareaSalida,
   completarTareaEntrada,
   completarTareaSalida,
   crearTareaSalida,
@@ -230,5 +232,58 @@ describe("editar_tarea: entrada", () => {
 describe("editar_tarea: salida", () => {
   it("devuelve la tarea editada", () => {
     expect(editarTareaSalida.safeParse({ tarea: tareaPublica }).success).toBe(true);
+  });
+});
+
+describe("borrar_tarea: entrada en dos pasos", () => {
+  const PERMISO = "A".repeat(43);
+
+  it("acepta solo el id (primer paso: pedir el permiso)", () => {
+    expect(borrarTareaEntrada.safeParse({ id: ID }).success).toBe(true);
+  });
+
+  it("acepta el id con el permiso emitido por el servidor (segundo paso)", () => {
+    expect(borrarTareaEntrada.safeParse({ id: ID, confirmacion: PERMISO }).success).toBe(true);
+  });
+
+  it.each([
+    ["demasiado corto", "abc"],
+    ["con caracteres no permitidos", "A".repeat(42) + "!"],
+  ])("rechaza un permiso %s", (_caso, confirmacion) => {
+    expect(borrarTareaEntrada.safeParse({ id: ID, confirmacion }).success).toBe(false);
+  });
+
+  it("rechaza un booleano de confirmación: no prueba intención (Anexo V4.3)", () => {
+    expect(borrarTareaEntrada.safeParse({ id: ID, confirmado: true }).success).toBe(false);
+  });
+
+  it.each(["propietario", "usuario_id"])("rechaza un identificador de usuario (%s)", (campo) => {
+    expect(borrarTareaEntrada.safeParse({ id: ID, [campo]: ID }).success).toBe(false);
+  });
+});
+
+describe("borrar_tarea: salida", () => {
+  it("primer paso: devuelve el permiso de un solo uso y cuándo caduca", () => {
+    const respuesta = {
+      resultado: "confirmacion_requerida",
+      confirmacion: "A".repeat(43),
+      caduca_en: "2026-11-21T10:05:00.000Z",
+    };
+
+    expect(borrarTareaSalida.safeParse(respuesta).success).toBe(true);
+  });
+
+  it("segundo paso: confirma el borrado con el id, sin devolver la tarea", () => {
+    expect(borrarTareaSalida.safeParse({ resultado: "borrada", id: ID }).success).toBe(true);
+    expect(
+      borrarTareaSalida.safeParse({ resultado: "borrada", id: ID, tarea: tareaPublica }).success,
+    ).toBe(false);
+  });
+
+  it("rechaza un permiso sin caducidad o un resultado desconocido", () => {
+    const sinCaducidad = { resultado: "confirmacion_requerida", confirmacion: "A".repeat(43) };
+
+    expect(borrarTareaSalida.safeParse(sinCaducidad).success).toBe(false);
+    expect(borrarTareaSalida.safeParse({ resultado: "archivada", id: ID }).success).toBe(false);
   });
 });
