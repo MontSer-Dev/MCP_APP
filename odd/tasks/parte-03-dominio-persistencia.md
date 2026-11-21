@@ -1,8 +1,8 @@
-hecho (L5) | `4b8e537` |hecho (L5) | `c32cfa1` |hecho (L5) | `4ae2b4a` |hecho (L5) | `b7ef6b4` |hecho (L5) | `dfcb883`, `296c966` |# Parte 3: Dominio y persistencia
+# Parte 3: Dominio y persistencia
 
 Objetivo: las reglas de las tareas y su almacenamiento, con TDD estricto y sin dependencia de mcp-use; autorización centralizada que deniega por defecto; repositorio en memoria y en PostgreSQL con la misma batería de pruebas. Fuente de verdad: `docs/plan/Plan_MCP_App_V5.md` (sección «Parte 3», anexos V3, V4 y V5), `docs/arquitectura.md`, `docs/amenazas.md`, `src/mcp/contracts.ts` y ADR-002.
 Rama: `stacked-to-main` en tres PR: A `parte-03/dominio` (C1–C6), B (configuración, dependencias y C7–C10), C (C11–C13 y cobertura). Ejecutor de pruebas: Vitest. Paradas tras cada ciclo (D-2).
-Estado: C1–C10 y CF en `main` (PR #22 y #23). C11–C13 y cobertura hechos en la rama C `parte-03/garantias` (L12). Siguiente: PR C; después, cierre con `/cerrar-parte`.
+Estado: cerrada (L14). Todo en `main` (PR #22, #23 y #24); cierre en la rama `parte-03/cierre`. Siguiente: Parte 4.
 
 ## Specs
 
@@ -98,6 +98,17 @@ Ruta: en línea (ciclos secuenciales; sin motivo para delegar escritura). Riesgo
   - **Cobertura** (`npx vitest run --coverage --coverage.provider=v8 --coverage.include='src/domain/**' --coverage.include='src/persistence/**'`): dominio 97,18 % de líneas (90,56 % de ramas, 100 % de funciones; `authorization.ts` solo contiene tipos); persistencia 97,93 % de líneas.
   - Comprobaciones: suite 287/287; `lint`, `typecheck` y `format:check` limpios; todos los commits pasaron los hooks.
 - **L13 (2026-11-21, revisión de la PR C y C12b):** Gentle-AI → `medium`; lentes riesgo, resiliencia y fiabilidad; consentimiento del usuario: «Revisar este cambio». Resultado `approved`, confirmado, con 5 avisos: R1-001, R3-001 y R4-001 (`postgres-task-repository.ts:105-109`: si fallaban el `INSERT` y después el `ROLLBACK`, el error del `ROLLBACK` tapaba el original y la conexión rota volvía al pool); R4-002 (`:73-75`, `pool.connect()` sin límite de espera: configuración del pool, Parte 6); R3-002 (ayudante largo de la prueba de concurrencia: legibilidad). **C12b** (`dddadbd`): RED con un cliente simulado cuyo `ROLLBACK` falla (llegaba «conexión perdida» en vez de «fallo del INSERT»). GREEN: llega el error original y la conexión se descarta (`release(true)`) si el `ROLLBACK` falla; la transacción pasa a un método privado. ESLint (`no-unnecessary-condition`) bloqueó dos intentos en los que TypeScript no veía el cambio de la variable dentro de un `catch` que termina en `throw`; se reestructuró en vez de desactivar la regla. Suite 288/288.
+- **L14 (2026-11-22, cierre de la Parte 3):** usuario: «Mergeado, cerramos la Parte 3». PR #24 (merge `af06920`); rama de cierre `parte-03/cierre`. Comprobado de nuevo en el contenedor sobre `af06920`:
+  - Suite 288/288 (38 ficheros); `lint`, `typecheck` y `format:check` con salida 0.
+  - Las ocho pruebas del plan, por nombre: prueba 1 a 5 en `test/domain/task-service.test.ts`; prueba 6 en `test/domain/task-access.test.ts` (leer, editar, completar y borrar responden «no encontrada»); prueba 7 y prueba 8 en la batería común, en verde en memoria (`in-memory-task-repository.test.ts`) y en PostgreSQL (`postgres-task-repository.integration.test.ts`).
+  - Cobertura: dominio 97,18 % de líneas (90,56 % de ramas, 100 % de funciones); persistencia 99,01 %.
+  - `test/architecture/dependencies.test.ts` 15/15; `grep` de `mcp-use` y `@modelcontextprotocol` en `src/domain` y `src/persistence`: sin coincidencias.
+  - Refuerzo V3: C6 (acceso cruzado), C11 (texto con instrucciones), C12 (límite atómico) y C11 (idempotencia), en verde. Los límites de frecuencia se completan en la Parte 6.
+  - Refuerzo V4, con la aclaración V5: identificador interno, política «solo el propietario» y esquema reservado (C10), en verde. El resto de la política y el alias se completan en la Parte 10.
+  - Matriz: ALIAS-001, ALIAS-004, POL-001 y POL-005 con evidencia y estado «Parcial (Parte 3)».
+  - Corrección: la primera línea de este documento arrastraba restos de la tabla de tareas desde la PR A (basura antes del título); se limpió.
+  - Criterio «Puedes explicar por qué se responde "no encontrada" y no "prohibida"»: cumplido. Explicación del usuario (literal): «Porque «prohibida» confirma que la tarea existe y es de otro». Ajena e inexistente dan el mismo error y el mismo mensaje (C6), así que la respuesta no revela qué identificadores existen.
+  - Revisión de Gentle-AI del cierre: riesgo `low` (solo documentación), aprobada sin lentes; la confirmación (`acknowledge-approved`) la denegó el modo automático de Claude Code y queda en manos del usuario.
 
 ## Revisiones pendientes
 
