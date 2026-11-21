@@ -2,7 +2,7 @@
 
 Objetivo: dejar por escrito la arquitectura, los límites de confianza, las amenazas con su mitigación, la matriz de acceso, los contratos Zod de las cinco herramientas, la estructura de carpetas, los ADR abiertos, los borradores de privacidad y los bocetos de los widgets, antes de programar la lógica. Fuente de verdad: `docs/plan/Plan_MCP_App_V5.md` (sección «Parte 2», anexos V3, V4 y V5), `docs/auditoria-mcp-use.md` y `docs/adr/`.
 Rama: `stacked-to-main` en tres PR: A `parte-02/arquitectura-amenazas` (T1–T3), B (T4–T5), C (T6–T9). Ejecutor de pruebas: Vitest. Paradas tras cada punto (D-2 y prompt de la parte).
-Estado: T1–T3 en `main` (PR #18). T4: cinco contratos hechos en la rama B `parte-02/contratos` (L7–L9), pendientes de revisión del usuario. Siguiente: T5.
+Estado: T1–T3 en `main` (PR #18). T4 aprobada y T5 en revisión, en la rama B `parte-02/contratos` (L10). Siguiente: PR B.
 
 ## Specs
 
@@ -40,7 +40,7 @@ Ruta de todas las tareas: en línea (secuenciales; sin motivo para delegar escri
 | T1 | S2.1, S3 | `docs/arquitectura.md`: componentes, flujos, límites de confianza, diagrama Mermaid, modelo de datos de la Etapa 4 y diseño de la función de autorización | Revisión del usuario | hecho (L3): aprobada | `ea450da` |
 | T2 | S2.2, S5, S6, S7 | `docs/amenazas.md`: STRIDE + OWASP LLM + ampliaciones V3/V4, con todos los campos por amenaza | Revisión del usuario; cada amenaza con parte y prueba | hecho (L4–L5): aprobado | `bf09af0`, `4736c6b` |
 | T3 | S6 (S2) | `docs/seguridad/matriz-acceso.md`: actor × herramienta × recurso × rol × impacto, modelo frente a widget | Revisión del usuario | hecho (L6): aprobada | `eae7aae` |
-| T4 | S2.3, S9 | Contratos Zod de las cinco herramientas (`src/mcp/contracts.ts`), un ciclo TDD por herramienta | Rojo visto, verde, revisión del usuario | 5 ciclos hechos (L7–L9); falta la revisión del usuario | `ba97afa`, `f04ec8f`, `a8f710a`, `2b779d3`, `ab96af5` |
+| T4 | S2.3, S9 | Contratos Zod de las cinco herramientas (`src/mcp/contracts.ts`), un ciclo TDD por herramienta | Rojo visto, verde, revisión del usuario | hecho (L7–L10): contratos aprobados | `ba97afa`, `f04ec8f`, `a8f710a`, `2b779d3`, `ab96af5` |
 | T5 | S2.4 | Estructura de carpetas y su motivo | Revisión del usuario | pendiente | — |
 | T6 | S2.5 | ADR-002 (PostgreSQL y migraciones), ADR-003 (widget), ADR-004 (transporte local) | Revisión del usuario | pendiente | — |
 | T7 | S7, S8 | Borradores de privacidad, PRIV-003 y MCP-002 | Revisión del usuario | pendiente | — |
@@ -63,3 +63,4 @@ Ruta de todas las tareas: en línea (secuenciales; sin motivo para delegar escri
   - **Ciclo 5, `borrar_tarea`** (`ab96af5`): dos pasos según AM-11 y el Anexo V4.3, aprobado en T2. RED 7 fallos (permiso corto o con caracteres no permitidos, booleano `confirmado`, dos identificadores de usuario, borrado que devuelve la tarea, permiso sin caducidad o resultado desconocido). GREEN: entrada `{ id, confirmacion? }` con permiso opaco base64url de 43 a 128 caracteres (al menos 256 bits); salida como unión discriminada por `resultado` (`confirmacion_requerida` con permiso y `caduca_en`, o `borrada` con el id). 55/55.
   - Comprobación con mcp-use 2.12.3 (*spike* desechable): los cinco contratos se registran como `inputSchema` y `outputSchema`; `tools/list` los publica con `type: "object"` y `additionalProperties: false` en todas las entradas; la unión de `borrar_tarea` sale como `type: "object"` con `oneOf`, compatible con la especificación. La regla «al menos un cambio» de `editar_tarea` no aparece en el JSON Schema publicado (la aplica el servidor).
   - Sin vulnerabilidades ni problemas que requieran al usuario. Falta la revisión de los contratos por el usuario (criterio S4).
+- **L10 (2026-11-21, T4 aprobada y T5, literal):** «Sí, apruebo los contratos, sigue con T5». T5: sección «Estructura de carpetas» en `docs/arquitectura.md` (nombres en inglés por L2): `src/domain`, `src/persistence`, `src/mcp`, `src/security`, `src/privacy`, `src/config`, `src/characterization`, `views/` (donde mcp-use busca las vistas) y `migrations/`; pruebas junto al código, con sufijo `.integration.test.ts` para las que usan PostgreSQL; regla de dependencias del dominio comprobada con una prueba en la Parte 3.
