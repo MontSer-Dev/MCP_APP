@@ -5,7 +5,7 @@ import { type NewTaskInput } from "../../src/domain/task.ts";
 import { createTaskService } from "../../src/domain/task-service.ts";
 import { InMemoryTaskRepository } from "../../src/persistence/in-memory-task-repository.ts";
 
-const PEPE = "11111111-1111-4111-8111-111111111111";
+const PEPE = "0000aaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
 const ID_GENERADO = "3f8b5a2e-6c1d-4e9a-8b7f-2d4c6e8a0b1c";
 const AHORA = new Date("2026-11-21T10:00:00.000Z");
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -51,7 +51,7 @@ describe("prueba 1: crear una tarea válida", () => {
       id: "00000000-0000-4000-8000-000000000000",
       status: "completada",
       createdAt: new Date("2000-01-01"),
-      ownerId: "99999999-9999-4999-8999-999999999999",
+      ownerId: "ffffeeee-dddd-4ccc-8bbb-aaaaaaaaaaaa",
     } as unknown as NewTaskInput;
 
     const tarea = await service.createTask(PEPE, entradaManipulada);
