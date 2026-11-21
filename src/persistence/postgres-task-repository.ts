@@ -1,0 +1,123 @@
+// Repositorio de tareas en PostgreSQL (Parte 3, ADR-002). Implementa el mismo puerto que el repositorio
+// en memoria y pasa la misma batería de pruebas.
+// Reglas: consultas siempre parametrizadas ($1, $2…), nunca texto concatenado (AM-04); filtro por
+// propietario y por tareas activas dentro de cada consulta, nunca después de cargar (POL-005, LC4). Usa el
+// rol de la aplicación, que solo puede leer y escribir datos (AM-19).
+import type pg from "pg";
+import {
+  type Priority,
+  type Status,
+  type Task,
+  type TaskFilters,
+  type TaskPage,
+} from "../domain/task.ts";
+import { type TaskRepository } from "../domain/task-repository.ts";
+
+interface TaskRow {
+  id: string;
+  owner_id: string;
+  title: string;
+  description: string | null;
+  priority: Priority;
+  status: Status;
+  due_date: string | null;
+  created_at: Date;
+  updated_at: Date;
+  deleted_at: Date | null;
+}
+
+// La fecha límite se lee como texto AAAA-MM-DD (due_date::text): así no depende de la zona horaria.
+const toTask = (row: TaskRow): Task => ({
+  id: row.id,
+  ownerId: row.owner_id,
+  title: row.title,
+  description: row.description,
+  priority: row.priority,
+  status: row.status,
+  dueDate: row.due_date,
+  createdAt: row.created_at,
+  updatedAt: row.updated_at,
+  deletedAt: row.deleted_at,
+});
+
+export class PostgresTaskRepository implements TaskRepository {
+  readonly #pool: pg.Pool;
+
+  constructor(pool: pg.Pool) {
+    this.#pool = pool;
+  }
+
+  async insert(task: Task): Promise<void> {
+    await this.#pool.query(
+      `INSERT INTO app.tasks (id, owner_id, title, description, priority, status, due_date, created_at, updated_at, deleted_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+      [
+        task.id,
+        task.ownerId,
+        task.title,
+        task.description,
+        task.priority,
+        task.status,
+        task.dueDate,
+        task.createdAt,
+        task.updatedAt,
+        task.deletedAt,
+      ],
+    );
+  }
+
+  // Solo se aplica sobre una tarea activa del mismo propietario: nunca resucita una borrada (R1-001).
+  async update(task: Task): Promise<boolean> {
+    const result = await this.#pool.query(
+      `UPDATE app.tasks
+       SET title = $3, description = $4, priority = $5, status = $6, due_date = $7, updated_at = $8, deleted_at = $9
+       WHERE id = $1 AND owner_id = $2 AND deleted_at IS NULL`,
+      [
+        task.id,
+        task.ownerId,
+        task.title,
+        task.description,
+        task.priority,
+        task.status,
+        task.dueDate,
+        task.updatedAt,
+        task.deletedAt,
+      ],
+    );
+    return result.rowCount === 1;
+  }
+
+  async findActiveById(id: string, ownerId: string): Promise<Task | null> {
+    const { rows } = await this.#pool.query<TaskRow>(
+      `SELECT id, owner_id, title, description, priority, status, due_date::text AS due_date, created_at, updated_at, deleted_at
+       FROM app.tasks WHERE id = $1 AND owner_id = $2 AND deleted_at IS NULL`,
+      [id, ownerId],
+    );
+    const row = rows[0];
+    return row === undefined ? null : toTask(row);
+  }
+
+  async countActiveByOwner(ownerId: string): Promise<number> {
+    const { rows } = await this.#pool.query<{ count: number }>(
+      "SELECT count(*)::int AS count FROM app.tasks WHERE owner_id = $1 AND deleted_at IS NULL",
+      [ownerId],
+    );
+    return rows[0]?.count ?? 0;
+  }
+
+  // El total se calcula antes del LIMIT con una función de ventana: una sola consulta.
+  async findActiveByOwner(ownerId: string, filters: TaskFilters, limit: number): Promise<TaskPage> {
+    const { rows } = await this.#pool.query<TaskRow & { total: number }>(
+      `SELECT id, owner_id, title, description, priority, status, due_date::text AS due_date, created_at, updated_at, deleted_at,
+         count(*) OVER ()::int AS total
+       FROM app.tasks
+       WHERE owner_id = $1 AND deleted_at IS NULL
+         AND ($2::text IS NULL OR status = $2)
+         AND ($3::text IS NULL OR priority = $3)
+       ORDER BY created_at, id
+       LIMIT $4`,
+      [ownerId, filters.status ?? null, filters.priority ?? null, limit],
+    );
+    return { tasks: rows.map(toTask), total: rows[0]?.total ?? 0 };
+  }
+}
