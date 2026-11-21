@@ -1,0 +1,226 @@
+# Arquitectura
+
+**Origen (Plan V5, Parte 2):** «Redactar docs/arquitectura.md: componentes, flujos de datos y límites de confianza». Prompt: «componentes (host, widget, servidor mcp-use, dominio, persistencia, proveedor de identidad en la Etapa 3), flujos de datos y límites de confianza. Incluye un diagrama en Mermaid.» Ampliación: «el diseño de esta parte ya contempla el modelo de datos completo […] y una función de autorización centralizada».
+
+**Estado:** diseño de la Parte 2, pendiente de revisión del responsable del proyecto. Se apoya en lo verificado en la Parte 1 (`docs/auditoria-mcp-use.md` y ADR-001).
+
+**Datos:** solo sintéticos en las Etapas 1 a 3. Los datos reales entran en la Etapa 4, tras las puertas del Anexo V4.8.
+
+## Idea central
+
+Todo lo que llega al servidor se trata como no fiable: peticiones, argumentos, texto de las tareas y lo que decide el modelo. La seguridad de negocio vive en el servidor, en tres piezas propias:
+
+1. **Validación** con esquemas Zod en la entrada.
+2. **Identidad**, que sale solo del token validado.
+3. **Autorización**, centralizada en una función que deniega por defecto.
+
+Ni mcp-use ni el host sustituyen a ninguna de las tres. La Parte 1 lo demostró: la visibilidad «solo App» la aplica el host, `_meta` llega al host junto con todo lo demás, y sin configuración no se valida el Origin.
+
+## Componentes
+
+| Componente | Qué es | Quién lo controla | Confianza |
+| ---------- | ------ | ----------------- | --------- |
+| Persona usuaria | Técnico (Etapas 1 a 3: cualquier usuario de prueba) | — | Su intención es legítima, pero su texto se trata como dato |
+| Host | Claude web, Claude Desktop o ChatGPT: chat, modelo y marco del widget | Proveedor del host | No controlado: cumple o no la especificación MCP Apps |
+| Modelo | El LLM que decide qué herramienta llamar | Proveedor de IA | No fiable: puede equivocarse o ser manipulado por inyección |
+| Otros servidores MCP | Servidores que la persona conecta al mismo host | Terceros | No fiables |
+| Widget «Lista de tareas» | HTML y JavaScript servido como recurso `ui://`, ejecutado por el host en un marco aislado | Nosotros (código); el host (ejecución) | Su código es nuestro; lo que envía se valida igual que cualquier petición |
+| Servidor MCP (mcp-use) | Transporte HTTP sin estado, registro de herramientas y recursos | Nosotros, con mcp-use 2.12.3 (ADR-001) | Frontera de entrada |
+| Capa de seguridad | Validación de Origin y Host, verificación del token, función de autorización y auditoría | Nosotros | Pieza de confianza |
+| Dominio | Reglas de las tareas (y de horas en la Etapa 4). No importa nada de mcp-use | Nosotros | De confianza |
+| Persistencia | Repositorios con consultas parametrizadas sobre PostgreSQL | Nosotros | De confianza |
+| PostgreSQL | Base de datos con un rol por servicio (D6) | Nosotros | De confianza, con privilegio mínimo |
+| Proveedor de identidad (Etapa 3) | Keycloak: emite y firma los tokens | Nosotros (configuración), en su propia base de datos | Fiable para firmar; el servidor verifica cada token |
+| Servicio de identidad (Etapa 4) | Resuelve emisor y `subject` a `tecnico_id`; único que lee el almacén de correspondencias | Nosotros | De confianza, aislado |
+
+## Diagrama
+
+Cada recuadro con borde es una zona de confianza; las flechas que cruzan un borde cruzan un límite de confianza (LC).
+
+```mermaid
+flowchart LR
+  subgraph Z1["Zona no controlada: host"]
+    U["Persona usuaria"]
+    M["Modelo (LLM)"]
+    W["Widget en marco aislado"]
+    O["Otros servidores MCP"]
+  end
+  subgraph Z2["Servidor (zona de confianza)"]
+    T["Transporte MCP<br/>mcp-use"]
+    S["Capa de seguridad<br/>Origin/Host, token, Zod,<br/>autorizar(), auditoría"]
+    D["Dominio<br/>sin mcp-use"]
+    P["Persistencia<br/>consultas parametrizadas"]
+  end
+  subgraph Z3["Datos"]
+    DB[("PostgreSQL<br/>rol de la aplicación")]
+    IDS[("Almacén de identidad<br/>Etapa 4, rol propio")]
+  end
+  subgraph Z4["Identidad (Etapa 3)"]
+    K["Keycloak<br/>emite y firma tokens"]
+  end
+
+  U -- "LC1: mensajes" --> M
+  M -- "LC2: tools/call" --> T
+  W -- "LC2: tools/call del widget" --> T
+  O -. "LC6: texto que llega al modelo" .-> M
+  T --> S
+  S --> D
+  D --> P
+  P -- "LC4" --> DB
+  S -- "LC5: claves públicas (JWKS)" --> K
+  S -. "LC7: solo el servicio de identidad" .-> IDS
+  T -- "LC3: resultados y recurso ui://" --> W
+  T -- "LC3: resultados" --> M
+```
+
+## Límites de confianza
+
+| LC | Dónde | Qué cruza | Qué se hace al cruzar | Parte |
+| -- | ----- | --------- | --------------------- | ----- |
+| LC1 | Persona y otros servidores → modelo | Mensajes y texto de herramientas | Fuera de nuestro control. Por eso el modelo nunca decide sobre permisos | — |
+| LC2 | Host (modelo o widget) → servidor | Peticiones HTTP con `tools/call` | Validar Origin con orígenes exactos y Host (middleware propio, H1); verificar el token (firma, `iss`, `exp`, `aud`; identidad desde `sub`); validar argumentos con Zod estrictos (se rechazan campos desconocidos, también cualquier identificador de usuario); límites de tamaño y frecuencia | 3, 4, 6, 7 |
+| LC3 | Servidor → modelo y widget | Resultados de herramientas y recurso `ui://` | Solo campos autorizados (D1): `content`, `structuredContent` y `_meta` llegan juntos al host (H9), así que ninguno es confidencial. El widget escapa todo el texto; CSP sin dominios externos | 4, 5 |
+| LC4 | Persistencia → PostgreSQL | Consultas SQL | Consultas parametrizadas; filtro por propietario dentro de la consulta, nunca después de cargar; rol de la aplicación con privilegio mínimo | 3 |
+| LC5 | Servidor → Keycloak | Claves públicas y metadatos del emisor | Emisor y algoritmos fijados (`algorithms`, H3); el servidor nunca guarda tokens | 7 |
+| LC6 | Otros servidores MCP → modelo | Texto o instrucciones de terceros | Fuera de nuestro control (MCP-001). Mitigación indirecta: el modelo no puede editar ni borrar, y toda llamada pasa por la autorización | 2, 5, 9 |
+| LC7 | Servidor → almacén de identidad (Etapa 4) | Emisor y `subject` | Solo el rol del servicio de identidad lo lee; el rol de la aplicación no puede (D6) | 10 |
+
+## Flujos de datos
+
+**F1. El modelo lista tareas (`listar_tareas`, Etapa 1).**
+
+1. El modelo llama a `listar_tareas` con filtros opcionales (estado, prioridad).
+2. El servidor valida la petición (LC2) y obtiene el propietario del contexto autenticado. En local, antes de la Etapa 3, es un valor fijo.
+3. `autorizar({ sujeto, accion: "leer", recurso: "tareas" })` devuelve el filtro de propietario.
+4. La persistencia consulta con ese filtro (LC4).
+5. El resultado sale con los campos autorizados (D1) y un tope de registros, y abre el widget (LC3).
+
+**F2. El modelo crea o completa una tarea (`crear_tarea`, `completar_tarea`, Etapa 2).** Igual que F1, con la acción de escritura. El dominio aplica los límites (título de 1 a 120 caracteres, 500 tareas por usuario) y se escribe una entrada de auditoría (Parte 6).
+
+**F3. La persona edita o borra desde el widget (`editar_tarea`, `borrar_tarea`, solo App).**
+
+1. El widget llama a la herramienta a través del host (LC2).
+2. El servidor no puede saber si la llamada viene del widget o del modelo: `visibility: ["app"]` es una promesa del host (H2), y el `clientInfo` se declara sin comprobar (MCP-001). Así que el servidor aplica las mismas validaciones y la misma autorización.
+3. Para borrar, la confirmación del widget no basta como prueba de intención (refuerzo V3). Se propone la autorización temporal del Anexo V4.3:
+   - una primera llamada pide la confirmación, y el servidor emite un permiso de un solo uso vinculado a usuario, tarea y caducidad;
+   - la segunda llamada lo presenta, y el servidor lo consume con comprobación transaccional.
+
+   La forma exacta se decide en los contratos (T4) y en el modelo de amenazas (T2).
+
+**F4. Autenticación (Etapa 3).**
+
+1. Sin token, el servidor responde 401 con la dirección de sus metadatos de recurso protegido.
+2. El host obtiene un token de Keycloak.
+3. El servidor verifica cada token (LC5) y resuelve la identidad interna a partir del emisor y el `subject`. En la Etapa 4 lo hace el servicio de identidad (LC7).
+
+## Capas y dependencias
+
+```mermaid
+flowchart TB
+  MCP["src/mcp<br/>herramientas, contratos Zod, recursos"] --> SEC["src/security<br/>autorizar(), Origin/Host, auditoría"]
+  MCP --> DOM["src/domain<br/>reglas; sin mcp-use"]
+  SEC --> DOM
+  PER["src/persistence<br/>repositorios PostgreSQL"] --> DOM
+```
+
+- El dominio define las reglas y las interfaces de los repositorios (puertos); no depende de nadie.
+- La persistencia implementa esas interfaces.
+- `src/mcp` traduce entre el protocolo y el dominio: valida con Zod, llama a `autorizar()` y da forma a la respuesta.
+- La estructura de carpetas definitiva se propone en T5.
+
+## Función de autorización centralizada
+
+Interfaz (Anexo V4.3): `autorizar({ sujeto, accion, recurso, finalidad_aprobada, detalle, contexto_servidor })`.
+
+**Reglas de diseño (CLAUDE.md y V4.3):**
+
+- **Única:** ninguna herramienta comprueba permisos por su cuenta.
+- **Deniega por defecto:** «si la función no lo permite expresamente, se deniega».
+- **Los datos los aporta el servidor:** identidad, roles, pertenencia e historial salen del servidor, nunca de argumentos ni del widget. La finalidad que pida el modelo no acredita nada.
+- **Filtra en la consulta:** devuelve un filtro que la persistencia aplica dentro de la consulta, en lugar de cargar todo y descartar después.
+- **Error opaco:** ante un recurso ajeno responde «no encontrada», sin revelar que existe.
+- **Permisos temporales:** emite autorizaciones de un solo uso para las operaciones sensibles (borrado; en la Etapa 4, cierre de mes, correcciones y exportaciones).
+
+**Política por etapa:**
+
+| Etapa | Política |
+| ----- | -------- |
+| 1 a 3 | Cada usuario solo accede a sus propias tareas |
+| 4, lectura | El técnico ve lo suyo; el responsable, lo suyo y lo de sus técnicos en las fechas en que estuvieron a su cargo; Administración, todo; Dirección, resúmenes, y el detalle por técnico indicando el motivo, que queda auditado |
+| 4, escritura | Tareas y horas: solo el propio técnico, sobre lo suyo (D8). Presupuestos: solo Administración (D10). Clientes, subclientes, proyectos y bloques: cualquier rol, solo desde el widget (D9, D12). Cierre y reapertura de mes: Administración (D11). Usuarios, roles y asociaciones: fuera del chat (D15) |
+
+La Etapa 4 añade reglas y pruebas a la misma función; no cambia su interfaz.
+
+## Modelo de datos
+
+**Etapas 1 a 3: tarea.**
+
+| Campo | Tipo | Reglas |
+| ----- | ---- | ------ |
+| `id` | UUID | Lo genera el servidor |
+| `propietario` | UUID | Identificador interno del usuario, resuelto en el servidor; nunca el token ni el `subject`. En local, un valor fijo |
+| `titulo` | Texto | Obligatorio, de 1 a 120 caracteres |
+| `descripcion` | Texto | Opcional, máximo 1000 caracteres; sin datos personales de terceros (el widget lo recuerda) |
+| `prioridad` | Lista cerrada | `baja`, `media` o `alta` |
+| `estado` | Lista cerrada | `pendiente` o `completada` |
+| `fecha_limite` | Fecha | Opcional, `AAAA-MM-DD` |
+| `creada_en`, `actualizada_en` | Fecha y hora | Las pone el servidor |
+
+Máximo 500 tareas por usuario. El campo `propietario` existe desde el primer día para no rehacer la base de datos en la Etapa 3.
+
+**Etapa 4: 11 entidades.** Las horas cuelgan de las tareas, y cada tarea es de un técnico.
+
+```mermaid
+erDiagram
+  CLIENTE ||--o{ SUBCLIENTE : "tiene"
+  CLIENTE |o--o{ PROYECTO : "opcional"
+  CLIENTE ||--o{ PRESUPUESTO : "tiene"
+  PROYECTO |o--o{ PRESUPUESTO : "opcional"
+  CLIENTE ||--o{ TAREA : "imputa a"
+  SUBCLIENTE |o--o{ TAREA : "opcional"
+  PROYECTO |o--o{ TAREA : "opcional"
+  PRESUPUESTO |o--o{ TAREA : "opcional"
+  BLOQUE ||--o{ TAREA : "tipo"
+  TECNICO ||--o{ TAREA : "es de"
+  TAREA ||--o{ SESION_TIEMPO : "recibe"
+  PERIODO_MENSUAL ||--o{ SESION_TIEMPO : "contiene"
+  TECNICO ||--o{ ASIGNACION : "a cargo de (desde/hasta)"
+  IDENTIDAD ||--|| TECNICO : "resuelve"
+```
+
+| Entidad | Contenido | Reglas clave |
+| ------- | --------- | ------------ |
+| Cliente | Nombre único; activo o no | Con horas no se borra, se desactiva (D12) |
+| Subcliente | Siempre de un cliente | Solo se usa con su cliente |
+| Proyecto | Abierto o cerrado; cliente opcional | Cerrado: no admite tareas nuevas |
+| Presupuesto | Número único, de un cliente | Solo Administración (D10) |
+| Bloque | Por departamento; activo o desactivado | Tipo de trabajo de la tarea |
+| Tarea | De un técnico; cliente, subcliente, presupuesto, proyecto | No mezcla entidades de clientes distintos |
+| Sesión de tiempo | Inicio y fin reales; reparto calculado; anulación lógica | Pieza central: de ella salen las horas y el informe |
+| Periodo mensual | Abierto o cerrado; reapertura auditada | Mes cerrado: nadie modifica (D11) |
+| Técnico | `tecnico_id`, alias, nombre visible, rol | En el chat solo circula el alias (D5) |
+| Asignación | Técnico → responsable, desde y hasta | Un técnico tiene un responsable; el historial decide qué ve cada responsable |
+| Identidad | Emisor y `subject` | Almacén restringido: solo el servicio de identidad (D6) |
+
+**Roles de PostgreSQL (D6, ya creados en la Parte 0):**
+
+- el rol de la aplicación no puede leer el almacén de identidad;
+- el servicio de identidad tiene su propio rol;
+- Keycloak usa su propia base de datos y su propio rol.
+
+## Lo que la Parte 1 cambia en este diseño
+
+| Hallazgo de la Parte 1 | Consecuencia en la arquitectura |
+| ---------------------- | ------------------------------- |
+| Sin `allowedOrigins` no se valida Origin; compara solo nombres de host (H1) | Middleware propio de Origin con orígenes exactos en LC2 (Parte 6) |
+| «Solo App» lo aplica el host (H2) | El servidor trata igual las llamadas del modelo y del widget; el borrado lleva permiso temporal (F3) |
+| Los tres canales del resultado llegan juntos al host (H9) | Ningún dato «solo para el widget»; solo campos autorizados en LC3 |
+| `algorithms` no fijado por defecto (H3) | Emisor y algoritmos explícitos en LC5 (Parte 7) |
+| Un nombre de herramienta repetido reemplaza sin aviso (MCP-004) | Registro propio que rechaza duplicados, y el catálogo revisado (Partes 1 y 4) |
+| Los recursos se sirven a cualquier cliente (H8) | Informes y descargas solo tras autorizar (Parte 13) |
+
+## Puntos abiertos que se deciden en esta parte
+
+- Forma del permiso temporal de borrado (F3): en T2 (amenazas) y T4 (contratos).
+- Estructura de carpetas: T5.
+- Cliente de PostgreSQL y migraciones, tecnología del widget y transporte en local: ADR-002, ADR-003 y ADR-004 (T6).
