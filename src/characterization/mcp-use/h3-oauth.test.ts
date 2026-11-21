@@ -35,6 +35,7 @@ describe("H3 / AUTH-003: built-in OAuth as a resource server", () => {
   let jwksServer: Server;
   let issuer = "";
   let claims: Record<string, unknown> = {};
+  let lastVerifiedClientId: string | undefined;
 
   const protectedServer = (requiredScopes?: string[]) => {
     const server = new MCPServer({
@@ -50,7 +51,10 @@ describe("H3 / AUTH-003: built-in OAuth as a resource server", () => {
           token_endpoint: `${issuer}/token`,
           response_types_supported: ["code"],
         },
-        mapAuthInfo: () => ({ user: { id: "mapped" }, payload: {}, permissions: [] }),
+        mapAuthInfo: (authInfo) => {
+          lastVerifiedClientId = authInfo.clientId;
+          return { user: { id: "mapped" }, payload: {}, permissions: [] };
+        },
       }),
     });
     server.tool({ name: "ping" }, () => ({ content: [{ type: "text", text: "pong" }] }));
@@ -171,6 +175,14 @@ describe("H3 / AUTH-003: built-in OAuth as a resource server", () => {
     );
 
     expect(response.status).toBe(401);
+  });
+
+  it("V4 provenance: the only verified caller identity is the token's client_id", async () => {
+    lastVerifiedClientId = undefined;
+
+    await callWith(protectedServer(), token({ ...claims, client_id: "synthetic-host-app" }));
+
+    expect(lastVerifiedClientId).toBe("synthetic-host-app");
   });
 
   it("enforces endpoint-wide requiredScopes", async () => {
