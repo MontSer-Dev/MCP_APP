@@ -2,7 +2,7 @@
 
 Objetivo: dejar por escrito la arquitectura, los límites de confianza, las amenazas con su mitigación, la matriz de acceso, los contratos Zod de las cinco herramientas, la estructura de carpetas, los ADR abiertos, los borradores de privacidad y los bocetos de los widgets, antes de programar la lógica. Fuente de verdad: `docs/plan/Plan_MCP_App_V5.md` (sección «Parte 2», anexos V3, V4 y V5), `docs/auditoria-mcp-use.md` y `docs/adr/`.
 Rama: `stacked-to-main` en tres PR: A `parte-02/arquitectura-amenazas` (T1–T3), B (T4–T5), C (T6–T9). Ejecutor de pruebas: Vitest. Paradas tras cada punto (D-2 y prompt de la parte).
-Estado: plan aprobado (L2). En curso: T1.
+Estado: T1 aprobada (L3). En curso: T2.
 
 ## Specs
 
@@ -37,7 +37,7 @@ Ruta de todas las tareas: en línea (secuenciales; sin motivo para delegar escri
 
 | ID | Specs | Tarea | Comprobación | Estado | Commit |
 |----|-------|-------|--------------|--------|--------|
-| T1 | S2.1, S3 | `docs/arquitectura.md`: componentes, flujos, límites de confianza, diagrama Mermaid, modelo de datos de la Etapa 4 y diseño de la función de autorización | Revisión del usuario | en curso | — |
+| T1 | S2.1, S3 | `docs/arquitectura.md`: componentes, flujos, límites de confianza, diagrama Mermaid, modelo de datos de la Etapa 4 y diseño de la función de autorización | Revisión del usuario | hecho (L3): aprobada | `ea450da` |
 | T2 | S2.2, S5, S6, S7 | `docs/amenazas.md`: STRIDE + OWASP LLM + ampliaciones V3/V4, con todos los campos por amenaza | Revisión del usuario; cada amenaza con parte y prueba | pendiente | — |
 | T3 | S6 (S2) | `docs/seguridad/matriz-acceso.md`: actor × herramienta × recurso × rol × impacto, modelo frente a widget | Revisión del usuario | pendiente | — |
 | T4 | S2.3, S9 | Contratos Zod de las cinco herramientas (`src/mcp/contracts.ts`), un ciclo TDD por herramienta | Rojo visto, verde, revisión del usuario | pendiente | — |
@@ -51,3 +51,4 @@ Ruta de todas las tareas: en línea (secuenciales; sin motivo para delegar escri
 
 - **L1 (2026-11-21, petición original, literal):** «Mergeado, propón el plan de la Parte 2».
 - **L2 (2026-11-21, plan aprobado, literal):** decisión de idioma: «El nombre de las carpetas me da igual que esten en inglés, pero los decisiones, instrucciones y comentarios, quiero que vayan en español». Aprobación: «Sí, apruebo el plan de la Parte 2». Desviación consciente del plan: carpetas en inglés (`src/domain`, `src/persistence`, `src/mcp`, `src/security`) en lugar de `src/dominio`, `src/persistencia`, `src/seguridad`, por coherencia con el código existente; los nombres de herramientas y campos siguen el plan. Rama A creada desde `main` `79232d3`.
+- **L3 (2026-11-21, T1 aprobada, literal):** `docs/arquitectura.md` (`ea450da`): 12 componentes, 7 límites de confianza (LC1–LC7), 4 flujos, capas, función `autorizar()` con política por etapa y modelo de datos (tarea y las 11 entidades de la Etapa 4, sacadas de la figura del plan `docs/plan/media/image2.png`). Usuario: «Sí, apruebo la arquitectura, sigue con T2». Nota para T2/T4: el permiso temporal de borrado no prueba intención humana si el host no oculta la herramienta (H2), porque el modelo vería el permiso; se propone combinarlo con visibilidad «solo App» y borrado lógico auditado (D8) para que un borrado indebido sea reversible.
