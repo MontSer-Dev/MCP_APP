@@ -2,9 +2,9 @@
 // (docs/arquitectura.md, «Estructura de carpetas»).
 import { randomUUID } from "node:crypto";
 import { DomainError } from "./errors.ts";
-import { type NewTaskInput, type Task } from "./task.ts";
+import { type NewTaskInput, type Task, type TaskFilters, type TaskPage } from "./task.ts";
 import { type TaskRepository } from "./task-repository.ts";
-import { MAX_TASKS_PER_OWNER, validNewTask } from "./task-rules.ts";
+import { MAX_TASKS_PER_OWNER, MAX_TASKS_PER_PAGE, validNewTask } from "./task-rules.ts";
 
 export interface TaskServiceDeps {
   readonly repository: TaskRepository;
@@ -39,6 +39,11 @@ export function createTaskService(deps: TaskServiceDeps) {
       };
       await deps.repository.insert(task);
       return task;
+    },
+
+    // Solo las tareas del propietario, no borradas, con los filtros; como mucho 100 y el total (AM-22).
+    listTasks(ownerId: string, filters: TaskFilters): Promise<TaskPage> {
+      return deps.repository.findActiveByOwner(ownerId, filters, MAX_TASKS_PER_PAGE);
     },
   };
 }

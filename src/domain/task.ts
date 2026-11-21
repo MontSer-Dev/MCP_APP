@@ -25,3 +25,14 @@ export interface NewTaskInput {
   readonly priority?: Priority;
   readonly dueDate?: string;
 }
+
+export interface TaskFilters {
+  readonly status?: Status;
+  readonly priority?: Priority;
+}
+
+export interface TaskPage {
+  readonly tasks: readonly Task[];
+  // Total de tareas que cumplen el filtro, aunque la página traiga menos.
+  readonly total: number;
+}

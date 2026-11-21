@@ -187,3 +187,58 @@ describe("prueba 4: el límite de 500 tareas", () => {
     });
   });
 });
+
+describe("prueba 5: listar", () => {
+  const LUIS = "1111aaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
+
+  async function escenario() {
+    const repository = new InMemoryTaskRepository();
+    const service = createTaskService({ repository, now: () => AHORA });
+    const pan = await service.createTask(PEPE, { title: "Comprar pan", priority: "alta" });
+    const leche = await service.createTask(PEPE, { title: "Comprar leche", priority: "baja" });
+    const hecha = await service.createTask(PEPE, { title: "Hecha", priority: "alta" });
+    await repository.insert({ ...hecha, status: "completada" });
+    const borrada = await service.createTask(PEPE, { title: "Borrada" });
+    await repository.insert({ ...borrada, deletedAt: AHORA });
+    await service.createTask(LUIS, { title: "De Luis", priority: "alta" });
+    return { service, pan, leche };
+  }
+
+  const titulos = (resultado: { tasks: readonly { title: string }[] }) =>
+    resultado.tasks.map((t) => t.title).sort();
+
+  it("devuelve solo las tareas del propietario, sin las borradas", async () => {
+    const { service } = await escenario();
+
+    const resultado = await service.listTasks(PEPE, {});
+
+    expect(titulos(resultado)).toEqual(["Comprar leche", "Comprar pan", "Hecha"]);
+    expect(resultado.total).toBe(3);
+  });
+
+  it("aplica los filtros de estado y prioridad, juntos o por separado", async () => {
+    const { service } = await escenario();
+
+    expect(titulos(await service.listTasks(PEPE, { status: "pendiente" }))).toEqual([
+      "Comprar leche",
+      "Comprar pan",
+    ]);
+    expect(titulos(await service.listTasks(PEPE, { priority: "alta" }))).toEqual([
+      "Comprar pan",
+      "Hecha",
+    ]);
+    expect(
+      titulos(await service.listTasks(PEPE, { status: "pendiente", priority: "alta" })),
+    ).toEqual(["Comprar pan"]);
+  });
+
+  it("devuelve como mucho 100 tareas e informa del total", async () => {
+    const service = createTaskService({ repository: new InMemoryTaskRepository() });
+    for (let i = 0; i < 130; i++) await service.createTask(PEPE, { title: `T${String(i)}` });
+
+    const resultado = await service.listTasks(PEPE, {});
+
+    expect(resultado.tasks).toHaveLength(100);
+    expect(resultado.total).toBe(130);
+  });
+});

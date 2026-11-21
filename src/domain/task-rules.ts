@@ -6,6 +6,8 @@ import { type NewTaskInput, PRIORITIES, type Priority } from "./task.ts";
 export const MAX_TITLE_LENGTH = 120;
 export const MAX_DESCRIPTION_LENGTH = 1000;
 export const MAX_TASKS_PER_OWNER = 500;
+// Mismo tope que el contrato de listar_tareas (src/mcp/contracts.ts, MAX_TAREAS_POR_RESPUESTA).
+export const MAX_TASKS_PER_PAGE = 100;
 
 const invalid = (message: string): DomainError => new DomainError("entrada_invalida", message);
 
