@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { decide } from "./audit-decision.ts";
-import { parseExceptions } from "./audit-input.ts";
+import { decide } from "../../src/security/audit-decision.ts";
+import { parseExceptions } from "../../src/security/audit-input.ts";
 
 const ID = "GHSA-aaaa-bbbb-cccc";
 

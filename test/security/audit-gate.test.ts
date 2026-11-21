@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { type Advisory, type AuditException, evaluateAudit } from "./audit-gate.ts";
+import {
+  type Advisory,
+  type AuditException,
+  evaluateAudit,
+} from "../../src/security/audit-gate.ts";
 
 const advisory = (overrides: Partial<Advisory> = {}): Advisory => ({
   id: "GHSA-aaaa-bbbb-cccc",

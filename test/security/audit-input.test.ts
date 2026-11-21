@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseAuditReport, parseExceptions } from "./audit-input.ts";
+import { parseAuditReport, parseExceptions } from "../../src/security/audit-input.ts";
 
 const validException = {
   id: "GHSA-aaaa-bbbb-cccc",

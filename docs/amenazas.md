@@ -335,7 +335,7 @@ Qué dato puede circular por dónde. El modelo y el host ven todo lo que el serv
   - función de registro propia que rechace nombres repetidos: con un nombre repetido el servidor no arranca (Parte 4; decisión del responsable, L4). Elimina el caso interno;
   - entre servidores, depende del host; RU-1 reduce la exposición.
 - **Parte:** 1, 4 y 9.
-- **Prueba de abuso:** `src/security/tool-catalog.test.ts` (falla ante cualquier cambio); prueba de registro duplicado en la Parte 4 (registrar dos veces un nombre lanza un error y el servidor no se monta).
+- **Prueba de abuso:** `test/security/tool-catalog.test.ts` (falla ante cualquier cambio); prueba de registro duplicado en la Parte 4 (registrar dos veces un nombre lanza un error y el servidor no se monta).
 - **Riesgo residual:** colisiones de nombres entre servidores en el host. **Pendiente de aceptación.**
 
 ### AM-18. Rug pull: cambio silencioso de nombres o descripciones

@@ -16,6 +16,6 @@ Inventario de las herramientas del proyecto que pueden enviar datos de uso, y c�
 
 Defensa adicional: el cortafuegos del contenedor solo permite `registry.npmjs.org`, `api.anthropic.com`, `platform.claude.com` y `claude.ai`, así que el resto de destinos queda bloqueado aunque una herramienta intente enviar datos. No protege el navegador de Windows: por eso la variable del Inspector es obligatoria.
 
-Datos sintéticos: `src/privacy/repository-synthetic-data.test.ts` recorre los ficheros versionados y falla si encuentra correos fuera de dominios reservados, DNI o NIE válidos, IBAN válidos, teléfonos españoles o tarjetas que pasan Luhn.
+Datos sintéticos: `test/privacy/repository-synthetic-data.test.ts` recorre los ficheros versionados y falla si encuentra correos fuera de dominios reservados, DNI o NIE válidos, IBAN válidos, teléfonos españoles o tarjetas que pasan Luhn.
 
 Pendiente para la Parte 10: completar la política de telemetría dentro del inventario de proveedores (Plan V5: «Completar inventario de proveedores, regiones, subencargados, retención, transferencias y política de telemetría»).

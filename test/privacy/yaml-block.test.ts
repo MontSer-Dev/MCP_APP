@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { yamlEntries } from "./yaml-block.js";
+import { yamlEntries } from "../../src/privacy/yaml-block.js";
 
 const compose = [
   "services:",
