@@ -5,7 +5,7 @@
 - **Refuerzo V4:** «Ampliar STRIDE con matriz de finalidad y sensibilidad, herramientas cruzadas, tool shadowing, rug pull, confused deputy, reconstrucción por consultas diferenciales y abuso de capacidades autorizadas.» Criterio: «fuente, precondición, permiso requerido, efecto observable, mitigación, prueba reproducible y riesgo residual».
 - **Refuerzo V3:** «tool poisoning, inyección indirecta y entre servidores MCP, manipulación de instrucciones de agentes, elevación por encadenamiento de herramientas, filtración contextual y acceso excesivo a resultados». Criterio: «fuente, activo, frontera de confianza, precondiciones, mitigación preventiva, prueba negativa y residual aceptado por persona responsable».
 
-**Estado:** diseño de la Parte 2. El riesgo residual de cada amenaza queda **pendiente de aceptación** del responsable del proyecto hasta su revisión.
+**Estado:** diseño de la Parte 2, aprobado por el responsable del proyecto el 2026-11-21. Los riesgos residuales marcados «pendiente de aceptación» quedaron **aceptados** en esa misma revisión («Sí, apruebo el modelo de amenazas»), salvo AM-20, que sigue pendiente de T7 y de la Parte 10.
 
 **Referencias:**
 
