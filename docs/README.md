@@ -17,6 +17,7 @@
 | `arquitectura.md` | Componentes, límites de confianza, flujos de datos, capas, función de autorización y modelo de datos (Etapas 1 a 4) | Parte 2 |
 | `auditoria-mcp-use.md` | Comportamiento verificado de mcp-use 2.12.3 (H1–H9, AUTH-003, MCP-001, MCP-004), riesgos y mitigaciones por parte | Parte 1; se repite al actualizar mcp-use |
 | `adr/` | Registros de decisiones de arquitectura: ADR-001 adoptar mcp-use; ADR-002 PostgreSQL y migraciones; ADR-003 tecnología del widget; ADR-004 transporte en local | Parte 1 y siguientes |
+| `ux/bocetos-widgets.md` | Bocetos de los widgets (lista de tareas y los de la Etapa 4) con su comportamiento y accesibilidad | Parte 2; base de las Partes 4, 5 y 12 |
 | `identidad/arquitectura-alias.md` | Alias de técnicos (TEC-0001) e identidad por emisor y `subject` | Parte 2 y Parte 10 |
 
 Plan V5, Parte 0: «se crean la estructura de carpetas docs/ y las plantillas vacías de los documentos V3 y V4. Su contenido se elabora en la Parte 2 (diseño) y se completa en la Parte 10, antes de usar datos reales: en las Etapas 1 a 3 los datos son ficticios».
