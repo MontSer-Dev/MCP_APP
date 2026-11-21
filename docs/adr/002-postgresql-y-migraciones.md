@@ -1,6 +1,6 @@
 # ADR-002: Cliente de PostgreSQL y herramienta de migraciones
 
-- **Estado:** Aceptado el 2026-11-21 por el responsable del proyecto («Sí, apruebo los tres ADR»).
+- **Estado:** Aceptado el 2026-11-21 por el responsable del proyecto («Sí, apruebo los tres ADR»). **Revisado el mismo día** en la Parte 3: la herramienta de migraciones pasa a ser propia (ver «Revisión del 2026-11-21»); el cliente sigue siendo `pg`.
 - **Fecha:** 2026-11-21.
 - **Origen (Plan V5, Parte 2):** «Escribir los ADR de las decisiones abiertas: cliente de PostgreSQL y herramienta de migraciones». Prompt: «compara al menos dos alternativas con ventajas, inconvenientes e implicaciones de seguridad».
 
@@ -53,3 +53,33 @@ Motivos:
 - **Migraciones:** en `migrations/`, en SQL. Las aplica el rol con permisos de esquema, nunca el rol de la aplicación.
 - **Rol de la aplicación:** solo `SELECT`, `INSERT`, `UPDATE` y `DELETE` sobre sus tablas (AM-19).
 - **Si más adelante pesa la falta de tipos**, se puede añadir Kysely sobre el mismo `pg` sin cambiar de controlador.
+
+## Revisión del 2026-11-21: migraciones con una herramienta propia
+
+**Qué pasó.** Al instalar `node-pg-migrate` 9.0.0 en la Parte 3, `npm audit` mostró tres avisos moderados que vienen de sus dependencias:
+
+- `glob` 13.0.7: GHSA-3g3m-2fjr-6pw4, afectadas las versiones hasta la 14.0.1;
+- un `minimatch` antiguo: GHSA-g3hv-75wg-m249, el mismo aviso que se cerró en la T13 de la Parte 0.
+
+`node-pg-migrate` (incluso su última versión) fija `glob` en `~13.0.0`, así que no admite la versión corregida (14.0.2 o posterior). La «corrección» que propone npm es bajar a `node-pg-migrate` 7.6.1, dos versiones mayores atrás. Además trae `jiti` y `yargs`, que no necesitamos para aplicar ficheros SQL.
+
+**Opciones estudiadas:**
+
+- **A.** Aceptar los tres avisos.
+- **B.** Forzar `glob` 14 con `overrides`, fuera del rango que el autor declara y sin probar por él.
+- **C.** Una herramienta de migraciones propia y mínima, sobre `pg` (la «alternativa D» de este ADR, aplicada solo a las migraciones).
+
+**Decisión del responsable: C** («La opción C, nuestra propia herramienta de migraciones»).
+
+**Cómo es la herramienta (Parte 3):**
+
+- Lee `migrations/*.sql` en orden de nombre.
+- Aplica cada fichero una sola vez, en una transacción, y lo anota en una tabla de control.
+- Se ejecuta con el rol de migraciones, nunca con el de la aplicación.
+- Se escribe con TDD como el resto del código.
+- Se desinstala `node-pg-migrate`: `npm audit` vuelve a 0 avisos y salen tres dependencias indirectas (`glob`, `jiti`, `yargs`).
+
+**Consecuencias:**
+
+- **A favor:** menos superficie de suministro.
+- **En contra:** unas decenas de líneas propias que mantener y probar (orden, una sola vez, transacción, fichero que falla).
