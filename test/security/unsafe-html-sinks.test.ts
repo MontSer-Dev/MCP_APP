@@ -30,13 +30,21 @@ describe("detector de HTML sin sanear", () => {
 const VIEWS = fileURLToPath(new URL("../../views", import.meta.url));
 
 function viewSources(): string[] {
-  if (!existsSync(VIEWS)) return [];
   return readdirSync(VIEWS, { recursive: true, encoding: "utf8" })
     .filter((file) => /\.(ts|tsx|js|jsx|html)$/.test(file))
     .map((file) => join(VIEWS, file));
 }
 
 describe("widgets sin HTML sin sanear", () => {
+  // Aviso R3-views-walk-vacuous (revisión de la PR A): si views/ se moviera o renombrara, el recorrido
+  // pasaría sin comprobar nada. Desde C4 la carpeta existe y tiene que revisarse al menos el widget.
+  it("views/ existe y el recorrido revisa el widget de la lista", () => {
+    expect(existsSync(VIEWS)).toBe(true);
+    expect(viewSources().map((file) => file.replaceAll("\\", "/"))).toContainEqual(
+      expect.stringMatching(/lista-tareas\/task-list\.tsx$/),
+    );
+  });
+
   it("ningún fichero de views/ usa una vía de HTML activo", () => {
     const hallazgos = viewSources().flatMap((file) =>
       findUnsafeHtmlSinks(readFileSync(file, "utf8")).map((sink) => `${file}: ${sink}`),
