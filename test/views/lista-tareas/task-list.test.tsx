@@ -18,7 +18,7 @@ function fila(filas: HTMLElement[], indice: number): HTMLElement {
 
 function tarea(cambios: Partial<TareaPublica>): TareaPublica {
   return {
-    id: "3f2b8c1e-0000-4000-8000-000000000001",
+    id: "3f2b8c1e-abcd-4abc-8abc-abcdefabcde1",
     titulo: "Tarea de ejemplo",
     descripcion: null,
     prioridad: "media",
@@ -32,14 +32,14 @@ function tarea(cambios: Partial<TareaPublica>): TareaPublica {
 
 const TAREAS: TareaPublica[] = [
   tarea({
-    id: "3f2b8c1e-0000-4000-8000-000000000001",
+    id: "3f2b8c1e-abcd-4abc-8abc-abcdefabcde1",
     titulo: "Comprar pan",
     prioridad: "alta",
     fecha_limite: "2026-11-25",
   }),
-  tarea({ id: "3f2b8c1e-0000-4000-8000-000000000002", titulo: "Revisar presupuesto de ejemplo" }),
+  tarea({ id: "3f2b8c1e-abcd-4abc-8abc-abcdefabcde2", titulo: "Revisar presupuesto de ejemplo" }),
   tarea({
-    id: "3f2b8c1e-0000-4000-8000-000000000003",
+    id: "3f2b8c1e-abcd-4abc-8abc-abcdefabcde3",
     titulo: "Llamar al proveedor ficticio",
     prioridad: "baja",
     estado: "completada",

@@ -18,10 +18,12 @@ const prioridad = z.enum(PRIORIDADES);
 const titulo = z.string().trim().min(1).max(120);
 const descripcion = z.string().max(1000);
 const fechaLimite = z.iso.date();
+// Los identificadores de tarea los genera el servidor con randomUUID(), que siempre da UUID v4 (Parte 4):
+// todos los campos id usan z.uuidv4().
 
 // Tarea tal como sale hacia el modelo y el widget: nunca lleva el propietario (matriz de finalidad).
 export const tareaPublica = z.strictObject({
-  id: z.uuid(),
+  id: z.uuidv4(),
   titulo,
   descripcion: descripcion.nullable(),
   prioridad,
@@ -71,7 +73,7 @@ export const errorHerramienta = z.strictObject({
 // Cambia solo el estado, en los dos sentidos (catálogo: «la marca como completada o la devuelve a
 // pendiente»). La autorización comprueba en el servidor que la tarea es del llamante (AM-03).
 export const completarTareaEntrada = z.strictObject({
-  id: z.uuid(),
+  id: z.uuidv4(),
   estado,
 });
 
@@ -84,7 +86,7 @@ const CAMPOS_EDITABLES = ["titulo", "descripcion", "prioridad", "fecha_limite"] 
 
 export const editarTareaEntrada = z
   .strictObject({
-    id: z.uuid(),
+    id: z.uuidv4(),
     titulo: titulo.optional(),
     descripcion: descripcion.nullable().optional(),
     prioridad: prioridad.optional(),
@@ -103,7 +105,7 @@ export const editarTareaSalida = z.strictObject({ tarea: tareaPublica });
 const permisoDeBorrado = z.string().regex(/^[A-Za-z0-9_-]{43,128}$/);
 
 export const borrarTareaEntrada = z.strictObject({
-  id: z.uuid(),
+  id: z.uuidv4(),
   confirmacion: permisoDeBorrado.optional(),
 });
 
@@ -115,6 +117,6 @@ export const borrarTareaSalida = z.discriminatedUnion("resultado", [
   }),
   z.strictObject({
     resultado: z.literal("borrada"),
-    id: z.uuid(),
+    id: z.uuidv4(),
   }),
 ]);

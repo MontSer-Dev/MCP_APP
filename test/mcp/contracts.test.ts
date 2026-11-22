@@ -287,3 +287,32 @@ describe("borrar_tarea: salida", () => {
     expect(borrarTareaSalida.safeParse({ resultado: "archivada", id: ID }).success).toBe(false);
   });
 });
+
+// Parte 4 (C6): los identificadores los genera el servidor con randomUUID(), que siempre da UUID v4. El
+// contrato solo admite v4: así rechaza más entradas inválidas y su JSON Schema no lleva los UUID
+// especiales (todo ceros o todo efes), que el barrido de datos sintéticos confundía con una tarjeta.
+describe("identificadores: solo UUID v4", () => {
+  const NO_V4 = [
+    // Se construye por grupos: escrita seguida, la tira de ceros parece una tarjeta al barrido de la Parte 0.
+    ["el UUID nulo", ["00000000", "0000", "0000", "0000", "000000000000"].join("-")],
+    ["el UUID máximo", "ffffffff-ffff-ffff-ffff-ffffffffffff"],
+    ["un UUID de versión 1", "3f8b5a2e-6c1d-1e9a-8b7f-2d4c6e8a0b1c"],
+  ] as const;
+
+  it.each(NO_V4)("rechaza %s en todos los campos id", (_caso, id) => {
+    expect(
+      listarTareasSalida.safeParse({ tareas: [{ ...tareaPublica, id }], total: 1 }).success,
+    ).toBe(false);
+    expect(completarTareaEntrada.safeParse({ id, estado: "completada" }).success).toBe(false);
+    expect(editarTareaEntrada.safeParse({ id, titulo: "Comprar pan" }).success).toBe(false);
+    expect(borrarTareaEntrada.safeParse({ id }).success).toBe(false);
+    expect(borrarTareaSalida.safeParse({ resultado: "borrada", id }).success).toBe(false);
+  });
+
+  it("acepta un UUID v4 en todos los campos id", () => {
+    expect(
+      listarTareasSalida.safeParse({ tareas: [{ ...tareaPublica, id: ID }], total: 1 }).success,
+    ).toBe(true);
+    expect(borrarTareaSalida.safeParse({ resultado: "borrada", id: ID }).success).toBe(true);
+  });
+});

@@ -30,7 +30,7 @@ function tarea(id: string, titulo: string): TareaPublica {
 }
 
 const INICIAL = {
-  tareas: [tarea("3f2b8c1e-0000-4000-8000-000000000001", "Comprar pan")],
+  tareas: [tarea("3f2b8c1e-abcd-4abc-8abc-abcdefabcde1", "Comprar pan")],
   total: 1,
 };
 
@@ -102,7 +102,7 @@ describe("prueba 6: cambiar un filtro llama a listar_tareas", () => {
     llamada({
       data: {
         structuredContent: {
-          tareas: [tarea("3f2b8c1e-0000-4000-8000-000000000002", "Archivar facturas")],
+          tareas: [tarea("3f2b8c1e-abcd-4abc-8abc-abcdefabcde2", "Archivar facturas")],
           total: 1,
         },
       },
