@@ -14,7 +14,13 @@ const AUDITED_VERSIONS: Readonly<Record<string, string>> = {
   hono: "4.13.18",
   jose: "6.2.17",
   oauth4webapi: "3.8.8",
+  // Part 4 (C0, ADR-003): the widget runs on mcp-use/react, which needs these optional peers.
+  react: "19.3.1",
+  "react-dom": "19.3.1",
 };
+
+// Runtime dependencies declared directly in package.json, so they must match exactly.
+const DIRECT_DEPENDENCIES = ["mcp-use", "react", "react-dom"] as const;
 
 interface LockfileEntry {
   readonly version?: string;
@@ -28,11 +34,14 @@ const lockedPackages = (
 ).packages;
 
 describe("audited mcp-use surface", () => {
-  it("declares the audited mcp-use version exactly in package.json", () => {
-    const manifest = readJson("package.json") as { dependencies: Record<string, string> };
+  it.each(DIRECT_DEPENDENCIES)(
+    "declares the audited %s version exactly in package.json",
+    (name) => {
+      const manifest = readJson("package.json") as { dependencies: Record<string, string> };
 
-    expect(manifest.dependencies["mcp-use"]).toBe(AUDITED_VERSIONS["mcp-use"]);
-  });
+      expect(manifest.dependencies[name]).toBe(AUDITED_VERSIONS[name]);
+    },
+  );
 
   it.each(Object.entries(AUDITED_VERSIONS))(
     "locks %s at the audited version %s",
