@@ -17,8 +17,21 @@ export type ToolErrorResult = {
   structuredContent: ErrorHerramienta;
 };
 
+// Fallo propio de una herramienta que no es una regla del dominio (por ejemplo, un permiso de borrado que no
+// vale, C5): lleva un código del contrato y un mensaje fijo que dice qué hacer.
+export class ToolFailure extends Error {
+  readonly codigo: ErrorHerramienta["codigo"];
+
+  constructor(codigo: ErrorHerramienta["codigo"], mensaje: string) {
+    super(mensaje);
+    this.name = "ToolFailure";
+    this.codigo = codigo;
+  }
+}
+
 function aContrato(error: unknown): ErrorHerramienta {
   if (error instanceof DomainError) return { codigo: error.code, mensaje: error.message };
+  if (error instanceof ToolFailure) return { codigo: error.codigo, mensaje: error.message };
   return { codigo: "error_interno", mensaje: MENSAJE_GENERICO };
 }
 

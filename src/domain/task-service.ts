@@ -109,6 +109,12 @@ export function createTaskService(deps: TaskServiceDeps) {
       return save({ ...task, ...validChanges(changes), updatedAt: now() });
     },
 
+    // Comprobación previa al borrado (Parte 5, C6): la capa MCP la usa antes de emitir el permiso de un solo
+    // uso, para no emitirlo si la política no deja borrar. No cambia la tarea.
+    async checkDelete(subject: string, id: string): Promise<Task> {
+      return findOwned(subject, "borrar", id);
+    },
+
     // Borrado lógico y auditado (AM-11, D8): la tarea deja de verse pero se conserva con su fecha de
     // borrado. El permiso temporal de un solo uso se exige en la capa MCP (Parte 5).
     async deleteTask(subject: string, id: string): Promise<void> {
