@@ -1,0 +1,81 @@
+// Parte 4, prueba 1 del plan: «con un cliente MCP de pruebas, listar_tareas devuelve un resumen en texto
+// para el modelo y datos estructurados con las tareas del usuario actual. Solo los campos necesarios.»
+// La identidad sale del contexto del servidor (aquí, la función inyectada), nunca de los argumentos.
+import { MCPServer } from "mcp-use";
+import { describe, expect, it } from "vitest";
+import { createTaskService } from "../../src/domain/task-service.ts";
+import { listarTareasSalida, tareaPublica } from "../../src/mcp/contracts.ts";
+import { registerListTasks } from "../../src/mcp/tools/list-tasks.ts";
+import { InMemoryTaskRepository } from "../../src/persistence/in-memory-task-repository.ts";
+import { ownerOnlyPolicy } from "../../src/security/authorization.ts";
+import { callModern, SERVER_INFO } from "../characterization/mcp-use/harness.ts";
+
+const ANA = "0000aaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
+const OTRO = "1111aaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
+const AHORA = new Date("2026-11-22T10:00:00.000Z");
+
+async function escenario() {
+  const service = createTaskService({
+    authorizer: ownerOnlyPolicy,
+    repository: new InMemoryTaskRepository(),
+    now: () => AHORA,
+  });
+  await service.createTask(ANA, { title: "Comprar pan", priority: "alta", dueDate: "2026-11-25" });
+  await service.createTask(ANA, { title: "Revisar presupuesto de ejemplo" });
+  await service.createTask(OTRO, { title: "Tarea ajena" });
+
+  const server = new MCPServer(SERVER_INFO);
+  registerListTasks(server, { taskService: service, currentSubject: () => ANA });
+  return server;
+}
+
+async function listar(server: MCPServer, args: Record<string, unknown> = {}) {
+  const { message } = await callModern(
+    server,
+    "tools/call",
+    { name: "listar_tareas", arguments: args },
+    "listar_tareas",
+  );
+  return message as {
+    result?: { content: { type: string; text: string }[]; structuredContent: unknown };
+  };
+}
+
+describe("prueba 1: listar_tareas devuelve resumen y datos del usuario actual", () => {
+  it("los datos estructurados cumplen el contrato y solo traen las tareas del usuario", async () => {
+    const message = await listar(await escenario());
+
+    const salida = listarTareasSalida.parse(message.result?.structuredContent);
+    expect(salida.total).toBe(2);
+    expect(salida.tareas.map((tarea) => tarea.titulo).sort()).toEqual([
+      "Comprar pan",
+      "Revisar presupuesto de ejemplo",
+    ]);
+  });
+
+  it("cada tarea lleva solo los campos de tareaPublica", async () => {
+    const message = await listar(await escenario());
+
+    const { tareas } = message.result?.structuredContent as { tareas: Record<string, unknown>[] };
+    for (const tarea of tareas) {
+      expect(Object.keys(tarea).sort()).toEqual(Object.keys(tareaPublica.shape).sort());
+    }
+  });
+
+  it("el resumen en texto dice cuántas tareas hay y nombra cada una", async () => {
+    const message = await listar(await escenario());
+
+    const texto = message.result?.content.map((parte) => parte.text).join("\n") ?? "";
+    expect(texto).toContain("2 tareas");
+    expect(texto).toContain("Comprar pan");
+    expect(texto).toContain("Revisar presupuesto de ejemplo");
+    expect(texto).not.toContain("Tarea ajena");
+  });
+
+  it("aplica los filtros de estado y prioridad", async () => {
+    const message = await listar(await escenario(), { prioridad: "alta" });
+
+    const salida = listarTareasSalida.parse(message.result?.structuredContent);
+    expect(salida.tareas.map((tarea) => tarea.titulo)).toEqual(["Comprar pan"]);
+  });
+});

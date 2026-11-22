@@ -1,0 +1,45 @@
+// Herramienta listar_tareas (Parte 4), visible para el modelo y para la App. Dos canales: un resumen en
+// texto para el modelo y para clientes sin Apps, y datos estructurados con el contrato público.
+// La identidad sale del contexto del servidor (currentSubject), nunca de los argumentos: la entrada es
+// un objeto estricto que rechaza cualquier campo desconocido.
+import type { MCPServer } from "mcp-use";
+import type { TaskService } from "../../domain/task-service.ts";
+import { listarTareasEntrada, listarTareasSalida } from "../contracts.ts";
+import { toListOutput } from "../task-projection.ts";
+
+export interface ListTasksDeps {
+  readonly taskService: TaskService;
+  readonly currentSubject: () => string;
+}
+
+type Salida = ReturnType<typeof toListOutput>;
+
+function summary({ tareas, total }: Salida): string {
+  const cabecera = `Tienes ${String(total)} ${total === 1 ? "tarea" : "tareas"}.`;
+  const lineas = tareas.map(
+    (tarea) =>
+      `- ${tarea.titulo} (prioridad ${tarea.prioridad}, ${tarea.estado}` +
+      `${tarea.fecha_limite === null ? "" : `, vence ${tarea.fecha_limite}`})`,
+  );
+  return [cabecera, ...lineas].join("\n");
+}
+
+export function registerListTasks(server: MCPServer, deps: ListTasksDeps): void {
+  server.tool(
+    {
+      name: "listar_tareas",
+      description: "Lista las tareas del usuario, con filtros opcionales por estado y prioridad.",
+      inputSchema: listarTareasEntrada,
+      outputSchema: listarTareasSalida,
+      annotations: { readOnlyHint: true },
+    },
+    async (args) => {
+      const page = await deps.taskService.listTasks(deps.currentSubject(), {
+        ...(args.estado === undefined ? {} : { status: args.estado }),
+        ...(args.prioridad === undefined ? {} : { priority: args.prioridad }),
+      });
+      const salida = toListOutput(page);
+      return { content: [{ type: "text", text: summary(salida) }], structuredContent: salida };
+    },
+  );
+}
