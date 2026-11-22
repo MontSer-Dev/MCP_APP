@@ -71,6 +71,25 @@ describe("límite general de peticiones por minuto", () => {
     expect((await listar(s)).status).toBe(429);
   });
 
+  // Avisos A3 (verificador) y R1/R4 (revisión) de la PR B: una página web que manda POST ciegos al
+  // servidor local lleva un Origin ajeno; se rechaza antes de contar, así que no puede agotar el cupo.
+  it("las peticiones rechazadas por Origin no gastan cupo", async () => {
+    const s = await arrancar({ RATE_LIMIT_PER_MINUTE: "2" });
+    for (let i = 0; i < 5; i += 1) {
+      const rechazo = await callModern(
+        s,
+        "tools/call",
+        { name: "listar_tareas", arguments: {} },
+        "listar_tareas",
+        { origin: "http://localhost:4000" },
+      );
+      expect(rechazo.status).toBe(403);
+    }
+
+    expect((await listar(s)).status).toBe(200);
+    expect((await listar(s)).status).toBe(200);
+  });
+
   it("también se aplica escuchando en un socket real", async () => {
     const s = await arrancar({ RATE_LIMIT_PER_MINUTE: "3" });
     const { port } = await s.listen(0);

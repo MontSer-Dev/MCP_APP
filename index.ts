@@ -58,11 +58,12 @@ const server = new MCPServer({
 // rejections. mcp-use's own Host and Origin 403s run before any server.use middleware and carry no
 // Cache-Control (verifier advisory A1: a 403 is not heuristically cacheable and holds no data).
 registerNoStore(server);
-// Part 6 (C7): requests per minute for the whole server (mcp-use does not hand the client address to
-// the app); counted before any other check so floods of rejected requests are limited too.
-registerServerRateLimit(server, serverConfig.rateLimitPerMinute);
 // Part 6 (C3): exact Origin check (scheme, host and port); foreign origins get a generic 403.
 registerOriginGuard(server, serverConfig.allowedOrigins);
+// Part 6 (C7): requests per minute for the whole server (mcp-use does not hand the client address to
+// the app). Counted after the Origin check, so a web page sending blind cross-origin POSTs to the local
+// server cannot spend the shared quota (PR B verifier A3, review R1/R4).
+registerServerRateLimit(server, serverConfig.rateLimitPerMinute);
 // Part 6 (C6): bodies above MAX_BODY_BYTES get a generic 413, also when sent in chunks.
 registerBodyLimit(server, serverConfig.maxBodyBytes);
 
