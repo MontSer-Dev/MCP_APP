@@ -246,3 +246,91 @@ describe("C8: editar en línea desde el widget con «Deshacer»", () => {
     });
   });
 });
+
+// Prueba 5 del plan, con el borrado en dos pasos del boceto: «Borrar» pide el permiso (borrar_tarea sin
+// confirmacion, que no borra), el diálogo pide confirmación y solo «Borrar tarea» llama con el permiso.
+// Sin confirmar, borrar_tarea nunca se llama con el permiso: nada se borra.
+const PERMISO = "A".repeat(43);
+
+describe("C9: borrar desde el widget con confirmación", () => {
+  function pedirBorrado() {
+    herramientas.borrar_tarea?.mockImplementation((args: { confirmacion?: string }) =>
+      Promise.resolve({
+        structuredContent:
+          args.confirmacion === undefined
+            ? {
+                resultado: "confirmacion_requerida",
+                confirmacion: PERMISO,
+                caduca_en: "2026-11-22T10:02:00.000Z",
+              }
+            : { resultado: "borrada", id: ID },
+      }),
+    );
+    render(<ListaTareasView />);
+    fireEvent.click(screen.getByRole("button", { name: "Borrar: Comprar pan" }));
+    return screen.findByRole("dialog", { name: "¿Borrar esta tarea?" });
+  }
+
+  const llamadasConPermiso = () =>
+    (herramientas.borrar_tarea?.mock.calls ?? []).filter(
+      ([args]) => (args as { confirmacion?: string }).confirmacion !== undefined,
+    );
+
+  it("«Borrar» pide el permiso sin borrar y abre la confirmación", async () => {
+    await pedirBorrado();
+
+    expect(herramientas.borrar_tarea).toHaveBeenCalledWith({ id: ID });
+    expect(llamadasConPermiso()).toHaveLength(0);
+  });
+
+  it("sin confirmar, no se llama con el permiso y no se borra nada", async () => {
+    await pedirBorrado();
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(llamadasConPermiso()).toHaveLength(0);
+    expect(herramientas.listar_tareas).not.toHaveBeenCalled();
+  });
+
+  it("al confirmar, borra con el permiso, refresca la lista y avisa", async () => {
+    await pedirBorrado();
+
+    fireEvent.click(screen.getByRole("button", { name: "Borrar tarea" }));
+
+    expect((await screen.findByRole("status")).textContent).toContain("Tarea borrada.");
+    expect(herramientas.borrar_tarea).toHaveBeenLastCalledWith({ id: ID, confirmacion: PERMISO });
+    expect(herramientas.listar_tareas).toHaveBeenCalledWith({ estado: "pendiente" });
+    expect(screen.queryByRole("button", { name: "Deshacer" })).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("si el permiso caducó, dice que ha pasado demasiado tiempo", async () => {
+    await pedirBorrado();
+    herramientas.borrar_tarea?.mockRejectedValue(
+      errorDeHerramienta(
+        "confirmacion_requerida",
+        "La confirmación ha caducado o no es válida. Vuelve a intentarlo.",
+      ),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Borrar tarea" }));
+
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Ha pasado demasiado tiempo. Vuelve a intentarlo.",
+    );
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("si no se puede pedir el permiso, muestra el motivo y no abre el diálogo", async () => {
+    herramientas.borrar_tarea?.mockRejectedValue(
+      errorDeHerramienta("no_encontrada", "La tarea no existe."),
+    );
+    render(<ListaTareasView />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Borrar: Comprar pan" }));
+
+    expect((await screen.findByRole("alert")).textContent).toBe("La tarea no existe.");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});

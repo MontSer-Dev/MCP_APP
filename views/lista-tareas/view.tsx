@@ -6,14 +6,21 @@
 import { ThemeProvider, useCallTool, useToolContext } from "mcp-use/react";
 import { useEffect, useState, type ReactNode } from "react";
 import "./styles.css";
+import { DeleteDialog } from "./delete-dialog.tsx";
 import { NewTaskForm, type NuevaTarea } from "./new-task-form.tsx";
 import { TaskList } from "./task-list.tsx";
 import type { CambiosDeTarea } from "./task-row.tsx";
-import { errorMessage } from "./tool-error-message.ts";
+import { errorCode, errorMessage } from "./tool-error-message.ts";
 import type { Filtros, TareaPublica } from "./types.ts";
 
 // Aviso tras un cambio, con «Deshacer» si se puede deshacer (boceto: 5 segundos).
 const DURACION_AVISO_MS = 5000;
+
+// Borrado pendiente de confirmar: la tarea y el permiso de un solo uso que emitió el servidor (paso 1).
+interface BorradoPendiente {
+  readonly tarea: TareaPublica;
+  readonly confirmacion: string;
+}
 
 interface Aviso {
   readonly texto: string;
@@ -47,12 +54,14 @@ export default function ListaTareasView() {
   const crear = useCallTool("crear_tarea");
   const completar = useCallTool("completar_tarea");
   const editar = useCallTool("editar_tarea");
+  const borrar = useCallTool("borrar_tarea");
   const [elegidos, setElegidos] = useState<Filtros | undefined>(undefined);
   const [formularioAbierto, setFormularioAbierto] = useState(false);
   const [errorAlCrear, setErrorAlCrear] = useState<string | undefined>(undefined);
   const [creando, setCreando] = useState(false);
   const [aviso, setAviso] = useState<Aviso | undefined>(undefined);
   const [errorDeAccion, setErrorDeAccion] = useState<string | undefined>(undefined);
+  const [borrado, setBorrado] = useState<BorradoPendiente | undefined>(undefined);
 
   useEffect(() => {
     if (aviso === undefined) return undefined;
@@ -160,6 +169,43 @@ export default function ListaTareasView() {
     });
   };
 
+  // Borrado en dos pasos (boceto; V4.3). Paso 1: borrar_tarea sin permiso no borra y devuelve el permiso.
+  const pedirBorrado = (tarea: TareaPublica) => {
+    setErrorDeAccion(undefined);
+    setAviso(undefined);
+    borrar
+      .callTool({ id: tarea.id })
+      .then((resultado) => {
+        const salida = resultado.structuredContent;
+        if (salida.resultado === "confirmacion_requerida") {
+          setBorrado({ tarea, confirmacion: salida.confirmacion });
+        }
+      })
+      .catch((error: unknown) => {
+        setErrorDeAccion(errorMessage(error, "No se pudo borrar la tarea. Inténtalo de nuevo."));
+      });
+  };
+
+  // Paso 2: solo «Borrar tarea» llama con el permiso. Si caducó, el boceto pide decirlo así.
+  const confirmarBorrado = () => {
+    if (borrado === undefined) return;
+    const { tarea, confirmacion } = borrado;
+    setBorrado(undefined);
+    borrar
+      .callTool({ id: tarea.id, confirmacion })
+      .then(() => {
+        refrescar();
+        setAviso({ texto: "Tarea borrada." });
+      })
+      .catch((error: unknown) => {
+        setErrorDeAccion(
+          errorCode(error) === "confirmacion_requerida"
+            ? "Ha pasado demasiado tiempo. Vuelve a intentarlo."
+            : errorMessage(error, "No se pudo borrar la tarea. Inténtalo de nuevo."),
+        );
+      });
+  };
+
   const nuevaTarea = formularioAbierto ? (
     <NewTaskForm
       onSubmit={crearTarea}
@@ -189,11 +235,21 @@ export default function ListaTareasView() {
           debajoDeCabecera={nuevaTarea}
           onCompletar={completarTarea}
           onEditar={editarTarea}
+          onBorrar={pedirBorrado}
           tareas={datos.tareas}
           total={datos.total}
           filtros={filtros}
           onFiltrosChange={cambiarFiltros}
         />
+        {borrado === undefined ? null : (
+          <DeleteDialog
+            titulo={borrado.tarea.titulo}
+            onConfirmar={confirmarBorrado}
+            onCancelar={() => {
+              setBorrado(undefined);
+            }}
+          />
+        )}
         {aviso === undefined ? null : (
           <div role="status" className="lt-aviso-cambio">
             {aviso.texto}

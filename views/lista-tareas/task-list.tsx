@@ -15,6 +15,7 @@ export interface TaskListProps {
   // Acciones de cada fila (Parte 5): si faltan, la fila solo se muestra.
   readonly onCompletar?: TaskRowProps["onCompletar"];
   readonly onEditar?: TaskRowProps["onEditar"];
+  readonly onBorrar?: TaskRowProps["onBorrar"];
 }
 
 function resumen(mostradas: number, total: number): string {
@@ -39,6 +40,7 @@ export function TaskList({
   debajoDeCabecera,
   onCompletar,
   onEditar,
+  onBorrar,
 }: TaskListProps) {
   const cambiarEstado = (valor: string) => {
     onFiltrosChange(nuevosFiltros(valor, filtros.prioridad ?? ""));
@@ -87,7 +89,13 @@ export function TaskList({
       ) : (
         <ul className="lt-lista" aria-label="Tareas">
           {tareas.map((tarea) => (
-            <TaskRow key={tarea.id} tarea={tarea} onCompletar={onCompletar} onEditar={onEditar} />
+            <TaskRow
+              key={tarea.id}
+              tarea={tarea}
+              onCompletar={onCompletar}
+              onEditar={onEditar}
+              onBorrar={onBorrar}
+            />
           ))}
         </ul>
       )}

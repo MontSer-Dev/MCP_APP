@@ -91,7 +91,7 @@
 /* Casilla, título a la izquierda; prioridad, fecha y estado alineados a la derecha (boceto). */
 .lt-fila {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) 6.5em 8.5em 5.5em;
+  grid-template-columns: auto minmax(0, 1fr) 6.5em 8.5em 5.5em auto;
   align-items: center;
   gap: 4px 12px;
   padding: 8px 4px;
@@ -259,6 +259,43 @@
 .lt-aviso-cambio button:focus-visible,
 .lt-boton:focus-visible,
 .lt-acciones button:focus-visible {
+  outline: 2px solid var(--lt-foco);
+  outline-offset: 2px;
+}
+
+/* Botón «Borrar» de la fila y diálogo de confirmación (Parte 5, C9; boceto). */
+.lt-borrar,
+.lt-dialogo button {
+  font: inherit;
+  color: var(--lt-texto);
+  background: var(--lt-fondo-control);
+  border: 1px solid var(--lt-borde);
+  border-radius: var(--border-radius-md, 8px);
+  padding: 2px 10px;
+  cursor: pointer;
+}
+
+.lt-dialogo {
+  margin: 8px 4px 0;
+  padding: 12px;
+  color: var(--lt-texto);
+  background: var(--lt-fondo-control);
+  border: 1px solid var(--lt-borde);
+  border-radius: var(--border-radius-lg, 12px);
+}
+
+.lt-dialogo h3 {
+  margin: 0 0 6px;
+  font-size: var(--font-heading-xs-size, 15px);
+}
+
+.lt-dialogo .lt-boton-peligro {
+  color: var(--lt-peligro);
+  border-color: var(--lt-peligro);
+}
+
+.lt-borrar:focus-visible,
+.lt-dialogo button:focus-visible {
   outline: 2px solid var(--lt-foco);
   outline-offset: 2px;
 }

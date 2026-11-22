@@ -15,6 +15,7 @@ export interface TaskRowProps {
   readonly tarea: TareaPublica;
   readonly onCompletar?: (tarea: TareaPublica, estado: TareaPublica["estado"]) => void;
   readonly onEditar?: (tarea: TareaPublica, cambios: CambiosDeTarea) => void;
+  readonly onBorrar?: (tarea: TareaPublica) => void;
 }
 
 const PRIORIDAD: Record<TareaPublica["prioridad"], string> = {
@@ -111,7 +112,7 @@ function EditableRow({
   );
 }
 
-export function TaskRow({ tarea, onCompletar, onEditar }: TaskRowProps) {
+export function TaskRow({ tarea, onCompletar, onEditar, onBorrar }: TaskRowProps) {
   const [editando, setEditando] = useState(false);
   const hecha = tarea.estado === "completada";
 
@@ -166,6 +167,18 @@ export function TaskRow({ tarea, onCompletar, onEditar }: TaskRowProps) {
       <span className="lt-dato" data-estado={tarea.estado}>
         {hecha ? "✓ Hecha" : null}
       </span>
+      {onBorrar === undefined ? null : (
+        <button
+          type="button"
+          className="lt-borrar"
+          aria-label={`Borrar: ${tarea.titulo}`}
+          onClick={() => {
+            onBorrar(tarea);
+          }}
+        >
+          Borrar
+        </button>
+      )}
     </li>
   );
 }
