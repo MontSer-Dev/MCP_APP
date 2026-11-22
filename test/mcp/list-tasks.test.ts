@@ -37,7 +37,11 @@ async function listar(server: MCPServer, args: Record<string, unknown> = {}) {
     "listar_tareas",
   );
   return message as {
-    result?: { content: { type: string; text: string }[]; structuredContent: unknown };
+    result?: {
+      content: { type: string; text: string }[];
+      structuredContent?: unknown;
+      isError?: boolean;
+    };
   };
 }
 
@@ -78,4 +82,32 @@ describe("prueba 1: listar_tareas devuelve resumen y datos del usuario actual", 
     const salida = listarTareasSalida.parse(message.result?.structuredContent);
     expect(salida.tareas.map((tarea) => tarea.titulo)).toEqual(["Comprar pan"]);
   });
+});
+
+// Refuerzo V4 y ALIAS-002 (Etapa 1): «ausencia de nombres reales, sub de IdP, credenciales, contenidos
+// fuera de ámbito y excesos no solicitados en los canales efectivamente visibles al modelo». Se revisa
+// la respuesta entera: content, structuredContent y _meta.
+describe("C1b: la respuesta no expone identidad y la identidad no llega por argumentos", () => {
+  it("ningún canal de la respuesta contiene el identificador del propietario ni datos ajenos", async () => {
+    const message = await listar(await escenario());
+
+    const respuesta = JSON.stringify(message);
+    expect(respuesta).not.toContain(ANA);
+    expect(respuesta).not.toContain(OTRO);
+    expect(respuesta).not.toContain("Tarea ajena");
+    expect(respuesta).not.toMatch(/owner|propietario|subject|deleted/i);
+  });
+
+  it.each(["propietario", "owner_id", "subject", "usuario"])(
+    "rechaza el argumento %s y no devuelve tareas",
+    async (campo) => {
+      const message = await listar(await escenario(), { [campo]: OTRO });
+
+      const respuesta = JSON.stringify(message);
+      expect(respuesta).not.toContain("Tarea ajena");
+      expect(respuesta).not.toContain("Comprar pan");
+      expect(message.result?.isError).toBe(true);
+      expect(message.result?.structuredContent).toBeUndefined();
+    },
+  );
 });
