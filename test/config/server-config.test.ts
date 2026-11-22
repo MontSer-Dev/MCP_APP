@@ -91,6 +91,14 @@ describe("orígenes por defecto", () => {
       "http://127.0.0.1:8080",
     ]);
   });
+
+  // Aviso B1 del verificador de la PR B: el origen de un puerto por defecto no lleva puerto.
+  it.each([
+    ["80", ["http://localhost", "http://127.0.0.1"]],
+    ["03000", ["http://localhost:3000", "http://127.0.0.1:3000"]],
+  ])("con PORT=%s arranca con los orígenes normalizados", (port, origenes) => {
+    expect(loadServerConfig({ PORT: port }).allowedOrigins).toEqual(origenes);
+  });
 });
 
 describe("ALLOWED_HOSTS en mayúsculas", () => {

@@ -6,6 +6,7 @@ import type { MCPServer } from "mcp-use";
 import type { TaskService } from "../../domain/task-service.ts";
 import { listarTareasEntrada, listarTareasSalida } from "../contracts.ts";
 import { toListOutput } from "../task-projection.ts";
+import { toolError } from "../tool-errors.ts";
 import { claimToolName } from "../tool-registry.ts";
 import { AVISO_DE_DATOS, describeTask } from "../untrusted-text.ts";
 
@@ -68,12 +69,18 @@ export function registerListTasks(server: MCPServer, deps: ListTasksDeps) {
       },
     },
     async (args) => {
-      const page = await deps.taskService.listTasks(deps.currentSubject(), {
-        ...(args.estado === undefined ? {} : { status: args.estado }),
-        ...(args.prioridad === undefined ? {} : { priority: args.prioridad }),
-      });
-      const salida = toListOutput(page);
-      return { content: [{ type: "text", text: summary(salida) }], structuredContent: salida };
+      // Parte 6, C8: como en las herramientas de escritura, un error interno sale genérico y con su
+      // referencia; el detalle, solo en el registro interno.
+      try {
+        const page = await deps.taskService.listTasks(deps.currentSubject(), {
+          ...(args.estado === undefined ? {} : { status: args.estado }),
+          ...(args.prioridad === undefined ? {} : { priority: args.prioridad }),
+        });
+        const salida = toListOutput(page);
+        return { content: [{ type: "text", text: summary(salida) }], structuredContent: salida };
+      } catch (error) {
+        return toolError(error);
+      }
     },
   );
 }

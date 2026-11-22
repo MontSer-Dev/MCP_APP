@@ -25,9 +25,14 @@ const DEFAULTS = {
 } as const;
 
 // Los orígenes locales por defecto siguen al puerto configurado: con PORT=8080, el Inspector local llama
-// desde http://localhost:8080. Si PORT no es válido, su propia validación detiene el arranque.
-const defaultOrigins = (port: string): string =>
-  `http://localhost:${port},http://127.0.0.1:${port}`;
+// desde http://localhost:8080. Se normalizan con URL: el origen de un puerto por defecto (80) no lleva
+// puerto, y «03000» es el 3000. Si PORT no es válido, su propia validación detiene antes el arranque.
+function defaultOrigins(port: string): string {
+  if (!/^\d{1,5}$/.test(port) || Number(port) > 65_535) return "";
+  return ["localhost", "127.0.0.1"]
+    .map((host) => new URL(`http://${host}:${port}`).origin)
+    .join(",");
+}
 
 const commaList = (item: z.ZodType<string, string>) =>
   z

@@ -70,6 +70,19 @@ describe("C8: identificador de correlación de los errores internos", () => {
     expect(JSON.stringify(registros)).not.toMatch(/secreto|app\.tasks/);
   });
 
+  // Aviso A4 del verificador de la PR B: un mensaje con líneas que imitan marcos de la traza no se cuela.
+  it("la traza registrada no incluye líneas del mensaje que imitan marcos", () => {
+    const registros: Record<string, unknown>[] = [];
+
+    toolError(new Error("x\n    at SECRETO (dato)"), {
+      log: (entrada) => registros.push(entrada),
+      newCorrelationId: () => REFERENCIA,
+    });
+
+    expect(JSON.stringify(registros)).not.toContain("SECRETO");
+    expect(String(registros[0]?.traza)).toContain("tool-errors.test.ts");
+  });
+
   it("por defecto cada error recibe una referencia distinta, con forma de UUID", () => {
     const silencio = { log: () => undefined };
     const primera = toolError(new Error("a"), silencio).structuredContent.mensaje;
