@@ -25,7 +25,8 @@ function fecha(iso: string): string {
 function TaskRow({ tarea }: { readonly tarea: TareaPublica }) {
   return (
     <li>
-      <span>{tarea.titulo}</span> <span>{PRIORIDAD[tarea.prioridad]}</span>
+      {/* <bdi> aísla la dirección del texto: un carácter como U+202E no altera el resto de la fila. */}
+      <bdi>{tarea.titulo}</bdi> <span>{PRIORIDAD[tarea.prioridad]}</span>
       {tarea.fecha_limite === null ? null : <span> {`📅 ${fecha(tarea.fecha_limite)}`}</span>}
       {tarea.estado === "completada" ? <span> ✓ Hecha</span> : null}
     </li>
