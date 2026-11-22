@@ -64,6 +64,15 @@ describe("configuración del servidor", () => {
   );
 });
 
+describe("orígenes por defecto", () => {
+  it("siguen al puerto configurado (aviso R3-default-origins-port-coupling de la revisión)", () => {
+    expect(loadServerConfig({ PORT: "8080" }).allowedOrigins).toEqual([
+      "http://localhost:8080",
+      "http://127.0.0.1:8080",
+    ]);
+  });
+});
+
 describe("ALLOWED_HOSTS en mayúsculas", () => {
   it("se normaliza a minúsculas, porque mcp-use compara el Host ya en minúsculas", () => {
     expect(loadServerConfig({ ALLOWED_HOSTS: "LOCALHOST, App.Example.com" }).allowedHosts).toEqual([
