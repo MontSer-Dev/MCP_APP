@@ -2,14 +2,9 @@
 // errorHerramienta del servidor ({ codigo, mensaje }), se muestra su mensaje, que dice cómo resolverlo
 // (criterio UX). Cualquier otro fallo (por ejemplo, la validación técnica del SDK) muestra el texto genérico
 // indicado, sin el detalle (CLAUDE.md: errores hacia fuera genéricos).
-const CODIGOS = new Set([
-  "entrada_invalida",
-  "no_encontrada",
-  "limite_alcanzado",
-  "confirmacion_requerida",
-  "no_autorizado",
-  "error_interno",
-]);
+import { CODIGOS_DE_ERROR } from "../../src/mcp/error-codes.ts";
+
+const CODIGOS: ReadonlySet<string> = new Set(CODIGOS_DE_ERROR);
 
 function contratoDe(error: unknown): { codigo: string; mensaje: string } | undefined {
   if (typeof error !== "object" || error === null || !("result" in error)) return undefined;
