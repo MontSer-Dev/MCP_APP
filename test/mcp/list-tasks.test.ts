@@ -308,3 +308,19 @@ describe("C5b: el resumen presenta los títulos como dato", () => {
     expect(texto).toContain(String.raw`"factura\u202efdp.exe\u2028oculto"`);
   });
 });
+
+// Aviso R3-astral-invisible-escape (revisión de la PR B): los invisibles fuera del plano básico, como las
+// etiquetas Unicode (U+E0000 a U+E007F, usadas para colar instrucciones ocultas), se escriben como par
+// sustituto, que es como JSON escribe esos caracteres. Se construyen con código para no dejarlos crudos.
+describe("C5b: invisibles fuera del plano básico", () => {
+  it("escribe una etiqueta Unicode como par sustituto completo", async () => {
+    const service = nuevoServicio();
+    await service.createTask(ANA, { title: `hola${String.fromCodePoint(0xe0041)}fin` });
+    const message = await listar(montar(service));
+    const texto = message.result?.content.map((parte) => parte.text).join("\n") ?? "";
+
+    const barra = String.fromCharCode(92);
+    expect(texto).toContain(`"hola${barra}udb40${barra}udc41fin"`);
+    expect(texto).not.toContain(String.fromCodePoint(0xe0041));
+  });
+});
