@@ -5,6 +5,7 @@ import { localSubject } from "./src/config/local-subject.js";
 import { loadServerConfig } from "./src/config/server-config.js";
 import { SERVER_INFO } from "./src/config/server-info.js";
 import { createTaskService } from "./src/domain/task-service.js";
+import { registerNoStore } from "./src/http/cache-headers.js";
 import { registerOriginGuard } from "./src/http/origin-guard.js";
 import { registerCompleteTask } from "./src/mcp/tools/complete-task.js";
 import { registerCreateTask } from "./src/mcp/tools/create-task.js";
@@ -31,8 +32,28 @@ const server = new MCPServer({
   allowedOrigins: serverConfig.allowedOrigins.map((origin) => new URL(origin).hostname),
   // Part 6 (C4): Host validation (DNS rebinding) stays on even when listening on 0.0.0.0 (audit H6).
   allowedHosts: [...serverConfig.allowedHosts],
+  // Part 6 (C5): CORS only for the exact allowed origins, without credentials. Every option is written
+  // out even where it matches the mcp-use default (CLAUDE.md: explicit security configuration).
+  cors: {
+    enabled: true,
+    origin: [...serverConfig.allowedOrigins],
+    methods: ["GET", "HEAD", "POST", "OPTIONS"],
+    allowedHeaders: [
+      "Content-Type",
+      "Authorization",
+      "mcp-protocol-version",
+      "mcp-method",
+      "mcp-name",
+    ],
+    credentials: false,
+  },
+  // 2025-11-25 clients stay accepted: Claude Desktop reaches the server through mcp-remote@0.16.4, which
+  // speaks that revision, so "reject" (audit H5) waits until the hosts in use speak 2026-07-28 (Part 9).
+  legacy: "stateless",
 });
 
+// Part 6 (C5): no response is cached; registered first so it also covers the rejections below.
+registerNoStore(server);
 // Part 6 (C3): exact Origin check (scheme, host and port); foreign origins get a generic 403.
 registerOriginGuard(server, serverConfig.allowedOrigins);
 
