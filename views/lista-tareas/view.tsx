@@ -5,7 +5,7 @@
 // los controles nativos, como las listas desplegables, también sigan el tema.
 import { ThemeProvider, useCallTool, useModelContext, useToolContext } from "mcp-use/react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { AVISO_DE_DATOS, asData } from "../../src/mcp/untrusted-text.ts";
+import { AVISO_DE_DATOS, asData } from "./model-text.ts";
 import "./styles.css";
 import { DeleteDialog } from "./delete-dialog.tsx";
 import { NewTaskForm, type NuevaTarea } from "./new-task-form.tsx";
