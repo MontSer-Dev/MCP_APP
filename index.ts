@@ -29,6 +29,8 @@ const server = new MCPServer({
   // mcp-use's own check compares host names only (audit H1); it stays on, and the exact-origin guard
   // below closes its gaps (any port of localhost, any scheme).
   allowedOrigins: serverConfig.allowedOrigins.map((origin) => new URL(origin).hostname),
+  // Part 6 (C4): Host validation (DNS rebinding) stays on even when listening on 0.0.0.0 (audit H6).
+  allowedHosts: [...serverConfig.allowedHosts],
 });
 
 // Part 6 (C3): exact Origin check (scheme, host and port); foreign origins get a generic 403.

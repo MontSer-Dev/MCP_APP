@@ -10,6 +10,7 @@ describe("configuración del servidor", () => {
       host: "127.0.0.1",
       port: 3000,
       allowedOrigins: ["http://localhost:3000", "http://127.0.0.1:3000"],
+      allowedHosts: ["localhost", "127.0.0.1"],
     });
   });
 
@@ -19,11 +20,13 @@ describe("configuración del servidor", () => {
         HOST: "0.0.0.0",
         PORT: "8080",
         ALLOWED_ORIGINS: "https://app.example.com, http://localhost:8080",
+        ALLOWED_HOSTS: "app.example.com, localhost",
       }),
     ).toEqual({
       host: "0.0.0.0",
       port: 8080,
       allowedOrigins: ["https://app.example.com", "http://localhost:8080"],
+      allowedHosts: ["app.example.com", "localhost"],
     });
   });
 
@@ -42,6 +45,11 @@ describe("configuración del servidor", () => {
     ["ALLOWED_ORIGINS", "https://app.example.com/ruta"],
     ["ALLOWED_ORIGINS", "ftp://app.example.com"],
     ["ALLOWED_ORIGINS", "https://usuario:clave@app.example.com"],
+    ["ALLOWED_HOSTS", ""],
+    ["ALLOWED_HOSTS", "*"],
+    ["ALLOWED_HOSTS", "app.example.com:443"],
+    ["ALLOWED_HOSTS", "https://app.example.com"],
+    ["ALLOWED_HOSTS", "app example.com"],
   ])(
     "%s=%j impide arrancar con un error que nombra la variable y no repite el valor",
     (variable, valor) => {

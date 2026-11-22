@@ -53,10 +53,12 @@ export async function send(
   const method = init.method ?? "POST";
   const isPost = method === "POST";
   // JSON headers only on POST: a bodiless GET or DELETE with a JSON content type is a different request.
+  // A Host header always goes, as on any real HTTP/1.1 request: with `allowedHosts` set (Part 6, C4),
+  // mcp-use rejects requests without one ("Missing Host header").
   const response = await server.fetch(
     new Request(`http://localhost${init.path ?? "/mcp"}`, {
       method,
-      headers: { ...(isPost ? JSON_HEADERS : {}), ...init.headers },
+      headers: { host: "localhost", ...(isPost ? JSON_HEADERS : {}), ...init.headers },
       body: isPost ? (init.body ?? LEGACY_INITIALIZE) : undefined,
     }),
   );

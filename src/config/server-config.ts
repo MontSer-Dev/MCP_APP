@@ -7,13 +7,21 @@ export interface ServerConfig {
   readonly host: string;
   readonly port: number;
   readonly allowedOrigins: readonly string[];
+  readonly allowedHosts: readonly string[];
 }
 
 const DEFAULTS = {
   HOST: "127.0.0.1",
   PORT: "3000",
   ALLOWED_ORIGINS: "http://localhost:3000,http://127.0.0.1:3000",
+  ALLOWED_HOSTS: "localhost,127.0.0.1",
 } as const;
+
+const commaList = (item: z.ZodType<string, string>) =>
+  z
+    .string()
+    .transform((lista) => lista.split(",").map((valor) => valor.trim()))
+    .pipe(z.array(item).min(1));
 
 // Un origen exacto: http o https, sin ruta, barra final, consulta ni credenciales (H1: mcp-use solo compara
 // el nombre del host, así que el middleware propio de la Parte 6 compara este valor completo).
@@ -30,10 +38,9 @@ const schema = z.object({
     .regex(/^\d{1,5}$/)
     .transform(Number)
     .pipe(z.number().int().min(1).max(65_535)),
-  ALLOWED_ORIGINS: z
-    .string()
-    .transform((lista) => lista.split(",").map((origen) => origen.trim()))
-    .pipe(z.array(exactOrigin).min(1)),
+  ALLOWED_ORIGINS: commaList(exactOrigin),
+  // Nombres de host sin puerto ni esquema: `allowedHosts` de mcp-use no distingue puertos (config.d.ts).
+  ALLOWED_HOSTS: commaList(z.hostname()),
 });
 
 type Variable = keyof typeof DEFAULTS;
@@ -43,11 +50,12 @@ export function loadServerConfig(env: Readonly<Record<string, string | undefined
     HOST: env.HOST ?? DEFAULTS.HOST,
     PORT: env.PORT ?? DEFAULTS.PORT,
     ALLOWED_ORIGINS: env.ALLOWED_ORIGINS ?? DEFAULTS.ALLOWED_ORIGINS,
+    ALLOWED_HOSTS: env.ALLOWED_HOSTS ?? DEFAULTS.ALLOWED_HOSTS,
   });
   if (!resultado.success) {
     const variable = resultado.error.issues[0]?.path[0] as Variable;
     throw new Error(`El servidor no está configurado: ${variable}.`);
   }
-  const { HOST, PORT, ALLOWED_ORIGINS } = resultado.data;
-  return { host: HOST, port: PORT, allowedOrigins: ALLOWED_ORIGINS };
+  const { HOST, PORT, ALLOWED_ORIGINS, ALLOWED_HOSTS } = resultado.data;
+  return { host: HOST, port: PORT, allowedOrigins: ALLOWED_ORIGINS, allowedHosts: ALLOWED_HOSTS };
 }
