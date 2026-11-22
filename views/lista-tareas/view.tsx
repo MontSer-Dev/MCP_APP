@@ -26,9 +26,14 @@ export default function ListaTareasView() {
   const datos = actualizar.data?.structuredContent ?? contexto.toolOutput;
 
   const cambiarFiltros = (nuevos: Filtros) => {
+    const anteriores = filtros;
     setElegidos(nuevos);
-    // El fallo queda en actualizar.error y se muestra abajo; aquí solo se evita la promesa sin capturar.
-    actualizar.callTool(nuevos).catch(() => undefined);
+    // Si falla, el aviso sale de actualizar.error y los filtros vuelven a los de la lista que se ve
+    // (aviso R3-filter-result-desync), para poder reintentar. El orden de las respuestas lo resuelve
+    // useCallTool: solo la última llamada actualiza su estado.
+    actualizar.callTool(nuevos).catch(() => {
+      setElegidos(anteriores);
+    });
   };
 
   return (

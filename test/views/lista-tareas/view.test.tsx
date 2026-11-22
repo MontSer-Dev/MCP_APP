@@ -2,7 +2,7 @@
 // Parte 4, prueba 6 del plan: «cambiar un filtro llama a listar_tareas con los argumentos correctos».
 // mcp-use no publica utilidades de prueba para las vistas: se simulan useToolContext y useCallTool, el
 // mismo módulo que importa el widget («mcp-use/react»).
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ListaTareasView from "../../../views/lista-tareas/view.tsx";
 import type { TareaPublica } from "../../../views/lista-tareas/types.ts";
@@ -141,5 +141,35 @@ describe("estados del widget", () => {
     expect(screen.getByText("No se pudo actualizar la lista. Inténtalo de nuevo.")).toBeDefined();
     expect(screen.queryByText(/detalle interno/)).toBeNull();
     expect(screen.getByText("Comprar pan")).toBeDefined();
+  });
+});
+
+// Aviso R3-filter-result-desync (revisión de la PR B): si la actualización falla, los filtros vuelven a
+// los que corresponden a la lista que se ve, para que la persona pueda volver a elegirlos.
+describe("filtros tras una actualización fallida", () => {
+  it("si la llamada falla, el filtro vuelve al valor anterior", async () => {
+    contextoListo({ estado: "pendiente" });
+    callTool.mockRejectedValue(new Error("detalle interno"));
+    render(<ListaTareasView />);
+    const estado = screen.getByLabelText<HTMLSelectElement>("Estado");
+
+    fireEvent.change(estado, { target: { value: "completada" } });
+
+    expect(callTool).toHaveBeenCalledWith({ estado: "completada" });
+    await waitFor(() => {
+      expect(estado.value).toBe("pendiente");
+    });
+  });
+
+  it("si la llamada va bien, el filtro elegido se mantiene", async () => {
+    render(<ListaTareasView />);
+    const estado = screen.getByLabelText<HTMLSelectElement>("Estado");
+
+    fireEvent.change(estado, { target: { value: "completada" } });
+
+    await waitFor(() => {
+      expect(callTool).toHaveBeenCalledTimes(1);
+    });
+    expect(estado.value).toBe("completada");
   });
 });
