@@ -2,6 +2,7 @@ import { MCPServer } from "mcp-use";
 
 import { seedDemoTasks } from "./src/config/demo-tasks.js";
 import { localSubject } from "./src/config/local-subject.js";
+import { loadServerConfig } from "./src/config/server-config.js";
 import { SERVER_INFO } from "./src/config/server-info.js";
 import { createTaskService } from "./src/domain/task-service.js";
 import { registerCompleteTask } from "./src/mcp/tools/complete-task.js";
@@ -16,6 +17,9 @@ import { createDeletePermits } from "./src/security/delete-permits.js";
 // MCP server (Parts 4 and 5). Tools go through the domain service and the central authorization policy.
 // Local identity comes from LOCAL_OWNER_ID (decision D-3), never from tool arguments; Stage 3
 // (Part 7) replaces it with the verified token. Repository: in memory until Part 8 (decision D-2).
+// Part 6 (C1): the HTTP configuration is validated at start-up; an invalid value stops the server here.
+loadServerConfig(process.env);
+
 const server = new MCPServer(SERVER_INFO);
 
 const taskService = createTaskService({
