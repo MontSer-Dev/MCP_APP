@@ -14,7 +14,15 @@ describe("detector de HTML sin sanear", () => {
     ["outerHTML", "nodo.outerHTML = titulo;"],
     ["insertAdjacentHTML", 'nodo.insertAdjacentHTML("beforeend", titulo);'],
     ["document.write", "document.write(titulo);"],
-  ])("detecta %s", (sink, source) => {
+    // Avisos R1-sink-detector-gaps y R3-sink-detector-gaps de la revisión de la PR A.
+    ["innerHTML", 'nodo["innerHTML"] = titulo;'],
+    ["outerHTML", "nodo['outerHTML'] = titulo;"],
+    ["srcdoc", "<iframe srcDoc={titulo} />"],
+    ["setHTMLUnsafe", "nodo.setHTMLUnsafe(titulo);"],
+    ["createContextualFragment", "rango.createContextualFragment(titulo);"],
+    ["parseFromString", 'new DOMParser().parseFromString(titulo, "text/html");'],
+    ["javascript: URL", '<a href="javascript:alert(1)">abrir</a>'],
+  ])("detecta %s en %s", (sink, source) => {
     expect(findUnsafeHtmlSinks(source)).toEqual([sink]);
   });
 
@@ -30,13 +38,21 @@ describe("detector de HTML sin sanear", () => {
 const VIEWS = fileURLToPath(new URL("../../views", import.meta.url));
 
 function viewSources(): string[] {
-  if (!existsSync(VIEWS)) return [];
   return readdirSync(VIEWS, { recursive: true, encoding: "utf8" })
     .filter((file) => /\.(ts|tsx|js|jsx|html)$/.test(file))
     .map((file) => join(VIEWS, file));
 }
 
 describe("widgets sin HTML sin sanear", () => {
+  // Aviso R3-views-walk-vacuous (revisión de la PR A): si views/ se moviera o renombrara, el recorrido
+  // pasaría sin comprobar nada. Desde C4 la carpeta existe y tiene que revisarse al menos el widget.
+  it("views/ existe y el recorrido revisa el widget de la lista", () => {
+    expect(existsSync(VIEWS)).toBe(true);
+    expect(viewSources().map((file) => file.replaceAll("\\", "/"))).toContainEqual(
+      expect.stringMatching(/lista-tareas\/task-list\.tsx$/),
+    );
+  });
+
   it("ningún fichero de views/ usa una vía de HTML activo", () => {
     const hallazgos = viewSources().flatMap((file) =>
       findUnsafeHtmlSinks(readFileSync(file, "utf8")).map((sink) => `${file}: ${sink}`),

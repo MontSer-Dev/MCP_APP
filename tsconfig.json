@@ -17,6 +17,13 @@
     "allowImportingTsExtensions": true,
     "noUncheckedSideEffectImports": true
   },
-  "include": ["index.ts", "src/**/*", "test/**/*", "views/**/*", ".mcp-use/**/*.d.ts"],
+  "include": [
+    "index.ts",
+    "mcp-env.d.ts",
+    "src/**/*",
+    "test/**/*",
+    "views/**/*",
+    ".mcp-use/**/*.d.ts"
+  ],
   "exclude": ["node_modules", "dist"]
 }

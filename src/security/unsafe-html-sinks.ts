@@ -3,10 +3,17 @@
 // JSX, que React escapa.
 const UNSAFE_HTML_SINKS: ReadonlyArray<readonly [string, RegExp]> = [
   ["dangerouslySetInnerHTML", /\bdangerouslySetInnerHTML\b/],
-  ["innerHTML", /\.innerHTML\b/],
-  ["outerHTML", /\.outerHTML\b/],
+  // Con punto o con corchetes: nodo.innerHTML y nodo["innerHTML"].
+  ["innerHTML", /\.innerHTML\b|\[\s*["'`]innerHTML["'`]\s*\]/],
+  ["outerHTML", /\.outerHTML\b|\[\s*["'`]outerHTML["'`]\s*\]/],
   ["insertAdjacentHTML", /\binsertAdjacentHTML\b/],
   ["document.write", /\bdocument\.write(?:ln)?\s*\(/],
+  // Avisos de la revisión de la PR A: documentos en marcos, APIs que interpretan HTML y URL javascript:.
+  ["srcdoc", /\bsrcdoc\b/i],
+  ["setHTMLUnsafe", /\bsetHTMLUnsafe\b/],
+  ["createContextualFragment", /\bcreateContextualFragment\b/],
+  ["parseFromString", /\bparseFromString\b/],
+  ["javascript: URL", /\bjavascript\s*:/i],
 ];
 
 // Devuelve el nombre de cada vía presente en el código fuente.
