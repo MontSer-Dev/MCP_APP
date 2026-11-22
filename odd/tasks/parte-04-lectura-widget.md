@@ -1,4 +1,4 @@
-# Parte 4: Lectura y widget de lista (Etapa 1)hecho (L5) | `fede815` |hecho (L5) | `604a04c` |hecho (L5) | `d4bfa8b` |hecho (L5) | `602f2bf` |hecho (L5) | `d778e7d` |hecho (L8) | `ff60287`, `47c0f7b` |hecho (L8) | `3d3e287`, `f3c4635`, `a65d15f` |hecho (L8) | `ea1910c` |hecho (L8) | `98642c8`, `7c14753`, `ad7f130`, `1067093`, `b21a7ad` |hecho (L13) | `e0a1f37`, `26e532d`, `52557e4` |en curso (L14) | pendiente del commit de cierre |
+# Parte 4: Lectura y widget de lista (Etapa 1)
 
 Objetivo: herramienta `listar_tareas`, visible para el modelo y para la App, que abre el widget «Lista de tareas» con la lista y los filtros; dos proyecciones de respuesta mínimas; escape de todo el texto; CSP sin dominios externos. Fuente de verdad: `docs/plan/Plan_MCP_App_V5.md` (sección «Parte 4», anexos V3, V4 y V5), `docs/auditoria-mcp-use.md` (H2, H7 y H9), `src/mcp/contracts.ts`, ADR-003, ADR-004 y `docs/ux/bocetos-widgets.md`.
 Rama: `stacked-to-main` en tres PR: A `parte-04/servidor` (C0–C3), B `parte-04/widget` (C4–C6), C `parte-04/cierre` (C7 y cierre). Previsión: unas 1.000 líneas de autor. Ejecutor de pruebas: Vitest. Sin paradas entre ciclos (D-8 de la Parte 3, L2).
@@ -51,18 +51,18 @@ Ruta: en línea (ciclos secuenciales; sin motivo para delegar escritura). Riesgo
 | ID | Specs | Ciclo | Comprobación | Estado | Commit |
 |----|-------|-------|--------------|--------|--------|
 | C0 | S5, S9 D-1 | Dependencias exactas; alarma de versiones auditadas; prueba que prohíbe `dangerouslySetInnerHTML` en `views/`; entorno `jsdom` solo para el widget (pasa a C4: se declara en cada prueba de componente) | Rojo visto, verde | hecho (L4) | `95644c4`, `6921dc9` |
-| C1 | S2.1, S3, S4 | `listar_tareas` por un cliente MCP de pruebas: resumen en texto y `structuredContent` con solo los campos de `tareaPublica`; identidad del contexto del servidor | Rojo visto, verde | pendiente | — |
-| C1b | S6, S7, S8 ALIAS-002 | Ningún canal visible al modelo lleva propietario, `sub`, nombres ni tokens; un argumento de propietario se rechaza | Rojo visto, verde | pendiente | — |
-| C1c | S8 MCP-003 | Con más de 100 tareas devuelve 100 y el total | Rojo visto, verde | pendiente | — |
-| C2 | S2.2 | Vínculo `ui://` en `_meta.ui.resourceUri` y MIME `text/html;profile=mcp-app` | Rojo visto, verde | pendiente | — |
-| C3 | S2.3, S4 | CSP declarada explícitamente y sin dominios externos | Rojo visto, verde | pendiente | — |
-| C4 | S2.4 | Widget: lista, filtros, «Mostrando X de Y» y lista vacía | Rojo visto, verde | pendiente | — |
-| C5 | S2.5, S7, S8 UI-001 | HTML, Markdown, URLs, instrucciones de aparente autoridad y caracteres de control se muestran como texto | Rojo visto, verde | pendiente | — |
-| C5b | S5, S7 | El resumen para el modelo presenta títulos y descripciones como dato, útil sin cliente de Apps | Rojo visto, verde | pendiente | — |
-| C6 | S2.6 | Cambiar un filtro llama a `listar_tareas` con los argumentos correctos | Rojo visto, verde | pendiente | — |
+| C1 | S2.1, S3, S4 | `listar_tareas` por un cliente MCP de pruebas: resumen en texto y `structuredContent` con solo los campos de `tareaPublica`; identidad del contexto del servidor | Rojo visto, verde | hecho (L5) | `fede815` |
+| C1b | S6, S7, S8 ALIAS-002 | Ningún canal visible al modelo lleva propietario, `sub`, nombres ni tokens; un argumento de propietario se rechaza | Rojo visto, verde | hecho (L5) | `604a04c` |
+| C1c | S8 MCP-003 | Con más de 100 tareas devuelve 100 y el total | Rojo visto, verde | hecho (L5) | `d4bfa8b` |
+| C2 | S2.2 | Vínculo `ui://` en `_meta.ui.resourceUri` y MIME `text/html;profile=mcp-app` | Rojo visto, verde | hecho (L5) | `602f2bf` |
+| C3 | S2.3, S4 | CSP declarada explícitamente y sin dominios externos | Rojo visto, verde | hecho (L5) | `d778e7d` |
+| C4 | S2.4 | Widget: lista, filtros, «Mostrando X de Y» y lista vacía | Rojo visto, verde | hecho (L8) | `ff60287`, `47c0f7b` |
+| C5 | S2.5, S7, S8 UI-001 | HTML, Markdown, URLs, instrucciones de aparente autoridad y caracteres de control se muestran como texto | Rojo visto, verde | hecho (L8) | `3d3e287`, `f3c4635`, `a65d15f` |
+| C5b | S5, S7 | El resumen para el modelo presenta títulos y descripciones como dato, útil sin cliente de Apps | Rojo visto, verde | hecho (L8) | `ea1910c` |
+| C6 | S2.6 | Cambiar un filtro llama a `listar_tareas` con los argumentos correctos | Rojo visto, verde | hecho (L8) | `98642c8`, `7c14753`, `ad7f130`, `1067093`, `b21a7ad` |
 | C7 | S2.7, S5 | Datos ficticios y guía para el host de pruebas y Claude Desktop; prueba manual del usuario | Comprobación del usuario | hecho (L11) | `56b02d6`, `06226e5`, `1a2716f` |
-| C8 | S10 | Tema claro y oscuro del host (`ThemeProvider` y variables de MCP Apps con respaldo), estilos según el boceto y filtros usables con teclado | Rojo visto, verde; revisión del usuario en Claude Desktop en los dos temas | pendiente | — |
-| CI | S5, S8 | Cierre: suite, cobertura, matriz y recorrido de una petición | Evidencia nueva | hecho (L14) | commit de cierre «docs: record the owner explanation and close Part 4» |
+| C8 | S10 | Tema claro y oscuro del host (`ThemeProvider` y variables de MCP Apps con respaldo), estilos según el boceto y filtros usables con teclado | Rojo visto, verde; revisión del usuario en Claude Desktop en los dos temas | hecho (L13) | `e0a1f37`, `26e532d`, `52557e4` |
+| CI | S5, S8 | Cierre: suite, cobertura, matriz y recorrido de una petición | Evidencia nueva | hecho (L14) | `3e6311e` |
 
 ## Log
 
@@ -122,6 +122,8 @@ Ruta: en línea (ciclos secuenciales; sin motivo para delegar escritura). Riesgo
   - Refuerzo V4 con la aclaración V5: proyecciones validadas campo a campo; ausencia de propietario, sub, nombres y tokens en los canales visibles al modelo (C1b). El detalle multitécnico por alias se verifica en las Partes 10 y 12.
   - Matriz: ALIAS-002, POL-003 y MCP-003 con evidencia y estado «Parcial (Parte 4)»; UI-001 «Cumplido (Parte 4)» con el aviso de la CSP de desarrollo.
   - Criterio UX (S10): la lista se entiende sin explicación; filtros con teclado (prueba automática); tema claro y oscuro revisados por el usuario en Claude Desktop.
+
+- **L15 (2026-11-22, corrección del registro, detectada en la revisión de la PR A de la Parte 5):** la tabla de tareas tenía C1–C6 y C8 como «pendiente» y sin commit, y la línea 1 llevaba pegados los estados y commits («hecho (L5) | `fede815` |…»): las actualizaciones con `node -e` desde la terminal de Windows colocaban la sustitución en la línea 1 (caracteres no ASCII en los argumentos de la línea de comandos). Corregido con un script en fichero UTF-8: título limpio y cada fila con el estado y los commits que ya constaban en L5, L8, L13 y L14. Sin cambios en el código ni en las pruebas.
 
 ## Revisiones pendientes
 

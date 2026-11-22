@@ -1,8 +1,8 @@
-# Parte 5: Escritura desde la App (Etapa 2)hecho (L3) | `95cc325`, `8695a0b` |hecho (L3) | `3e44dba`, `73cf2d7` |hecho (L3) | `391263e`, `73cf2d7` |hecho (L3) | `9b384ab` |
+# Parte 5: Escritura desde la App (Etapa 2)
 
 Objetivo: las cuatro herramientas de escritura; el modelo puede crear y completar tareas; editar y borrar quedan reservadas a la persona desde el widget, y borrar exige confirmación con un permiso de un solo uso emitido por el servidor. Fuente de verdad: `docs/plan/Plan_MCP_App_V5.md` (sección «Parte 5», anexos V3, V4 y V5), `docs/amenazas.md` (AM-11, AM-12, AM-15, AM-16, AM-17, AM-21), `docs/auditoria-mcp-use.md` (H2), `src/mcp/contracts.ts` y `docs/ux/bocetos-widgets.md`.
 Rama: `stacked-to-main` en cuatro PR: A `parte-05/crear-completar` (C0–C3), B `parte-05/editar-borrar` (C4–C6), C `parte-05/widget` (C7–C10), D `parte-05/cierre` (C11 y cierre). Previsión: unas 1.400 líneas de autor. Ejecutor de pruebas: Vitest. Sin paradas entre ciclos (D-8 de la Parte 4).
-Estado: PR A (C0–C3) completa en la rama `parte-05/crear-completar` del contenedor (L3). Siguiente: PR A; después C4 en `parte-05/editar-borrar`.
+Estado: PR A (C0–C3) completa y revisada en la rama `parte-05/crear-completar` del contenedor (L3–L4). Siguiente: entrega de la PR A; después C4 en `parte-05/editar-borrar`.
 
 ## Specs
 
@@ -49,10 +49,10 @@ Ruta: en línea (ciclos secuenciales; sin motivo para delegar escritura). Riesgo
 
 | ID | Specs | Ciclo | Comprobación | Estado | Commit |
 |----|-------|-------|--------------|--------|--------|
-| C0 | S3, S9 D-3 D-4 | Registro sin nombres repetidos (AM-17); errores del dominio traducidos a errores genéricos del contrato | Rojo visto, verde | pendiente | — |
-| C1 | S2.1, S8 | `crear_tarea`: caso válido y errores controlados (título, prioridad, límite de 500) | Rojo visto, verde | pendiente | — |
-| C2 | S2.2 | `completar_tarea` en los dos sentidos | Rojo visto, verde | pendiente | — |
-| C3 | S2.7 | Respuestas de escritura con el texto de la tarea delimitado y marcado como dato no fiable | Rojo visto, verde | pendiente | — |
+| C0 | S3, S9 D-3 D-4 | Registro sin nombres repetidos (AM-17); errores del dominio traducidos a errores genéricos del contrato | Rojo visto, verde | hecho (L3) | `95cc325`, `8695a0b` |
+| C1 | S2.1, S8 | `crear_tarea`: caso válido y errores controlados (título, prioridad, límite de 500) | Rojo visto, verde | hecho (L3) | `3e44dba`, `73cf2d7` |
+| C2 | S2.2 | `completar_tarea` en los dos sentidos | Rojo visto, verde | hecho (L3) | `391263e`, `73cf2d7` |
+| C3 | S2.7 | Respuestas de escritura con el texto de la tarea delimitado y marcado como dato no fiable | Rojo visto, verde | hecho (L3) | `9b384ab` |
 | C4 | S1, S2.3, S4 | `editar_tarea` y `borrar_tarea` con `visibility: "app"`; prueba 3 dividida (H2) | Rojo visto, verde | pendiente | — |
 | C5 | S5, S7 INT-001 INT-002, S9 D-1 | Borrado en dos pasos con permiso de un solo uso; sin permiso no se borra; reutilizado, caducado, de otro usuario o de otra tarea, denegado | Rojo visto, verde | pendiente | — |
 | C6 | S2.4, S5, S6 | Abuso de propietario en las cuatro herramientas por MCP; política que deniega bloquea la escritura; efectos persistidos antes y después | Rojo visto, verde | pendiente | — |
@@ -76,3 +76,9 @@ Ruta: en línea (ciclos secuenciales; sin motivo para delegar escritura). Riesgo
   - **C3** (`9b384ab`): `test/mcp/write-untrusted-text.test.ts`, prueba 7 en las respuestas de escritura: aviso de datos, saltos de línea, comillas y caracteres invisibles no fingen texto del servidor; una tarea maliciosa no cambia nada más. Pasó a la primera (reutiliza C5b); control negativo con el título crudo: fallan 4.
   - **Montaje y catálogo** (`73cf2d7`): `index.ts` registra y exporta `crear_tarea` y `completar_tarea`; `tool-catalog.json` con sus dos entradas (la de `listar_tareas`, sin cambios). Diff mostrado y aprobado (D-5): «Sí, apruebo el diff, haz el commit y sigue».
   - Comprobaciones: suite 431/431 (52 ficheros); `lint`, `typecheck` y `format:check` limpios; todos los commits pasaron los hooks.
+- **L4 (2026-11-22, revisión de la PR A):** Gentle-AI `assess` → `high` (evidencia: `src/security/tool-catalog.json`); lentes riesgo y fiabilidad; consentimiento del usuario: «Revisar este cambio». Resultado `approved`, confirmado (`authority: burned`), sin hallazgos de riesgo y con 3 avisos de fiabilidad sin bloqueo:
+  - R3-task-doc-state-inconsistent (tabla con C0–C3 «pendiente» y restos de filas pegados en el título): cierto. Las actualizaciones con `node -e` desde la terminal de Windows, con caracteres no ASCII en los argumentos, colocaban la sustitución en la línea 1. Corregido con scripts en fichero UTF-8 en este documento y en el de la Parte 4 (que ya estaba en `main` con la misma corrupción; su L15 lo explica). Los seis documentos de `odd/tasks` tienen el título limpio.
+  - R3-harness-deps-type-drift (la ayuda de pruebas declaraba su propia copia de `TaskToolDeps`): importa el tipo real de `src/mcp/tools/deps.ts`.
+  - R3-complete-owner-isolation-unproved (`completar_tarea` no tenía prueba con una tarea ajena por MCP): añadida; responde `no_encontrada` y la tarea no cambia. C6 lo amplía a las cuatro herramientas.
+  - Comprobaciones: suite 432/432 (52 ficheros); `lint`, `typecheck` y `format:check` limpios.
+
