@@ -3,8 +3,9 @@
 // listar_tareas (prueba 6) y se muestra el último resultado. Errores hacia fuera: mensajes genéricos.
 // ThemeProvider aplica el tema claro u oscuro y los estilos del host (C8, S10); colorScheme hace que
 // los controles nativos, como las listas desplegables, también sigan el tema.
-import { ThemeProvider, useCallTool, useToolContext } from "mcp-use/react";
+import { ThemeProvider, useCallTool, useModelContext, useToolContext } from "mcp-use/react";
 import { useEffect, useState, type ReactNode } from "react";
+import { AVISO_DE_DATOS, asData } from "../../src/mcp/untrusted-text.ts";
 import "./styles.css";
 import { DeleteDialog } from "./delete-dialog.tsx";
 import { NewTaskForm, type NuevaTarea } from "./new-task-form.tsx";
@@ -12,6 +13,18 @@ import { TaskList } from "./task-list.tsx";
 import type { CambiosDeTarea } from "./task-row.tsx";
 import { errorCode, errorMessage } from "./tool-error-message.ts";
 import type { Filtros, TareaPublica } from "./types.ts";
+
+// Aviso al modelo tras un cambio hecho en la App (Parte 5, prueba 6). useModelContext lo deja en el contexto del
+// modelo sin escribir en el chat (useSendFollowUp hablaría en nombre de la persona). Una sola clave: el modelo
+// solo ve el último cambio. Mínimo (AM-21): qué hizo la persona y el título como dato, sin id, descripción ni
+// fechas.
+const CLAVE_DE_CAMBIO = "ultimo-cambio";
+
+// «accion» es todo lo que va antes de «la tarea»: «ha creado en la App», «ha deshecho en la App el último
+// cambio de»…
+function resumenDeCambio(accion: string, titulo: string): string {
+  return `La persona ${accion} la tarea ${asData(titulo)}.\n${AVISO_DE_DATOS}`;
+}
 
 // Aviso tras un cambio, con «Deshacer» si se puede deshacer (boceto: 5 segundos).
 const DURACION_AVISO_MS = 5000;
@@ -55,6 +68,7 @@ export default function ListaTareasView() {
   const completar = useCallTool("completar_tarea");
   const editar = useCallTool("editar_tarea");
   const borrar = useCallTool("borrar_tarea");
+  const modelo = useModelContext();
   const [elegidos, setElegidos] = useState<Filtros | undefined>(undefined);
   const [formularioAbierto, setFormularioAbierto] = useState(false);
   const [errorAlCrear, setErrorAlCrear] = useState<string | undefined>(undefined);
@@ -102,6 +116,13 @@ export default function ListaTareasView() {
     });
   };
 
+  // Si no llega al modelo, no se molesta a la persona: el cambio ya está hecho y se ve en la lista.
+  const informarAlModelo = (accion: string, titulo: string) => {
+    modelo
+      .add(CLAVE_DE_CAMBIO, { type: "text", text: resumenDeCambio(accion, titulo) })
+      .catch(() => undefined);
+  };
+
   // Tras una escritura, la lista se vuelve a pedir con los filtros que se ven (el fallo, en actualizar.error).
   const refrescar = () => {
     actualizar.callTool(filtros).catch(() => undefined);
@@ -112,9 +133,10 @@ export default function ListaTareasView() {
     setErrorAlCrear(undefined);
     crear
       .callTool(datos)
-      .then(() => {
+      .then((resultado) => {
         setFormularioAbierto(false);
         refrescar();
+        informarAlModelo("ha creado en la App", resultado.structuredContent.tarea.titulo);
       })
       .catch((error: unknown) => {
         setErrorAlCrear(
@@ -140,17 +162,29 @@ export default function ListaTareasView() {
       });
   };
 
-  const deshecho = () => {
+  // Deshacer también es un cambio: se avisa al modelo, o creería que la tarea sigue como antes de deshacer.
+  const deshecho = (titulo: string) => () => {
+    informarAlModelo("ha deshecho en la App el último cambio de", titulo);
     setAviso({ texto: "Cambio deshecho." });
   };
 
   const completarTarea = (tarea: TareaPublica, estado: TareaPublica["estado"]) => {
     const generico = "No se pudo cambiar la tarea. Inténtalo de nuevo.";
     accion(completar.callTool({ id: tarea.id, estado }), generico, () => {
+      informarAlModelo(
+        estado === "completada"
+          ? "ha marcado como completada en la App"
+          : "ha devuelto a pendiente en la App",
+        tarea.titulo,
+      );
       setAviso({
         texto: estado === "completada" ? "Tarea completada." : "Tarea marcada como pendiente.",
         deshacer: () => {
-          accion(completar.callTool({ id: tarea.id, estado: tarea.estado }), generico, deshecho);
+          accion(
+            completar.callTool({ id: tarea.id, estado: tarea.estado }),
+            generico,
+            deshecho(tarea.titulo),
+          );
         },
       });
     });
@@ -160,10 +194,15 @@ export default function ListaTareasView() {
     const generico = "No se pudieron guardar los cambios. Inténtalo de nuevo.";
     const anteriores = valoresAnteriores(tarea, cambios);
     accion(editar.callTool({ id: tarea.id, ...cambios }), generico, () => {
+      informarAlModelo("ha editado en la App", cambios.titulo ?? tarea.titulo);
       setAviso({
         texto: "Cambios guardados.",
         deshacer: () => {
-          accion(editar.callTool({ id: tarea.id, ...anteriores }), generico, deshecho);
+          accion(
+            editar.callTool({ id: tarea.id, ...anteriores }),
+            generico,
+            deshecho(tarea.titulo),
+          );
         },
       });
     });
@@ -195,6 +234,7 @@ export default function ListaTareasView() {
       .callTool({ id: tarea.id, confirmacion })
       .then(() => {
         refrescar();
+        informarAlModelo("ha borrado en la App", tarea.titulo);
         setAviso({ texto: "Tarea borrada." });
       })
       .catch((error: unknown) => {
