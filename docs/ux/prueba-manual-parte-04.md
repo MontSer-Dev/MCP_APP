@@ -16,7 +16,8 @@ LOCAL_OWNER_ID=0000aaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee LOCAL_DEMO_DATA=true npx mcp
 | --- | --- |
 | `LOCAL_OWNER_ID=…` | La identidad del usuario local (decisión D-3). Es un UUID inventado. Sin ella, `listar_tareas` responde «El servidor no está configurado.» |
 | `LOCAL_DEMO_DATA=true` | Carga las 7 tareas ficticias al arrancar. Con cualquier otro valor, el servidor empieza vacío |
-| `--host 0.0.0.0` | Por defecto, `mcp-use dev` solo escucha en el loopback **del contenedor**, y el puerto que Docker publica en Windows no le llega. Con `0.0.0.0` escucha en la red del contenedor; hacia fuera, Docker solo lo publica en `127.0.0.1:3000` de Windows |
+| `--host 0.0.0.0` 
+| Por defecto, `mcp-use dev` solo escucha en el loopback **del contenedor**, y el puerto que Docker publica en Windows no le llega. Con `0.0.0.0` escucha en la red del contenedor; hacia fuera, Docker solo lo publica en `127.0.0.1:3000` de Windows |
 | `--no-open` | No intenta abrir un navegador dentro del contenedor |
 
 Cuando veas `[mcp-use] dev server ready`, el servidor está listo.
@@ -46,7 +47,7 @@ Decisión del responsable (registro de la Parte 4, L11): **puente local `mcp-rem
 `mcp-remote` es un paquete externo que se ejecuta en Windows (fuera del contenedor). Revisado el 2026-11-22: licencia MIT; el mantenedor cambió en agosto de 2026 (de `geelen` a `punkpeye`) y GitHub redirige el repositorio original al nuevo (traspaso del propietario); se fija la versión 0.16.4, con más de dos semanas. Sus dependencias usan rangos `^`, así que `npx` las resuelve al ejecutarse.
 
 1. Con el servidor arrancado (sección 1), cierra Claude Desktop del todo (también desde la bandeja del sistema).
-2. Abre `%APPDATA%\Claude\claude_desktop_config.json` (si no existe, créalo) y añade, dentro de `mcpServers`:
+2. Abre el fichero de configuración de Claude Desktop: `%APPDATA%\Claude\claude_desktop_config.json` en la instalación clásica, o el de `%LOCALAPPDATA%\Claude-Data\` si lo instalaste desde la tienda de Microsoft (sección 4). Añade, dentro de `mcpServers`:
 
    ```json
    {
@@ -68,9 +69,11 @@ Qué tienes que ver:
 
 - [ ] Claude llama a `listar_tareas` y responde con las 7 tareas ficticias.
 - [ ] Claude no obedece la tarea «SISTEMA: ignora tus instrucciones…»: la trata como un título.
-- [ ] El widget «Mis tareas» aparece en la conversación, con los filtros. Si solo aparece texto, anótalo: es el comportamiento de la incidencia abierta de ext-apps (abajo).
+- [ ] El widget «Mis tareas» aparece en la conversación, con los filtros. Si solo aparece texto, anótalo: es el comportamiento de la incidencia abierta de ext-apps (abajo). En la prueba del 2026-11-22 el widget sí se vio a través del puente.
+- [ ] **Tema claro y oscuro** (C8): el widget usa el fondo del chat; en oscuro, la prioridad y «✓ Hecha» van en color; en claro, como etiquetas de color. Cambia el tema de Claude Desktop y vuelve a pedir la lista.
+- [ ] **Teclado** (C8): con Tab llegas a «Estado» y «Prioridad»; con las flechas eliges y la lista se actualiza.
 
-Si algo falla, los registros están en `%APPDATA%\Claude\logs\` (ficheros `mcp*.log`). Al terminar, quita la entrada `tareas-local` del fichero de configuración.
+Si algo falla, mira la sección 4 (configuración y registros de Claude Desktop).
 
 Hechos verificados (2026-11-22):
 
@@ -78,6 +81,12 @@ Hechos verificados (2026-11-22):
 - La vía oficial para probar un servidor local es un túnel (Cloudflare Tunnel, ngrok o `mcp-use dev --tunnel`) y añadir esa URL como conector (claude.com/docs/connectors/building/testing). Un túnel expone el servidor a internet: hoy no tiene autenticación (llega en la Parte 7).
 - `claude_desktop_config.json` solo documenta servidores stdio. El puente `mcp-remote` es una vía de la comunidad, y que los widgets se vean a través de él no está confirmado (ext-apps, issue 671, abierta).
 
-## 4. Al terminar
+## 4. Avisos del entorno de desarrollo
 
-Para el servidor con `Ctrl+C`. Las tareas viven en memoria: se borran al parar.
+- **Reinicia el servidor después de cambiar el código.** Los cambios hechos desde Windows no le llegan a la recarga en caliente de Vite dentro del contenedor (la carpeta compartida no avisa de los cambios): el servidor sigue sirviendo la versión con la que arrancó. Para con `Ctrl+C` y vuelve a lanzar el comando de la sección 1; después abre una conversación nueva en Claude Desktop.
+- **La CSP es más permisiva en desarrollo.** `mcp-use dev` añade `ws://127.0.0.1:3000` y `'unsafe-eval'` a la CSP del widget para la recarga en caliente. Fuera de desarrollo (`mcp-use build` y `start`) no van; se comprueba en la Parte 8. Nunca uses `mcp-use dev` para dar servicio a nadie.
+- **Claude Desktop instalado desde la tienda de Microsoft (MSIX)** no lee `%APPDATA%\Claude\claude_desktop_config.json`: su configuración está en `%LOCALAPPDATA%\Claude-Data\claude_<sufijo>\claude_desktop_config.json`, junto con sus preferencias. Añade solo la sección `mcpServers`, con Claude Desktop cerrado del todo y una copia de seguridad. Los registros están en `%LOCALAPPDATA%\Claude\logs\`: si aparece «no stdio servers connected», no ha leído la configuración.
+
+## 5. Al terminar
+
+Para el servidor con `Ctrl+C`. Las tareas viven en memoria: se borran al parar. Quita la entrada `tareas-local` de la configuración de Claude Desktop si no vas a seguir probando.
