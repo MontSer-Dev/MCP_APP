@@ -48,12 +48,12 @@ describe("C5: permisos de borrado", () => {
   it("vale justo hasta el instante de caducidad, y después no", () => {
     const { permisos, avanzar } = conReloj();
     const a = permisos.issue(ANA, TAREA).token;
-    const b = permisos.issue(ANA, TAREA).token;
+    const b = permisos.issue(ANA, OTRA_TAREA).token;
 
     avanzar(120_000);
     expect(permisos.consume(ANA, TAREA, a)).toBe(true);
     avanzar(1);
-    expect(permisos.consume(ANA, TAREA, b)).toBe(false);
+    expect(permisos.consume(ANA, OTRA_TAREA, b)).toBe(false);
   });
 
   it.each([
@@ -72,5 +72,34 @@ describe("C5: permisos de borrado", () => {
     permisos.issue(ANA, TAREA);
 
     expect(permisos.consume(ANA, TAREA, "A".repeat(43))).toBe(false);
+  });
+});
+
+// Avisos R1/R3-permit-store-unbounded-within-ttl (revisión de la PR B): como mucho un permiso vivo por usuario
+// y tarea. Pedir otro anula el anterior, así que pedir permisos sin parar no hace crecer el almacén.
+describe("C5: un permiso vivo por usuario y tarea", () => {
+  it("emitir otro permiso para la misma tarea anula el anterior", () => {
+    const { permisos } = conReloj();
+    const viejo = permisos.issue(ANA, TAREA).token;
+    const nuevo = permisos.issue(ANA, TAREA).token;
+
+    expect(permisos.consume(ANA, TAREA, viejo)).toBe(false);
+    expect(permisos.consume(ANA, TAREA, nuevo)).toBe(true);
+  });
+
+  it("los permisos de tareas distintas conviven", () => {
+    const { permisos } = conReloj();
+    const a = permisos.issue(ANA, TAREA).token;
+    const b = permisos.issue(ANA, OTRA_TAREA).token;
+
+    expect(permisos.consume(ANA, TAREA, a)).toBe(true);
+    expect(permisos.consume(ANA, OTRA_TAREA, b)).toBe(true);
+  });
+
+  it("mil peticiones para la misma tarea dejan un solo permiso vivo", () => {
+    const { permisos } = conReloj();
+    for (let i = 0; i < 1000; i++) permisos.issue(ANA, TAREA);
+
+    expect(permisos.outstanding()).toBe(1);
   });
 });
