@@ -8,12 +8,14 @@ export interface ServerConfig {
   readonly port: number;
   readonly allowedOrigins: readonly string[];
   readonly allowedHosts: readonly string[];
+  readonly maxBodyBytes: number;
 }
 
 const DEFAULTS = {
   HOST: "127.0.0.1",
   PORT: "3000",
   ALLOWED_HOSTS: "localhost,127.0.0.1",
+  MAX_BODY_BYTES: "65536",
 } as const;
 
 // Los orígenes locales por defecto siguen al puerto configurado: con PORT=8080, el Inspector local llama
@@ -35,17 +37,23 @@ const exactOrigin = z.string().refine((valor) => {
   return (url.protocol === "http:" || url.protocol === "https:") && url.origin === valor;
 });
 
+// Entero decimal sin signo ni espacios dentro de [min, max].
+const intInRange = (min: number, max: number) =>
+  z
+    .string()
+    .regex(/^\d{1,9}$/)
+    .transform(Number)
+    .pipe(z.number().int().min(min).max(max));
+
 const schema = z.object({
   HOST: z.ipv4(),
-  PORT: z
-    .string()
-    .regex(/^\d{1,5}$/)
-    .transform(Number)
-    .pipe(z.number().int().min(1).max(65_535)),
+  PORT: intInRange(1, 65_535),
   ALLOWED_ORIGINS: commaList(exactOrigin),
   // Nombres de host sin puerto ni esquema: `allowedHosts` de mcp-use no distingue puertos (config.d.ts).
   // En minúsculas: mcp-use compara el Host ya normalizado, y «LOCALHOST» no coincidiría nunca.
   ALLOWED_HOSTS: commaList(z.hostname().transform((host) => host.toLowerCase())),
+  // Tamaño máximo del cuerpo (C6, D-2): 64 KB por defecto; entre 1 KB y 1 MB.
+  MAX_BODY_BYTES: intInRange(1024, 1_048_576),
 });
 
 type Variable = keyof z.input<typeof schema>;
@@ -56,11 +64,18 @@ export function loadServerConfig(env: Readonly<Record<string, string | undefined
     PORT: env.PORT ?? DEFAULTS.PORT,
     ALLOWED_ORIGINS: env.ALLOWED_ORIGINS ?? defaultOrigins(env.PORT ?? DEFAULTS.PORT),
     ALLOWED_HOSTS: env.ALLOWED_HOSTS ?? DEFAULTS.ALLOWED_HOSTS,
+    MAX_BODY_BYTES: env.MAX_BODY_BYTES ?? DEFAULTS.MAX_BODY_BYTES,
   });
   if (!resultado.success) {
     const variable = resultado.error.issues[0]?.path[0] as Variable;
     throw new Error(`El servidor no está configurado: ${variable}.`);
   }
-  const { HOST, PORT, ALLOWED_ORIGINS, ALLOWED_HOSTS } = resultado.data;
-  return { host: HOST, port: PORT, allowedOrigins: ALLOWED_ORIGINS, allowedHosts: ALLOWED_HOSTS };
+  const datos = resultado.data;
+  return {
+    host: datos.HOST,
+    port: datos.PORT,
+    allowedOrigins: datos.ALLOWED_ORIGINS,
+    allowedHosts: datos.ALLOWED_HOSTS,
+    maxBodyBytes: datos.MAX_BODY_BYTES,
+  };
 }

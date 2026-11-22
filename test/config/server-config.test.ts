@@ -11,6 +11,7 @@ describe("configuración del servidor", () => {
       port: 3000,
       allowedOrigins: ["http://localhost:3000", "http://127.0.0.1:3000"],
       allowedHosts: ["localhost", "127.0.0.1"],
+      maxBodyBytes: 65_536,
     });
   });
 
@@ -21,12 +22,14 @@ describe("configuración del servidor", () => {
         PORT: "8080",
         ALLOWED_ORIGINS: "https://app.example.com, http://localhost:8080",
         ALLOWED_HOSTS: "app.example.com, localhost",
+        MAX_BODY_BYTES: "2048",
       }),
     ).toEqual({
       host: "0.0.0.0",
       port: 8080,
       allowedOrigins: ["https://app.example.com", "http://localhost:8080"],
       allowedHosts: ["app.example.com", "localhost"],
+      maxBodyBytes: 2048,
     });
   });
 
@@ -45,6 +48,10 @@ describe("configuración del servidor", () => {
     ["ALLOWED_ORIGINS", "https://app.example.com/ruta"],
     ["ALLOWED_ORIGINS", "ftp://app.example.com"],
     ["ALLOWED_ORIGINS", "https://usuario:clave@app.example.com"],
+    ["MAX_BODY_BYTES", "0"],
+    ["MAX_BODY_BYTES", "abc"],
+    ["MAX_BODY_BYTES", "1023"],
+    ["MAX_BODY_BYTES", "1048577"],
     ["ALLOWED_HOSTS", ""],
     ["ALLOWED_HOSTS", "*"],
     ["ALLOWED_HOSTS", "app.example.com:443"],

@@ -5,6 +5,7 @@ import { localSubject } from "./src/config/local-subject.js";
 import { loadServerConfig } from "./src/config/server-config.js";
 import { SERVER_INFO } from "./src/config/server-info.js";
 import { createTaskService } from "./src/domain/task-service.js";
+import { registerBodyLimit } from "./src/http/body-limit.js";
 import { registerNoStore } from "./src/http/cache-headers.js";
 import { registerOriginGuard } from "./src/http/origin-guard.js";
 import { registerCompleteTask } from "./src/mcp/tools/complete-task.js";
@@ -58,6 +59,8 @@ const server = new MCPServer({
 registerNoStore(server);
 // Part 6 (C3): exact Origin check (scheme, host and port); foreign origins get a generic 403.
 registerOriginGuard(server, serverConfig.allowedOrigins);
+// Part 6 (C6): bodies above MAX_BODY_BYTES get a generic 413, also when sent in chunks.
+registerBodyLimit(server, serverConfig.maxBodyBytes);
 
 const taskService = createTaskService({
   authorizer: ownerOnlyPolicy,

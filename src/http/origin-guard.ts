@@ -4,15 +4,10 @@
 // Sin cabecera Origin la petición sigue (llamadas entre servidores). GET y HEAD no cambian estado y se
 // dejan pasar, como hace mcp-use, porque los iframes aislados de los widgets piden sus recursos con
 // `Origin: null`; leer una respuesta desde otro origen lo impide CORS (C5) y el rebinding, el Host (C4).
+// La comprobación de mcp-use se ejecuta antes y rechaza los hosts ajenos repitiendo el host recibido;
+// este middleware responde con la misma forma JSON-RPC y un mensaje genérico.
 import type { MCPServer } from "mcp-use";
-
-// Same JSON-RPC shape as mcp-use's own 403 (which runs first for foreign host names and echoes the host
-// the caller sent), so MCP clients see one kind of rejection; the message carries no internal detail.
-export const FORBIDDEN_BODY = {
-  jsonrpc: "2.0",
-  id: null,
-  error: { code: -32000, message: "Solicitud no permitida." },
-} as const;
+import { jsonRpcErrorBody } from "./json-rpc-error.js";
 
 const SAFE_METHODS = new Set(["GET", "HEAD"]);
 
@@ -21,7 +16,7 @@ export function registerOriginGuard(server: MCPServer, allowedOrigins: readonly 
   server.use(async (c, next) => {
     const origin = c.req.header("origin");
     if (origin !== undefined && !SAFE_METHODS.has(c.req.method) && !permitidos.has(origin)) {
-      return c.json(FORBIDDEN_BODY, 403);
+      return c.json(jsonRpcErrorBody("Solicitud no permitida."), 403);
     }
     await next();
   });
