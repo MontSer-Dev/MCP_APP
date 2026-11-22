@@ -6,6 +6,7 @@ import type { MCPServer } from "mcp-use";
 import type { TaskService } from "../../domain/task-service.ts";
 import { listarTareasEntrada, listarTareasSalida } from "../contracts.ts";
 import { toListOutput } from "../task-projection.ts";
+import { claimToolName } from "../tool-registry.ts";
 
 // Nombre de la vista en views/: el host la carga como ui://views/lista-tareas.html (H2).
 export const LIST_VIEW = "lista-tareas";
@@ -70,6 +71,7 @@ function summary({ tareas, total }: Salida): string {
 // Devuelve la referencia de la herramienta: index.ts la exporta para que el widget tenga sus tipos
 // (mcp-env.d.ts registra lo que exporta index.ts).
 export function registerListTasks(server: MCPServer, deps: ListTasksDeps) {
+  claimToolName(server, "listar_tareas");
   return server.tool(
     {
       name: "listar_tareas",
