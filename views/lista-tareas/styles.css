@@ -133,6 +133,51 @@
   color: var(--lt-hecha);
 }
 
+/*
+ * Tema claro (petición del usuario, L13, opción C): los colores de texto del host quedaban apagados sobre
+ * blanco, y un naranja vivo como texto no llega a 4,5:1. La prioridad y «✓ Hecha» van en etiquetas con
+ * fondo suave y texto oscuro del mismo tono; el contraste de cada pareja lo comprueba styles.test.ts.
+ * En el tema oscuro siguen las variables del host, sin etiqueta.
+ */
+:root:not([data-theme="dark"]) {
+  --lt-alta-fondo: #fde2e1;
+  --lt-alta-tinta: #b42318;
+  --lt-media-fondo: #ffedd5;
+  --lt-media-tinta: #9a3412;
+  --lt-baja-fondo: #dbeafe;
+  --lt-baja-tinta: #1e40af;
+  --lt-hecha-fondo: #dcfce7;
+  --lt-hecha-tinta: #166534;
+}
+
+:root:not([data-theme="dark"]) .lt-dato[data-prioridad],
+:root:not([data-theme="dark"]) .lt-dato[data-estado="completada"] {
+  justify-self: start;
+  padding: 1px 8px;
+  border-radius: var(--border-radius-full, 999px);
+  font-weight: var(--font-weight-medium, 500);
+}
+
+:root:not([data-theme="dark"]) .lt-dato[data-prioridad="alta"] {
+  background: var(--lt-alta-fondo);
+  color: var(--lt-alta-tinta);
+}
+
+:root:not([data-theme="dark"]) .lt-dato[data-prioridad="media"] {
+  background: var(--lt-media-fondo);
+  color: var(--lt-media-tinta);
+}
+
+:root:not([data-theme="dark"]) .lt-dato[data-prioridad="baja"] {
+  background: var(--lt-baja-fondo);
+  color: var(--lt-baja-tinta);
+}
+
+:root:not([data-theme="dark"]) .lt-dato[data-estado="completada"] {
+  background: var(--lt-hecha-fondo);
+  color: var(--lt-hecha-tinta);
+}
+
 .lt-vacio,
 .lt-pie {
   color: var(--lt-texto-suave);

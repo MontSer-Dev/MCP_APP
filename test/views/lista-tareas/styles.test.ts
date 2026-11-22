@@ -74,3 +74,55 @@ describe("C8: color de las tareas hechas", () => {
     expect(CSS).toMatch(/\[data-theme="dark"\]\s*\{[^}]*--lt-hecha:/);
   });
 });
+
+// Petición del usuario (L13, opción C): en el tema claro, la prioridad y «✓ Hecha» van en etiquetas con
+// fondo de color suave y texto oscuro del mismo tono. El contraste de cada pareja se calcula aquí con la
+// fórmula de WCAG 2.2 y tiene que llegar a 4,5:1 (nivel AA para texto normal).
+function luminancia(hex: string): number {
+  const canales = [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16) / 255);
+  const [r = 0, g = 0, b = 0] = canales.map((v) =>
+    v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4,
+  );
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contraste(a: string, b: string): number {
+  const [clara, oscura] = [luminancia(a), luminancia(b)].sort((x, y) => y - x);
+  return ((clara ?? 0) + 0.05) / ((oscura ?? 0) + 0.05);
+}
+
+function valorDe(variable: string): string {
+  const inicio = CSS.indexOf(`${variable}:`);
+  expect(inicio, variable).toBeGreaterThanOrEqual(0);
+  const valor = CSS.slice(inicio + variable.length + 1, CSS.indexOf(";", inicio)).trim();
+  expect(valor, variable).toMatch(/^#[0-9a-f]{6}$/i);
+  return valor;
+}
+
+describe("C8: etiquetas de color en el tema claro", () => {
+  const CLARO = ':root:not([data-theme="dark"])';
+
+  it.each(["alta", "media", "baja", "hecha"])(
+    "la etiqueta %s tiene un texto con contraste de al menos 4,5:1 sobre su fondo",
+    (nombre) => {
+      const tinta = valorDe(`--lt-${nombre}-tinta`);
+      const fondo = valorDe(`--lt-${nombre}-fondo`);
+
+      expect(contraste(tinta, fondo)).toBeGreaterThanOrEqual(4.5);
+    },
+  );
+
+  it.each([
+    ['[data-prioridad="alta"]', "alta"],
+    ['[data-prioridad="media"]', "media"],
+    ['[data-prioridad="baja"]', "baja"],
+    ['[data-estado="completada"]', "hecha"],
+  ])("en el tema claro, %s se pinta como etiqueta con sus colores", (selector, nombre) => {
+    // La última regla con este selector es la de los colores (la primera es la forma común de etiqueta).
+    const inicio = CSS.lastIndexOf(`${CLARO} .lt-dato${selector}`);
+    expect(inicio, selector).toBeGreaterThanOrEqual(0);
+    const regla = CSS.slice(inicio, CSS.indexOf("}", inicio));
+    expect(regla).toContain(`background: var(--lt-${nombre}-fondo)`);
+    expect(regla).toContain(`color: var(--lt-${nombre}-tinta)`);
+  });
+});
