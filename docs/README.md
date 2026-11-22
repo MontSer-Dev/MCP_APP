@@ -18,6 +18,7 @@
 | `auditoria-mcp-use.md` | Comportamiento verificado de mcp-use 2.12.3 (H1–H9, AUTH-003, MCP-001, MCP-004), riesgos y mitigaciones por parte | Parte 1; se repite al actualizar mcp-use |
 | `adr/` | Registros de decisiones de arquitectura: ADR-001 adoptar mcp-use; ADR-002 PostgreSQL y migraciones; ADR-003 tecnología del widget; ADR-004 transporte en local | Parte 1 y siguientes |
 | `ux/prueba-manual-parte-04.md` | Cómo arrancar el servidor con datos ficticios y probar `listar_tareas` y el widget en el Inspector y en Claude Desktop | Parte 4 |
+| `ux/prueba-manual-parte-05.md` | Prueba manual de inyección en Claude Desktop, herramientas que ve el modelo y uso del widget solo con teclado | Parte 5 |
 | `ux/bocetos-widgets.md` | Bocetos de los widgets (lista de tareas y los de la Etapa 4) con su comportamiento y accesibilidad | Parte 2; base de las Partes 4, 5 y 12 |
 | `identidad/arquitectura-alias.md` | Alias de técnicos (TEC-0001) e identidad por emisor y `subject` | Parte 2 y Parte 10 |
 
