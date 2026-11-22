@@ -230,3 +230,35 @@
     grid-column: 2 / -1;
   }
 }
+
+/* Aviso tras un cambio, con «Deshacer» (Parte 5, C8; boceto: 5 segundos). */
+.lt-aviso-cambio {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 8px 4px 0;
+  padding: 6px 10px;
+  color: var(--lt-texto);
+  background: var(--lt-fondo-control);
+  border: 1px solid var(--lt-borde);
+  border-radius: var(--border-radius-md, 8px);
+}
+
+.lt-aviso-cambio button,
+.lt-boton,
+.lt-acciones button {
+  font: inherit;
+  color: var(--lt-texto);
+  background: var(--lt-fondo-control);
+  border: 1px solid var(--lt-borde);
+  border-radius: var(--border-radius-md, 8px);
+  padding: 2px 10px;
+  cursor: pointer;
+}
+
+.lt-aviso-cambio button:focus-visible,
+.lt-boton:focus-visible,
+.lt-acciones button:focus-visible {
+  outline: 2px solid var(--lt-foco);
+  outline-offset: 2px;
+}

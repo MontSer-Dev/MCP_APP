@@ -2,7 +2,7 @@
 // Parte 5, widget (C7–C10): escrituras desde la App. Se simula «mcp-use/react» con un manejador por
 // herramienta, para comprobar qué se llama y con qué argumentos. Errores hacia fuera: el mensaje del contrato
 // (dice cómo resolverlo) o uno genérico.
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import ListaTareasView from "../../../views/lista-tareas/view.tsx";
 import type { TareaPublica } from "../../../views/lista-tareas/types.ts";
@@ -143,5 +143,106 @@ describe("C7: crear una tarea desde el widget", () => {
 
     expect(screen.queryByRole("form", { name: "Nueva tarea" })).toBeNull();
     expect(herramientas.crear_tarea).not.toHaveBeenCalled();
+  });
+});
+
+const ID = "3f2b8c1e-abcd-4abc-8abc-abcdefabcde1";
+
+describe("C8: completar desde el widget con «Deshacer»", () => {
+  it("la casilla llama a completar_tarea, refresca la lista y ofrece deshacer", async () => {
+    herramientas.completar_tarea?.mockResolvedValue({
+      structuredContent: { tarea: tarea({ estado: "completada" }) },
+    });
+    render(<ListaTareasView />);
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Completada: Comprar pan" }));
+
+    expect((await screen.findByRole("status")).textContent).toContain("Tarea completada.");
+    expect(herramientas.completar_tarea).toHaveBeenCalledWith({ id: ID, estado: "completada" });
+    expect(herramientas.listar_tareas).toHaveBeenCalledWith({ estado: "pendiente" });
+  });
+
+  it("«Deshacer» la devuelve a pendiente", async () => {
+    herramientas.completar_tarea?.mockResolvedValue({ structuredContent: { tarea: tarea({}) } });
+    render(<ListaTareasView />);
+    fireEvent.click(screen.getByRole("checkbox", { name: "Completada: Comprar pan" }));
+
+    fireEvent.click(await screen.findByRole("button", { name: "Deshacer" }));
+
+    await waitFor(() => {
+      expect(herramientas.completar_tarea).toHaveBeenLastCalledWith({
+        id: ID,
+        estado: "pendiente",
+      });
+    });
+    expect((await screen.findByRole("status")).textContent).toContain("Cambio deshecho.");
+    expect(screen.queryByRole("button", { name: "Deshacer" })).toBeNull();
+  });
+
+  it("el aviso con «Deshacer» desaparece a los 5 segundos", async () => {
+    vi.useFakeTimers();
+    try {
+      herramientas.completar_tarea?.mockResolvedValue({ structuredContent: { tarea: tarea({}) } });
+      render(<ListaTareasView />);
+      await act(async () => {
+        fireEvent.click(screen.getByRole("checkbox", { name: "Completada: Comprar pan" }));
+        await Promise.resolve();
+      });
+      expect(screen.getByRole("button", { name: "Deshacer" })).toBeDefined();
+
+      act(() => {
+        vi.advanceTimersByTime(5000);
+      });
+
+      expect(screen.queryByRole("button", { name: "Deshacer" })).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("si falla, muestra el mensaje del contrato y no ofrece deshacer", async () => {
+    herramientas.completar_tarea?.mockRejectedValue(
+      errorDeHerramienta("no_encontrada", "La tarea no existe."),
+    );
+    render(<ListaTareasView />);
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Completada: Comprar pan" }));
+
+    expect((await screen.findByRole("alert")).textContent).toBe("La tarea no existe.");
+    expect(screen.queryByRole("button", { name: "Deshacer" })).toBeNull();
+  });
+});
+
+describe("C8: editar en línea desde el widget con «Deshacer»", () => {
+  async function editarTitulo(nuevo: string) {
+    herramientas.editar_tarea?.mockResolvedValue({
+      structuredContent: { tarea: tarea({ titulo: nuevo }) },
+    });
+    render(<ListaTareasView />);
+    fireEvent.click(screen.getByRole("button", { name: "Editar: Comprar pan" }));
+    fireEvent.change(screen.getByLabelText("Título de la tarea"), { target: { value: nuevo } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    return screen.findByRole("status");
+  }
+
+  it("«Guardar» llama a editar_tarea con los cambios y avisa", async () => {
+    const aviso = await editarTitulo("Comprar pan integral");
+
+    expect(aviso.textContent).toContain("Cambios guardados.");
+    expect(herramientas.editar_tarea).toHaveBeenCalledWith({
+      id: ID,
+      titulo: "Comprar pan integral",
+    });
+    expect(herramientas.listar_tareas).toHaveBeenCalledWith({ estado: "pendiente" });
+  });
+
+  it("«Deshacer» restaura los valores anteriores de los campos cambiados", async () => {
+    await editarTitulo("Comprar pan integral");
+
+    fireEvent.click(screen.getByRole("button", { name: "Deshacer" }));
+
+    await waitFor(() => {
+      expect(herramientas.editar_tarea).toHaveBeenLastCalledWith({ id: ID, titulo: "Comprar pan" });
+    });
   });
 });
