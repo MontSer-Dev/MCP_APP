@@ -126,3 +126,60 @@ describe("C8: etiquetas de color en el tema claro", () => {
     expect(regla).toContain(`color: var(--lt-${nombre}-tinta)`);
   });
 });
+
+// Petición del usuario tras la prueba manual (L9): «la parte de Crear tarea, se ve muy mal. Puedes ajustarlo
+// para que la UX, salga más amigable y atrativo». Boceto «Nueva tarea»: tarjeta, etiqueta encima del campo con
+// el contador a la derecha, prioridad en fila, recordatorio con ⓘ y «Crear tarea» como acción principal.
+function regla(selector: string): string {
+  const inicio = CSS.indexOf(`${selector} {`);
+  expect(inicio, selector).toBeGreaterThanOrEqual(0);
+  return CSS.slice(inicio, CSS.indexOf("}", inicio));
+}
+
+describe("estilos del formulario «Nueva tarea»", () => {
+  it("el formulario es una tarjeta con borde y fondo de las variables", () => {
+    const tarjeta = regla(".lt-formulario");
+    expect(tarjeta).toContain("border: 1px solid var(--lt-borde)");
+    expect(tarjeta).toContain("background: var(--lt-fondo-control)");
+  });
+
+  it("cada campo pone la etiqueta encima y el contador a la derecha", () => {
+    expect(regla(".lt-campo")).toContain("grid-template-areas:");
+    expect(regla(".lt-contador")).toContain("grid-area: contador");
+  });
+
+  it("los campos de texto tienen fondo, borde y foco visible", () => {
+    const campos = regla(".lt-formulario input,\n.lt-formulario textarea");
+    expect(campos).toContain("background: var(--lt-fondo-campo)");
+    expect(campos).toContain("border: 1px solid var(--lt-borde-campo)");
+    expect(CSS).toContain(".lt-formulario input:focus-visible");
+  });
+
+  it("«Crear tarea» es la acción principal, con colores de variables y contraste suficiente", () => {
+    const principal = regla('.lt-formulario button[type="submit"]');
+    expect(principal).toContain("background: var(--lt-primario)");
+    expect(principal).toContain("color: var(--lt-primario-texto)");
+    for (const tema of ["claro", "oscuro"] as const) {
+      const fondo = valorDeTema(`--lt-primario`, tema);
+      const texto = valorDeTema(`--lt-primario-texto`, tema);
+      expect(contraste(texto, fondo), tema).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it("el recordatorio de datos de terceros lleva el icono ⓘ", () => {
+    expect(regla(".lt-recordatorio::before")).toContain('content: "ⓘ "');
+  });
+});
+
+// Respaldo de una variable en el bloque :root (claro) o [data-theme="dark"] (oscuro).
+function valorDeTema(variable: string, tema: "claro" | "oscuro"): string {
+  const bloque = tema === "claro" ? ":root {" : '[data-theme="dark"] {';
+  const inicio = CSS.indexOf(bloque);
+  const cuerpo = CSS.slice(inicio, CSS.indexOf("}", inicio));
+  const linea = cuerpo
+    .split(String.fromCharCode(10))
+    .find((l) => l.trim().startsWith(`${variable}:`));
+  const respaldo = /#[0-9a-f]{6}/i.exec(linea ?? "")?.[0];
+  if (respaldo === undefined) throw new Error(`sin respaldo para ${variable} en el tema ${tema}`);
+  return respaldo;
+}

@@ -25,9 +25,11 @@ export function asData(texto: string): string {
 }
 
 // Una tarea en una línea: el título como dato y después los campos que pone el servidor o una lista cerrada.
+// El id va al final (Parte 5, C11): algunos hosts solo pasan este texto al modelo, y completar_tarea pide el id.
+// El id de una tarea no es un dato personal (D1 prohíbe nombres, tecnico_id, subject y tokens).
 export function describeTask(tarea: TareaPublica): string {
   return (
     `${asData(tarea.titulo)} (prioridad ${tarea.prioridad}, ${tarea.estado}` +
-    `${tarea.fecha_limite === null ? "" : `, vence ${tarea.fecha_limite}`})`
+    `${tarea.fecha_limite === null ? "" : `, vence ${tarea.fecha_limite}`}; id ${tarea.id})`
   );
 }
