@@ -18,9 +18,14 @@ import { createDeletePermits } from "./src/security/delete-permits.js";
 // Local identity comes from LOCAL_OWNER_ID (decision D-3), never from tool arguments; Stage 3
 // (Part 7) replaces it with the verified token. Repository: in memory until Part 8 (decision D-2).
 // Part 6 (C1): the HTTP configuration is validated at start-up; an invalid value stops the server here.
-loadServerConfig(process.env);
+const serverConfig = loadServerConfig(process.env);
 
-const server = new MCPServer(SERVER_INFO);
+// Part 6 (C2): the bind host and port are explicit, even when they match the mcp-use defaults (audit H6).
+const server = new MCPServer({
+  ...SERVER_INFO,
+  host: serverConfig.host,
+  port: serverConfig.port,
+});
 
 const taskService = createTaskService({
   authorizer: ownerOnlyPolicy,

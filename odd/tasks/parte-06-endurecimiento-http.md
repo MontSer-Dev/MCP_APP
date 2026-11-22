@@ -2,7 +2,7 @@
 
 Objetivo: sustituir los valores cómodos por defecto de mcp-use por una configuración segura, explícita y comprobada con pruebas. Fuente de verdad: `docs/plan/Plan_MCP_App_V5.md` (sección «Parte 6», refuerzos V3 y V4), `docs/auditoria-mcp-use.md` (H1, H4, H5, H6), `docs/amenazas.md` (AM-05, AM-06, AM-08, AM-09, AM-10, AM-14).
 Rama: `stacked-to-main` en tres PR: A `parte-06/config-red` (C1–C5), B `parte-06/limites-errores` (C6–C8), C `parte-06/auditoria-cierre` (C9–C11). Previsión: unas 1.200 líneas de autor. Ejecutor de pruebas: Vitest. Parada tras cada ciclo (CLAUDE.md: «siempre en las Partes 6, 7, 10, 12 y 13»).
-Estado: plan aprobado (L2). C1 en verde, pendiente de aprobar el diff (L3).
+Estado: C1 y C2 hechos. Ciclos seguidos sin paradas hasta el final de cada PR (L5). C3 en curso.
 
 ## Specs
 
@@ -41,8 +41,8 @@ Los requisitos citan el plan literalmente. Precedencia (del plan): «decisiones 
 
 | ID | Specs | Ruta | Tarea | Estado | Commit |
 | --- | --- | --- | --- | --- | --- |
-| C1 | S2.1, S4 | inline | Configuración validada con Zod al arrancar; inválida = no arranca | RED/GREEN (L3), pendiente de aprobar el diff | — |
-| C2 | S2.2, S8 | inline | Escucha explícita en 127.0.0.1 | pendiente | — |
+| C1 | S2.1, S4 | inline | Configuración validada con Zod al arrancar; inválida = no arranca | hecho (L3) | `c747c98` |
+| C2 | S2.2, S8 | inline | Escucha explícita en 127.0.0.1 | hecho (L4) | commit «feat: declare the bind host and port explicitly» |
 | C3 | S2.3, S8 | inline | Middleware de Origin exacto: 403; sin Origin, aceptada | pendiente | — |
 | C4 | S2.4 | inline | `allowedHosts`: Host no permitido rechazado | pendiente | — |
 | C5 | S2.5, S6, S8 | inline | CORS explícito, `legacy: "reject"`, `Cache-Control: no-store` | pendiente | — |
@@ -58,3 +58,7 @@ Los requisitos citan el plan literalmente. Precedencia (del plan): «decisiones 
 - **L1 (2026-11-22, petición original, literal):** «Mergeado, actualiza el proyecto y propón el plan de la Parte 6».
 - **L2 (2026-11-22, plan aprobado, literal):** «Sí, apruebo el plan con Postgres, sigue». `main` en `15ced39` (PR #32). Mapa previo: mcp-use 2.12.3 ofrece `host`, `allowedHosts`, `allowedOrigins`, `legacy`, `cors` y `server.use` (middleware Hono y `mcp:tools/call`), sin límite de peticiones ni de tamaño (`node_modules/mcp-use/dist/config.d.ts:114-240`, `server.d.ts:47-307`). Ruta inline en todas las tareas: sin unidades paralelas ni motivo de escritor delegado. Punto a confirmar en C9: el servidor usa el repositorio en memoria hasta la Parte 8 (D-2 de la Parte 4), así que la auditoría en Postgres adelanta la conexión a la base de datos del servidor.
 - **L3 (2026-11-22, C1):** rama `parte-06/config-red`. `test/config/server-config.test.ts`: valores por defecto explícitos (`127.0.0.1`, 3000, orígenes locales exactos), valores válidos del entorno, 14 valores inválidos de `HOST`, `PORT` y `ALLOWED_ORIGINS` (comodín, sin esquema, barra final, ruta, otro esquema, credenciales) con un error que nombra la variable y no repite el valor, e `index.ts` que no arranca con `PORT` inválido. RED: el módulo no existía. GREEN: `src/config/server-config.ts` (Zod; origen exacto = `new URL(x).origin === x`) y la llamada al arrancar en `index.ts`. Suite 566/566 (64 ficheros); `lint`, `typecheck` y `format:check` limpios. El contenedor no define `HOST`, `PORT` ni `ALLOWED_ORIGINS`: se usan los valores por defecto.
+  - Usuario: «Sí, apruebo el diff, haz el commit y sigue». Commit `c747c98`; los hooks pasaron (tipos y secretos). Snyk no se pudo ejecutar: la herramienta no tiene sesión iniciada (no se piden credenciales); queda para C11.
+- **L4 (2026-11-22, C2):** `mcp-use start` lee el host así: `--host`, `HOST`, `server.host` (configuración de MCPServer), `127.0.0.1` (`@mcp-use/cli/dist/start-*.js`, función de arranque). `test/server-listen.test.ts`: el servidor de `index.ts` declara host `127.0.0.1` y puerto 3000, y escucha solo en `127.0.0.1` (desde la IP externa del contenedor, `ECONNREFUSED`). RED: `server.host` era `undefined` (dependía del valor por defecto de mcp-use); la prueba de escucha ya pasaba por ese valor por defecto y queda como guardia. GREEN: `host` y `port` de la configuración validada en `new MCPServer(...)`. Suite 568/568 (65 ficheros); `lint` y `typecheck` limpios.
+  - Comprobación diferencial de `mcp-use dev` en el contenedor: con el código anterior (copia de `c747c98` en un directorio temporal) y con el nuevo, el servidor de desarrollo escucha en `127.0.0.1:3000` y desde Windows no responde (código 000); con `HOST=0.0.0.0` escucha en todas las interfaces y mcp-use avisa: «--host 0.0.0.0 serves beyond this machine without Host validation or authentication». Sin cambio de comportamiento; para la prueba manual desde Windows hace falta `HOST=0.0.0.0`, que C4 debe acompañar de `allowedHosts`.
+- **L5 (2026-11-22, decisión del responsable sobre las paradas, literal):** «Sí, apruebo el diff, haz el commit. Puedes seguir haciendo todos los ciclos y no preguntando uno a uno. Al final de PR, haceme un resumen. Solo parar cuando se quede bloqueado por una decicisión bloqueante.» Sustituye, para esta parte, la parada tras cada ciclo de CLAUDE.md.
