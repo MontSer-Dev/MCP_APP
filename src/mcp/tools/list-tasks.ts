@@ -21,7 +21,12 @@ function summary({ tareas, total }: Salida): string {
       `- ${tarea.titulo} (prioridad ${tarea.prioridad}, ${tarea.estado}` +
       `${tarea.fecha_limite === null ? "" : `, vence ${tarea.fecha_limite}`})`,
   );
-  return [cabecera, ...lineas].join("\n");
+  // Tope del contrato (MCP-003): si la página trae menos que el total, se dice cómo ver el resto.
+  const aviso =
+    tareas.length < total
+      ? [`Se muestran ${String(tareas.length)}. Filtra por estado o prioridad para ver el resto.`]
+      : [];
+  return [cabecera, ...aviso, ...lineas].join("\n");
 }
 
 export function registerListTasks(server: MCPServer, deps: ListTasksDeps): void {

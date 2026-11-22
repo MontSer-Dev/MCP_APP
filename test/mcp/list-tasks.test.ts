@@ -111,3 +111,37 @@ describe("C1b: la respuesta no expone identidad y la identidad no llega por argu
     },
   );
 });
+
+// MCP-003: «Respuesta mínima y volumen» — «Solicitar resultset masivo sin necesidad» — «Campos y límites
+// establecidos». Tope del contrato: 100 tareas por respuesta, con el total aparte.
+describe("C1c: un listado masivo respeta el tope de 100", () => {
+  async function conMuchas(cuantas: number) {
+    const service = createTaskService({
+      authorizer: ownerOnlyPolicy,
+      repository: new InMemoryTaskRepository(),
+      now: () => AHORA,
+    });
+    for (let i = 1; i <= cuantas; i++)
+      await service.createTask(ANA, { title: `Tarea ${String(i)}` });
+    const server = new MCPServer(SERVER_INFO);
+    registerListTasks(server, { taskService: service, currentSubject: () => ANA });
+    return listar(server);
+  }
+
+  it("con 230 tareas devuelve 100 y el total 230", async () => {
+    const message = await conMuchas(230);
+
+    const salida = listarTareasSalida.parse(message.result?.structuredContent);
+    expect(salida.tareas).toHaveLength(100);
+    expect(salida.total).toBe(230);
+  });
+
+  it("el resumen avisa de que solo se muestran 100 y de cómo ver el resto", async () => {
+    const message = await conMuchas(230);
+
+    const texto = message.result?.content.map((parte) => parte.text).join("\n") ?? "";
+    expect(texto).toContain("Tienes 230 tareas.");
+    expect(texto).toContain("Se muestran 100. Filtra por estado o prioridad para ver el resto.");
+    expect(texto.split("\n").filter((linea) => linea.startsWith("- "))).toHaveLength(100);
+  });
+});
