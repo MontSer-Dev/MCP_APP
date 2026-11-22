@@ -7,6 +7,9 @@ import type { TaskService } from "../../domain/task-service.ts";
 import { listarTareasEntrada, listarTareasSalida } from "../contracts.ts";
 import { toListOutput } from "../task-projection.ts";
 
+// Nombre de la vista en views/: el host la carga como ui://views/lista-tareas.html (H2).
+export const LIST_VIEW = "lista-tareas";
+
 export interface ListTasksDeps {
   readonly taskService: TaskService;
   readonly currentSubject: () => string;
@@ -37,6 +40,7 @@ export function registerListTasks(server: MCPServer, deps: ListTasksDeps): void 
       inputSchema: listarTareasEntrada,
       outputSchema: listarTareasSalida,
       annotations: { readOnlyHint: true },
+      view: { name: LIST_VIEW },
     },
     async (args) => {
       const page = await deps.taskService.listTasks(deps.currentSubject(), {

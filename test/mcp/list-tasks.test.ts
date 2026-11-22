@@ -3,9 +3,9 @@
 // La identidad sale del contexto del servidor (aquí, la función inyectada), nunca de los argumentos.
 import { MCPServer } from "mcp-use";
 import { describe, expect, it } from "vitest";
-import { createTaskService } from "../../src/domain/task-service.ts";
+import { createTaskService, type TaskService } from "../../src/domain/task-service.ts";
 import { listarTareasSalida, tareaPublica } from "../../src/mcp/contracts.ts";
-import { registerListTasks } from "../../src/mcp/tools/list-tasks.ts";
+import { LIST_VIEW, registerListTasks } from "../../src/mcp/tools/list-tasks.ts";
 import { InMemoryTaskRepository } from "../../src/persistence/in-memory-task-repository.ts";
 import { ownerOnlyPolicy } from "../../src/security/authorization.ts";
 import { callModern, SERVER_INFO } from "../characterization/mcp-use/harness.ts";
@@ -14,19 +14,31 @@ const ANA = "0000aaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
 const OTRO = "1111aaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
 const AHORA = new Date("2026-11-22T10:00:00.000Z");
 
-async function escenario() {
-  const service = createTaskService({
+// Vista vacía ya «construida»: en las pruebas no se ejecuta la CLI que compila views/ (como en la Parte 1).
+const VISTA_VACIA = { kind: "inline", js: "", css: "" } as const;
+
+function nuevoServicio(): TaskService {
+  return createTaskService({
     authorizer: ownerOnlyPolicy,
     repository: new InMemoryTaskRepository(),
     now: () => AHORA,
   });
+}
+
+// Servidor con listar_tareas; la identidad del contexto del servidor es siempre ANA.
+function montar(service: TaskService): MCPServer {
+  const server = new MCPServer(SERVER_INFO);
+  registerListTasks(server, { taskService: service, currentSubject: () => ANA });
+  server.__primeViews({ [LIST_VIEW]: VISTA_VACIA });
+  return server;
+}
+
+async function escenario() {
+  const service = nuevoServicio();
   await service.createTask(ANA, { title: "Comprar pan", priority: "alta", dueDate: "2026-11-25" });
   await service.createTask(ANA, { title: "Revisar presupuesto de ejemplo" });
   await service.createTask(OTRO, { title: "Tarea ajena" });
-
-  const server = new MCPServer(SERVER_INFO);
-  registerListTasks(server, { taskService: service, currentSubject: () => ANA });
-  return server;
+  return montar(service);
 }
 
 async function listar(server: MCPServer, args: Record<string, unknown> = {}) {
@@ -116,16 +128,10 @@ describe("C1b: la respuesta no expone identidad y la identidad no llega por argu
 // establecidos». Tope del contrato: 100 tareas por respuesta, con el total aparte.
 describe("C1c: un listado masivo respeta el tope de 100", () => {
   async function conMuchas(cuantas: number) {
-    const service = createTaskService({
-      authorizer: ownerOnlyPolicy,
-      repository: new InMemoryTaskRepository(),
-      now: () => AHORA,
-    });
+    const service = nuevoServicio();
     for (let i = 1; i <= cuantas; i++)
       await service.createTask(ANA, { title: `Tarea ${String(i)}` });
-    const server = new MCPServer(SERVER_INFO);
-    registerListTasks(server, { taskService: service, currentSubject: () => ANA });
-    return listar(server);
+    return listar(montar(service));
   }
 
   it("con 230 tareas devuelve 100 y el total 230", async () => {
@@ -143,5 +149,29 @@ describe("C1c: un listado masivo respeta el tope de 100", () => {
     expect(texto).toContain("Tienes 230 tareas.");
     expect(texto).toContain("Se muestran 100. Filtra por estado o prioridad para ver el resto.");
     expect(texto.split("\n").filter((linea) => linea.startsWith("- "))).toHaveLength(100);
+  });
+});
+
+// Parte 4, prueba 2 del plan: «la herramienta declara el vínculo con el recurso ui:// del widget, y el
+// recurso se sirve con el tipo MIME correcto». H2: el vínculo llega en _meta.ui.resourceUri.
+describe("prueba 2: vínculo con el widget y tipo MIME", () => {
+  const URI = "ui://views/lista-tareas.html";
+
+  it("listar_tareas declara el recurso ui:// del widget", async () => {
+    const { message } = await callModern(await escenario(), "tools/list");
+
+    const { tools } = (message as { result: { tools: { name: string; _meta?: unknown }[] } })
+      .result;
+    expect(tools.find((tool) => tool.name === "listar_tareas")?._meta).toMatchObject({
+      ui: { resourceUri: URI },
+    });
+  });
+
+  it("el recurso del widget se sirve como text/html;profile=mcp-app", async () => {
+    const { message } = await callModern(await escenario(), "resources/read", { uri: URI }, URI);
+
+    expect(message).toMatchObject({
+      result: { contents: [{ uri: URI, mimeType: "text/html;profile=mcp-app" }] },
+    });
   });
 });
