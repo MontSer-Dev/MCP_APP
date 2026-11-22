@@ -49,3 +49,28 @@ describe("C8: hoja de estilos del widget", () => {
     expect(CSS).not.toMatch(/@import/i);
   });
 });
+
+// Petición del usuario (L13): alta en rojo, media en naranja y baja en azul, con las variables de estado
+// del host (danger, warning e info) y un respaldo con contraste suficiente en cada tema.
+describe("C8: colores de la prioridad", () => {
+  it.each([
+    ["alta", "--lt-alta", "--color-text-danger"],
+    ["media", "--lt-media", "--color-text-warning"],
+    ["baja", "--lt-baja", "--color-text-info"],
+  ])("la prioridad %s usa %s, que sale de %s", (nivel, propia, delHost) => {
+    expect(CSS).toContain(`${propia}: var(${delHost},`);
+    // Se comprueban subcadenas literales (sin expresiones regulares construidas con texto).
+    const regla = CSS.slice(CSS.indexOf(`[data-prioridad="${nivel}"]`));
+    expect(regla.slice(0, regla.indexOf("}"))).toContain(`color: var(${propia})`);
+    const oscuro = CSS.slice(CSS.indexOf('[data-theme="dark"]'));
+    expect(oscuro.slice(0, oscuro.indexOf("}"))).toContain(`${propia}:`);
+  });
+});
+
+describe("C8: color de las tareas hechas", () => {
+  it("«✓ Hecha» usa --lt-hecha, que sale de --color-text-success, con respaldo oscuro", () => {
+    expect(CSS).toContain("--lt-hecha: var(--color-text-success,");
+    expect(CSS).toMatch(/\[data-estado="completada"\]\s*\{[^}]*color:\s*var\(--lt-hecha\)/);
+    expect(CSS).toMatch(/\[data-theme="dark"\]\s*\{[^}]*--lt-hecha:/);
+  });
+});

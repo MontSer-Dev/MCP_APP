@@ -11,6 +11,11 @@
   --lt-fondo-control: var(--color-background-secondary, #f5f4ef);
   --lt-foco: var(--color-ring-primary, #2c5cc5);
   --lt-peligro: var(--color-text-danger, #b3261e);
+  /* Prioridad y estado con color (petición del usuario, L13), además del icono y el texto. */
+  --lt-alta: var(--color-text-danger, #b3261e);
+  --lt-media: var(--color-text-warning, #9a5b00);
+  --lt-baja: var(--color-text-info, #1f5fbf);
+  --lt-hecha: var(--color-text-success, #1e7b34);
 }
 
 [data-theme="dark"] {
@@ -20,6 +25,10 @@
   --lt-fondo-control: var(--color-background-secondary, #2a2a27);
   --lt-foco: var(--color-ring-primary, #8fb0ff);
   --lt-peligro: var(--color-text-danger, #ff8a80);
+  --lt-alta: var(--color-text-danger, #ff8a80);
+  --lt-media: var(--color-text-warning, #f2b84b);
+  --lt-baja: var(--color-text-info, #8fb0ff);
+  --lt-hecha: var(--color-text-success, #7ddc8f);
 }
 
 .lt {
@@ -102,6 +111,26 @@
 .lt-dato {
   color: var(--lt-texto-suave);
   white-space: nowrap;
+}
+
+/*
+ * Color de la prioridad y del estado completado. Respaldos con contraste de al menos 4,5:1 (WCAG AA):
+ * en el tema claro, la prioridad media es naranja oscuro porque el amarillo sobre blanco no llega.
+ */
+.lt-dato[data-prioridad="alta"] {
+  color: var(--lt-alta);
+}
+
+.lt-dato[data-prioridad="media"] {
+  color: var(--lt-media);
+}
+
+.lt-dato[data-prioridad="baja"] {
+  color: var(--lt-baja);
+}
+
+.lt-dato[data-estado="completada"] {
+  color: var(--lt-hecha);
 }
 
 .lt-vacio,

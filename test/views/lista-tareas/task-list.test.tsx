@@ -147,3 +147,32 @@ describe("C8: teclado y lectores de pantalla", () => {
     expect(screen.getByRole("list", { name: "Tareas" })).toBeDefined();
   });
 });
+
+// C8, petición del usuario (L13): la prioridad también lleva color (alta en rojo, media en naranja y baja
+// en azul). El color se suma al icono y al texto: la información nunca depende solo del color.
+describe("C8: color de la prioridad", () => {
+  it.each([
+    [0, "alta", "▲ Alta"],
+    [1, "media", "● Media"],
+    [2, "baja", "▼ Baja"],
+  ] as const)(
+    "la fila %i marca la prioridad %s y mantiene icono y texto",
+    (indice, nivel, texto) => {
+      pintar();
+
+      const celda = within(fila(screen.getAllByRole("listitem"), indice)).getByText(texto);
+      expect(celda.getAttribute("data-prioridad")).toBe(nivel);
+    },
+  );
+});
+
+// Petición del usuario (L13): «Cuando la tarea está hecha, que se vea en verde». El texto «✓ Hecha» se
+// mantiene; el color se suma.
+describe("C8: color de las tareas hechas", () => {
+  it("marca «✓ Hecha» como estado completado", () => {
+    pintar();
+
+    const celda = within(fila(screen.getAllByRole("listitem"), 2)).getByText("✓ Hecha");
+    expect(celda.getAttribute("data-estado")).toBe("completada");
+  });
+});

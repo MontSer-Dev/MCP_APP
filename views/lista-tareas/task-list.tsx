@@ -29,11 +29,15 @@ function TaskRow({ tarea }: { readonly tarea: TareaPublica }) {
     <li className={hecha ? "lt-fila lt-fila-hecha" : "lt-fila"}>
       {/* <bdi> aísla la dirección del texto: un carácter como U+202E no altera el resto de la fila. */}
       <bdi className="lt-titulo">{tarea.titulo}</bdi>
-      <span className="lt-dato">{PRIORIDAD[tarea.prioridad]}</span>
+      <span className="lt-dato" data-prioridad={tarea.prioridad}>
+        {PRIORIDAD[tarea.prioridad]}
+      </span>
       <span className="lt-dato">
         {tarea.fecha_limite === null ? null : `📅 ${fecha(tarea.fecha_limite)}`}
       </span>
-      <span className="lt-dato">{hecha ? "✓ Hecha" : null}</span>
+      <span className="lt-dato" data-estado={tarea.estado}>
+        {hecha ? "✓ Hecha" : null}
+      </span>
     </li>
   );
 }
