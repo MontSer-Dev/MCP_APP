@@ -2,7 +2,7 @@
 
 Objetivo: herramienta `listar_tareas`, visible para el modelo y para la App, que abre el widget «Lista de tareas» con la lista y los filtros; dos proyecciones de respuesta mínimas; escape de todo el texto; CSP sin dominios externos. Fuente de verdad: `docs/plan/Plan_MCP_App_V5.md` (sección «Parte 4», anexos V3, V4 y V5), `docs/auditoria-mcp-use.md` (H2, H7 y H9), `src/mcp/contracts.ts`, ADR-003, ADR-004 y `docs/ux/bocetos-widgets.md`.
 Rama: `stacked-to-main` en tres PR: A `parte-04/servidor` (C0–C3), B `parte-04/widget` (C4–C6), C `parte-04/cierre` (C7 y cierre). Previsión: unas 1.000 líneas de autor. Ejecutor de pruebas: Vitest. Sin paradas entre ciclos (D-8 de la Parte 3, L2).
-Estado: C0–C8 hechos (PR #26 y #27 en `main`; C7 y C8 en la rama `parte-04/cierre`). Cierre en curso (L14): falta la explicación del usuario de qué recibe el modelo y qué recibe el widget.
+Estado: Parte 4 cerrada (L14). C0–C6 en `main` (PR #26 y #27); C7, C8 y el cierre en la rama `parte-04/cierre`. Siguiente: PR C; después Parte 5.
 
 ## Specs
 
@@ -62,7 +62,7 @@ Ruta: en línea (ciclos secuenciales; sin motivo para delegar escritura). Riesgo
 | C6 | S2.6 | Cambiar un filtro llama a `listar_tareas` con los argumentos correctos | Rojo visto, verde | pendiente | — |
 | C7 | S2.7, S5 | Datos ficticios y guía para el host de pruebas y Claude Desktop; prueba manual del usuario | Comprobación del usuario | hecho (L11) | `56b02d6`, `06226e5`, `1a2716f` |
 | C8 | S10 | Tema claro y oscuro del host (`ThemeProvider` y variables de MCP Apps con respaldo), estilos según el boceto y filtros usables con teclado | Rojo visto, verde; revisión del usuario en Claude Desktop en los dos temas | pendiente | — |
-| CI | S5, S8 | Cierre: suite, cobertura, matriz y recorrido de una petición | Evidencia nueva | pendiente | — |
+| CI | S5, S8 | Cierre: suite, cobertura, matriz y recorrido de una petición | Evidencia nueva | hecho (L14) | commit de cierre «docs: record the owner explanation and close Part 4» |
 
 ## Log
 
@@ -117,7 +117,7 @@ Ruta: en línea (ciclos secuenciales; sin motivo para delegar escritura). Riesgo
   - Suite 397/397 (47 ficheros); `lint`, `typecheck` y `format:check` con salida 0; `npm audit`: 0 vulnerabilidades; `mcp-use build` compila el servidor y la vista `lista-tareas`, y el paquete no carga recursos de dominios externos.
   - Cobertura del código de la Parte 4: `src/mcp`, `src/mcp/tools`, `src/config` e `index.ts`, 100 % de líneas, ramas y funciones; `views/lista-tareas`, 100 % de líneas y 90,47 % de ramas.
   - Las siete pruebas del plan: 1, 2 y 3 en `test/mcp/list-tasks.test.ts`; 4 en `test/views/lista-tareas/task-list.test.tsx`; 5 en `test/views/lista-tareas/task-list-abuse.test.tsx`; 6 en `test/views/lista-tareas/view.test.tsx`; 7 (manual) en el Inspector (por la API desde Windows) y en Claude Desktop (L11 y L13).
-  - Criterios (S5): las siete pruebas pasan; sin cliente de Apps el texto sigue siendo útil (resumen con título, prioridad, estado y fecha, títulos como dato; Claude respondió con él además del widget); ningún uso de `dangerouslySetInnerHTML` ni de HTML sin sanear (detector en `views/`); widget visto en Claude Desktop con datos ficticios. «Puedes explicar qué recibe el modelo y qué recibe el widget»: pendiente de la explicación del usuario.
+  - Criterios (S5): las siete pruebas pasan; sin cliente de Apps el texto sigue siendo útil (resumen con título, prioridad, estado y fecha, títulos como dato; Claude respondió con él además del widget); ningún uso de `dangerouslySetInnerHTML` ni de HTML sin sanear (detector en `views/`); widget visto en Claude Desktop con datos ficticios. «Puedes explicar qué recibe el modelo y qué recibe el widget»: cumplido. Primer intento del usuario (literal): «Tu preguntas al mcp y te devuelve los datos en HTML.»; se le explicó que los datos nunca viajan en HTML (canales `content`, `structuredContent` y `_meta`, y el HTML del widget, sin datos, por `resources/read`). Explicación del usuario (literal): «los datos nunca viajan en HTML. Cuando se llama a listar_tareas, el servidor devuelve una sola respuesta con varios canales, y el HTML llega por otro camino. El widget recibe el JSON y construye él mismo lo que ves en pantalla, con React, que escapa todo el texto.» y «El modelo recibe el resumen en texto, sin datos privados». Matiz añadido: el host también puede pasar `structuredContent` al modelo (H9; en Claude Desktop ocurrió), por eso ningún canal lleva datos que no sean públicos.
   - Refuerzo V3: dos proyecciones (resumen mínimo y `tareaPublica`); qué llega al host y al modelo verificado por cliente: en Claude Desktop, el modelo recibió el texto y los datos estructurados (H9); HTML, Markdown, instrucciones de aparente autoridad, caracteres de control y formatos fragmentados probados sin ejecutar código (C5 y C5b).
   - Refuerzo V4 con la aclaración V5: proyecciones validadas campo a campo; ausencia de propietario, sub, nombres y tokens en los canales visibles al modelo (C1b). El detalle multitécnico por alias se verifica en las Partes 10 y 12.
   - Matriz: ALIAS-002, POL-003 y MCP-003 con evidencia y estado «Parcial (Parte 4)»; UI-001 «Cumplido (Parte 4)» con el aviso de la CSP de desarrollo.
