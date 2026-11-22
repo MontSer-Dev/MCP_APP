@@ -1,0 +1,51 @@
+// Herramienta crear_tarea (Parte 5, prueba 1), visible para el modelo y para la App (S1): es la escritura
+// limitada del refuerzo V3. El servidor pone el id, el estado, las fechas y el propietario; la entrada es un
+// objeto estricto que no los admite. Los errores siguen el contrato errorHerramienta (D-3).
+import type { MCPServer } from "mcp-use";
+import { crearTareaEntrada, crearTareaSalida } from "../contracts.ts";
+import { toPublicTask } from "../task-projection.ts";
+import { toolError } from "../tool-errors.ts";
+import { claimToolName } from "../tool-registry.ts";
+import { AVISO_DE_DATOS, describeTask } from "../untrusted-text.ts";
+import type { TaskToolDeps } from "./deps.ts";
+
+export function registerCreateTask(server: MCPServer, deps: TaskToolDeps) {
+  claimToolName(server, "crear_tarea");
+  return server.tool(
+    {
+      name: "crear_tarea",
+      description:
+        "Crea una tarea del usuario con título y, opcionalmente, descripción, prioridad y fecha límite.",
+      inputSchema: crearTareaEntrada,
+      outputSchema: crearTareaSalida,
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
+    },
+    async (args) => {
+      try {
+        const tarea = await deps.taskService.createTask(deps.currentSubject(), {
+          title: args.titulo,
+          ...(args.descripcion === undefined ? {} : { description: args.descripcion }),
+          ...(args.prioridad === undefined ? {} : { priority: args.prioridad }),
+          ...(args.fecha_limite === undefined ? {} : { dueDate: args.fecha_limite }),
+        });
+        const salida = crearTareaSalida.parse({ tarea: toPublicTask(tarea) });
+        return {
+          content: [
+            {
+              type: "text",
+              text: `Tarea creada: ${describeTask(salida.tarea)}\n${AVISO_DE_DATOS}`,
+            },
+          ],
+          structuredContent: salida,
+        };
+      } catch (error) {
+        return toolError(error);
+      }
+    },
+  );
+}

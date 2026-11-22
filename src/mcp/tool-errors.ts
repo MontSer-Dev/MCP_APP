@@ -10,11 +10,12 @@ type ErrorHerramienta = z.infer<typeof errorHerramienta>;
 
 const MENSAJE_GENERICO = "Ha ocurrido un error. Inténtalo de nuevo más tarde.";
 
-export interface ToolErrorResult {
-  readonly isError: true;
-  readonly content: { readonly type: "text"; readonly text: string }[];
-  readonly structuredContent: ErrorHerramienta;
-}
+// Alias de tipo (no interface): el resultado de herramienta de mcp-use exige una firma de índice.
+export type ToolErrorResult = {
+  isError: true;
+  content: { type: "text"; text: string }[];
+  structuredContent: ErrorHerramienta;
+};
 
 function aContrato(error: unknown): ErrorHerramienta {
   if (error instanceof DomainError) return { codigo: error.code, mensaje: error.message };
