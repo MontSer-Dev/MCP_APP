@@ -93,11 +93,51 @@ describe("prueba 1: listar_tareas devuelve resumen y datos del usuario actual", 
     expect(texto).not.toContain("Tarea ajena");
   });
 
-  it("aplica los filtros de estado y prioridad", async () => {
+  it("aplica el filtro de prioridad", async () => {
     const message = await listar(await escenario(), { prioridad: "alta" });
 
     const salida = listarTareasSalida.parse(message.result?.structuredContent);
     expect(salida.tareas.map((tarea) => tarea.titulo)).toEqual(["Comprar pan"]);
+  });
+
+  // Aviso R3-estado-filter-untested de la revisión de la PR A: el filtro de estado se traduce aparte.
+  async function conUnaCompletada() {
+    const service = nuevoServicio();
+    const hecha = await service.createTask(ANA, { title: "Llamar al proveedor ficticio" });
+    await service.setStatus(ANA, hecha.id, "completada");
+    await service.createTask(ANA, { title: "Comprar pan", priority: "alta" });
+    await service.createTask(ANA, { title: "Revisar presupuesto de ejemplo", priority: "alta" });
+    await service.setStatus(
+      ANA,
+      (await service.createTask(ANA, { title: "Archivar facturas", priority: "alta" })).id,
+      "completada",
+    );
+    return montar(service);
+  }
+
+  it("aplica el filtro de estado", async () => {
+    const message = await listar(await conUnaCompletada(), { estado: "completada" });
+
+    const salida = listarTareasSalida.parse(message.result?.structuredContent);
+    expect(salida.tareas.map((tarea) => tarea.titulo).sort()).toEqual([
+      "Archivar facturas",
+      "Llamar al proveedor ficticio",
+    ]);
+    expect(salida.total).toBe(2);
+  });
+
+  it("combina los filtros de estado y prioridad", async () => {
+    const message = await listar(await conUnaCompletada(), {
+      estado: "pendiente",
+      prioridad: "alta",
+    });
+
+    const salida = listarTareasSalida.parse(message.result?.structuredContent);
+    expect(salida.tareas.map((tarea) => tarea.titulo).sort()).toEqual([
+      "Comprar pan",
+      "Revisar presupuesto de ejemplo",
+    ]);
+    expect(salida.total).toBe(2);
   });
 });
 
