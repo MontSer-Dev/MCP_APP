@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { TaskService } from "../../src/domain/task-service.ts";
 import { completarTareaSalida, errorHerramienta } from "../../src/mcp/contracts.ts";
 import { registerCompleteTask } from "../../src/mcp/tools/complete-task.ts";
-import { ANA, llamar, montar, nuevoServicio, texto } from "./tool-harness.ts";
+import { ANA, llamar, montar, nuevoServicio, OTRO, texto } from "./tool-harness.ts";
 
 const INEXISTENTE = "3f8b5a2e-6c1d-4e9a-8b7f-2d4c6e8a0b1c";
 
@@ -77,5 +77,19 @@ describe("prueba 2: errores controlados", () => {
     const tarea = await service.getTask(ANA, id);
     expect(tarea.status).toBe("pendiente");
     expect(tarea.title).toBe("Comprar pan");
+  });
+});
+
+// Aviso R3-complete-owner-isolation-unproved (revisión de la PR A): una tarea de otro propietario, pedida por
+// MCP, responde «no encontrada» y no cambia. C6 lo amplía a las cuatro herramientas.
+describe("prueba 2: completar_tarea solo sobre tareas propias", () => {
+  it("la tarea de otro propietario responde no_encontrada y no cambia", async () => {
+    const service = nuevoServicio();
+    const ajena = await service.createTask(OTRO, { title: "Tarea ajena" });
+
+    const resultado = await completar(service, { id: ajena.id, estado: "completada" });
+
+    expect(errorHerramienta.parse(resultado.structuredContent).codigo).toBe("no_encontrada");
+    expect((await service.getTask(OTRO, ajena.id)).status).toBe("pendiente");
   });
 });

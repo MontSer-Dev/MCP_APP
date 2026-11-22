@@ -2,6 +2,7 @@
 // memoria, un servidor con las herramientas indicadas y una llamada tools/call por el cliente de la Parte 1.
 import { MCPServer } from "mcp-use";
 import { createTaskService, type TaskService } from "../../src/domain/task-service.ts";
+import type { TaskToolDeps } from "../../src/mcp/tools/deps.ts";
 import { InMemoryTaskRepository } from "../../src/persistence/in-memory-task-repository.ts";
 import { ownerOnlyPolicy } from "../../src/security/authorization.ts";
 import { callModern, SERVER_INFO } from "../characterization/mcp-use/harness.ts";
@@ -10,10 +11,7 @@ export const ANA = "0000aaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
 export const OTRO = "1111aaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
 export const AHORA = new Date("2026-11-22T10:00:00.000Z");
 
-export interface TaskToolDeps {
-  readonly taskService: TaskService;
-  readonly currentSubject: () => string;
-}
+export type { TaskToolDeps };
 
 export type Registrar = (server: MCPServer, deps: TaskToolDeps) => unknown;
 
