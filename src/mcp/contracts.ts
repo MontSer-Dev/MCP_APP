@@ -3,6 +3,7 @@
 // herramienta acepta identificadores de usuario; AM-22: la salida lleva solo campos permitidos y un
 // tope de registros). Todos los objetos son estrictos: un campo desconocido invalida el mensaje.
 import { z } from "zod";
+import { CODIGOS_DE_ERROR } from "./error-codes.ts";
 
 // Tope de tareas por respuesta (AM-22). El máximo por usuario es 500; la respuesta indica el total.
 export const MAX_TAREAS_POR_RESPUESTA = 100;
@@ -56,14 +57,8 @@ export const crearTareaSalida = z.strictObject({ tarea: tareaPublica });
 
 // Errores hacia fuera: código de una lista cerrada y mensaje genérico, nunca detalles internos
 // (CLAUDE.md; docs/amenazas.md, AM-06). El detalle va solo a los registros internos.
-export const CODIGOS_DE_ERROR = [
-  "entrada_invalida",
-  "no_encontrada",
-  "limite_alcanzado",
-  "confirmacion_requerida",
-  "no_autorizado",
-  "error_interno",
-] as const;
+// Los códigos viven en un módulo sin Zod para que el widget también los use.
+export { CODIGOS_DE_ERROR };
 
 export const errorHerramienta = z.strictObject({
   codigo: z.enum(CODIGOS_DE_ERROR),

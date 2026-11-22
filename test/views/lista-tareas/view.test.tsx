@@ -16,6 +16,7 @@ const { useToolContext, useCallTool } = vi.hoisted(() => ({
 vi.mock("mcp-use/react", () => ({
   useToolContext,
   useCallTool,
+  useModelContext: () => ({ add: () => Promise.resolve({ status: "synced" }) }),
   ThemeProvider: ({ children }: { children: React.ReactNode }) => (
     <div data-testid="tema-del-host">{children}</div>
   ),

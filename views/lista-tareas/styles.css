@@ -88,10 +88,10 @@
   border-top: 1px solid var(--lt-borde);
 }
 
-/* Título a la izquierda; prioridad, fecha y estado alineados a la derecha (boceto). */
+/* Casilla, título a la izquierda; prioridad, fecha y estado alineados a la derecha (boceto). */
 .lt-fila {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 6.5em 8.5em 5.5em;
+  grid-template-columns: auto minmax(0, 1fr) 6.5em 8.5em 5.5em auto;
   align-items: center;
   gap: 4px 12px;
   padding: 8px 4px;
@@ -100,6 +100,35 @@
 
 .lt-titulo {
   overflow-wrap: anywhere;
+}
+
+/* El título es un botón para editar (C8): sin aspecto de botón, con foco visible para el teclado. */
+.lt-titulo-boton {
+  all: unset;
+  cursor: pointer;
+  min-width: 0;
+}
+
+.lt-titulo-boton:focus-visible,
+.lt-fila input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--lt-foco);
+  outline-offset: 2px;
+}
+
+/* Fila en edición: los campos ocupan las columnas de título, prioridad, fecha y acciones. */
+.lt-fila-editando input,
+.lt-fila-editando select {
+  font: inherit;
+  color: var(--lt-texto);
+  background: var(--lt-fondo-control);
+  border: 1px solid var(--lt-borde);
+  border-radius: var(--border-radius-md, 8px);
+  padding: 2px 6px;
+  min-width: 0;
+}
+
+.lt-fila-editando .lt-error-campo {
+  grid-column: 1 / -1;
 }
 
 /* Completada: además del texto «✓ Hecha», tachada (la información no depende solo del color). */
@@ -192,11 +221,68 @@
 /* Espacio estrecho (principio 7): el título ocupa toda la fila y los datos van debajo. */
 @media (max-width: 420px) {
   .lt-fila {
-    grid-template-columns: repeat(3, auto);
+    grid-template-columns: auto repeat(3, auto);
     justify-content: start;
   }
 
-  .lt-titulo {
-    grid-column: 1 / -1;
+  .lt-titulo,
+  .lt-titulo-boton {
+    grid-column: 2 / -1;
   }
+}
+
+/* Aviso tras un cambio, con «Deshacer» (Parte 5, C8; boceto: 5 segundos). */
+.lt-aviso-cambio {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 8px 4px 0;
+  padding: 6px 10px;
+  color: var(--lt-texto);
+  background: var(--lt-fondo-control);
+  border: 1px solid var(--lt-borde);
+  border-radius: var(--border-radius-md, 8px);
+}
+
+.lt-aviso-cambio button,
+.lt-boton,
+.lt-acciones button,
+.lt-borrar,
+.lt-dialogo button {
+  font: inherit;
+  color: var(--lt-texto);
+  background: var(--lt-fondo-control);
+  border: 1px solid var(--lt-borde);
+  border-radius: var(--border-radius-md, 8px);
+  padding: 2px 10px;
+  cursor: pointer;
+}
+
+.lt-aviso-cambio button:focus-visible,
+.lt-boton:focus-visible,
+.lt-acciones button:focus-visible,
+.lt-borrar:focus-visible,
+.lt-dialogo button:focus-visible {
+  outline: 2px solid var(--lt-foco);
+  outline-offset: 2px;
+}
+
+/* Botón «Borrar» de la fila y diálogo de confirmación (Parte 5, C9; boceto). */
+.lt-dialogo {
+  margin: 8px 4px 0;
+  padding: 12px;
+  color: var(--lt-texto);
+  background: var(--lt-fondo-control);
+  border: 1px solid var(--lt-borde);
+  border-radius: var(--border-radius-lg, 12px);
+}
+
+.lt-dialogo h3 {
+  margin: 0 0 6px;
+  font-size: var(--font-heading-xs-size, 15px);
+}
+
+.lt-dialogo .lt-boton-peligro {
+  color: var(--lt-peligro);
+  border-color: var(--lt-peligro);
 }

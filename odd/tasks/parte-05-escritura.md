@@ -2,7 +2,7 @@
 
 Objetivo: las cuatro herramientas de escritura; el modelo puede crear y completar tareas; editar y borrar quedan reservadas a la persona desde el widget, y borrar exige confirmación con un permiso de un solo uso emitido por el servidor. Fuente de verdad: `docs/plan/Plan_MCP_App_V5.md` (sección «Parte 5», anexos V3, V4 y V5), `docs/amenazas.md` (AM-11, AM-12, AM-15, AM-16, AM-17, AM-21), `docs/auditoria-mcp-use.md` (H2), `src/mcp/contracts.ts` y `docs/ux/bocetos-widgets.md`.
 Rama: `stacked-to-main` en cuatro PR: A `parte-05/crear-completar` (C0–C3), B `parte-05/editar-borrar` (C4–C6), C `parte-05/widget` (C7–C10), D `parte-05/cierre` (C11 y cierre). Previsión: unas 1.400 líneas de autor. Ejecutor de pruebas: Vitest. Sin paradas entre ciclos (D-8 de la Parte 4).
-Estado: PR A en `main` (PR #29). PR B (C4–C6) completa y revisada en la rama `parte-05/editar-borrar` del contenedor (L5–L6). Siguiente: entrega de la PR B; después C7 en `parte-05/widget`.
+Estado: PR A y PR B en `main` (PR #29 y #30). PR C (C7–C10) completa y revisada en la rama `parte-05/widget` del contenedor (L7–L8). Siguiente: entrega de la PR C; después C11 y cierre en `parte-05/cierre`.
 
 ## Specs
 
@@ -56,10 +56,10 @@ Ruta: en línea (ciclos secuenciales; sin motivo para delegar escritura). Riesgo
 | C4 | S1, S2.3, S4 | `editar_tarea` y `borrar_tarea` con `visibility: "app"`; prueba 3 dividida (H2) | Rojo visto, verde | hecho (L5) | `7360af8`, `06c3690` |
 | C5 | S5, S7 INT-001 INT-002, S9 D-1 | Borrado en dos pasos con permiso de un solo uso; sin permiso no se borra; reutilizado, caducado, de otro usuario o de otra tarea, denegado | Rojo visto, verde | hecho (L5) | `51b325b`, `e26fd69`, `06c3690` |
 | C6 | S2.4, S5, S6 | Abuso de propietario en las cuatro herramientas por MCP; política que deniega bloquea la escritura; efectos persistidos antes y después | Rojo visto, verde | hecho (L5) | `6ef7683`, `a7097e0` |
-| C7 | S8 | Widget: nueva tarea (contadores, aviso D1, errores junto al campo) | Rojo visto, verde | pendiente | — |
-| C8 | S2.5, S8 | Widget: completar con «Deshacer»; edición en línea con «Deshacer» | Rojo visto, verde | pendiente | — |
-| C9 | S2.5, S8 | Widget: confirmación de borrado (título, foco en «Cancelar», `Esc`); sin confirmar no se llama | Rojo visto, verde | pendiente | — |
-| C10 | S2.6, S9 D-6 | Widget: tras cada cambio, aviso mínimo al modelo (AM-21) | Rojo visto, verde | pendiente | — |
+| C7 | S8 | Widget: nueva tarea (contadores, aviso D1, errores junto al campo) | Rojo visto, verde | hecho (L7) | `0c3cd93`, `449d194` |
+| C8 | S2.5, S8 | Widget: completar con «Deshacer»; edición en línea con «Deshacer» | Rojo visto, verde | hecho (L7) | `57c4e8a`, `a10eb2f` |
+| C9 | S2.5, S8 | Widget: confirmación de borrado (título, foco en «Cancelar», `Esc`); sin confirmar no se llama | Rojo visto, verde | hecho (L7) | `f4c1b98` |
+| C10 | S2.6, S9 D-6 | Widget: tras cada cambio, aviso mínimo al modelo (AM-21) | Rojo visto, verde | hecho (L7) | `0211b3d` |
 | C11 | S2.8, S4 | Prueba manual de inyección en Claude Desktop; teclado (RP-3 de la Parte 4) | Comprobación del usuario | pendiente | — |
 | CI | S4, S7 | Cierre: suite, cobertura, matriz y explicaciones | Evidencia nueva | pendiente | — |
 
@@ -93,3 +93,20 @@ Ruta: en línea (ciclos secuenciales; sin motivo para delegar escritura). Riesgo
   - R3-edit-set-values-unproved: prueba nueva; poner una descripción y una fecha nuevas (pasó a la primera).
   - Controles negativos repetidos sobre el almacén nuevo: sin gastar el permiso fallan 6, sin caducidad fallan 2, sin comprobar la tarea fallan 2; fichero restaurado idéntico.
   - Comprobaciones: suite 481/481 (57 ficheros); `lint`, `typecheck` y `format:check` limpios.
+- **L7 (2026-11-22, C7 a C10, PR C, literal):** usuario: «Mergeado, actualiza el proyecto y sigue con la PR C». PR #30 (merge `702d66d`, mismo árbol que `2a30ee9`); rama `parte-05/widget`.
+  - **D-6 verificado** en `mcp-use/dist/react` 2.12.3: `useSendFollowUp` entrega el texto «as a user-authored chat message, as if the user had typed it» y dispara un turno del modelo (descartado: hablaría en nombre de la persona); `useModelContext` (`add(clave, bloque)`) usa `ui/update-model-context` de MCP Apps y deja contexto sin escribir en el chat (elegido). Un error de herramienta llega a `callTool` como `ToolError` con el resultado completo (`structuredContent` del contrato).
+  - **C7** (`0c3cd93`, `449d194`): `views/lista-tareas/new-task-form.tsx` (contadores 0/120 y 0/1000, Media por defecto, fecha, recordatorio D1, error junto al campo, botón desactivado con el título vacío o mientras se envía; RED 10, GREEN; el lint pidió `SyntheticEvent` en lugar de `FormEvent`, obsoleto en React 19). `views/lista-tareas/tool-error-message.ts` (mensaje del contrato o texto genérico). Contenedor: «+ Nueva tarea», `crear_tarea`, refresco con los filtros, cierre del formulario; errores del servidor con su mensaje (RED 5, GREEN).
+  - **C8** (`57c4e8a`, `a10eb2f`): la fila pasa a `views/lista-tareas/task-row.tsx`: casilla de completar y título como botón para la edición en línea (Enter o clic, Esc cancela, solo los campos que cambian, fecha vacía como `null`); RED 8, GREEN. Contenedor: aviso con «Deshacer» durante 5 segundos que restaura el estado o los valores anteriores; RED 6, GREEN (incluye la desaparición a los 5 s con temporizadores simulados).
+  - **C9** (`f4c1b98`): `views/lista-tareas/delete-dialog.tsx` (diálogo modal con el título en `<bdi>`, foco inicial en «Cancelar», Esc cancela; RED 5, GREEN). Contenedor: «Borrar» pide el permiso (paso 1, no borra) y abre el diálogo; solo «Borrar tarea» llama con el permiso; caducado: «Ha pasado demasiado tiempo. Vuelve a intentarlo.»; RED 5, GREEN. Interpretación de la prueba 5 con el borrado en dos pasos del boceto: sin confirmar, `borrar_tarea` nunca se llama con el permiso y nada se borra.
+  - **C10** (`0211b3d`): `useModelContext` con una sola clave (`ultimo-cambio`) tras crear, completar, editar, borrar y deshacer; texto mínimo: qué hizo la persona y el título como dato (`asData` y el aviso de `src/mcp/untrusted-text.ts`), sin id, descripción, fechas ni permiso. RED 6, GREEN; añadido después (RED 1): deshacer también avisa, o el modelo creería que el cambio sigue. Control negativo con el título crudo: fallan 6. El salto de línea se prueba con un título llegado del servidor: un `<input>` de texto los quita al escribir.
+  - `mcp-use build` compila el widget. Comprobaciones: suite 528/528 (61 ficheros); `lint`, `typecheck` y `format:check` limpios; todos los commits pasaron los hooks.
+- **L8 (2026-11-22, revisión de la PR C):** Gentle-AI `assess` → `medium` sin revisión debida (`under_budget`); se escaló el item 2 (la confirmación de borrado es la guarda de intención humana y `useModelContext` abre un canal de datos hacia el modelo, AM-21) → `high`; lentes riesgo, legibilidad y fiabilidad; consentimiento del usuario: «Revisar este cambio». Resultado `approved`, confirmado (`authority: burned`), sin hallazgos de riesgo y con 8 avisos sin bloqueo, todos atendidos:
+  - R3-edit-lost-on-failure: la edición en línea solo se cierra cuando el servidor confirma; si falla, sigue abierta con lo escrito (`editarTarea` devuelve una promesa que se rechaza).
+  - R3-checkbox-no-inflight-guard: con una escritura en curso, los controles de esa fila se desactivan (estado `ocupadas` y una referencia para la carrera entre dos clics).
+  - R3-stale-create-error-after-cancel: cada envío del formulario tiene su número; al cancelar se adelanta y la respuesta tardía se descarta (la tarea creada igualmente se refresca y se comunica).
+  - R3-undo-failure-unproved: pruebas de deshacer que falla (aviso y sin «Cambio deshecho» ni aviso al modelo), edición que falla y borrado que falla por otro motivo (pasaron a la primera). Las tres primeras: RED 3, GREEN.
+  - R2-tool-error-codes-duplicated: `src/mcp/error-codes.ts` (sin Zod) con `CODIGOS_DE_ERROR`; el contrato lo importa y lo reexporta, y el widget lo usa en lugar de su copia; el catálogo no cambia (MCP-004).
+  - R2-edit-row-magic-limits: `views/lista-tareas/fields.ts` con `MAX_TITULO`, `MAX_DESCRIPCION` y `PRIORIDADES`, compartidos por el formulario y la fila.
+  - R2-accion-name-overloaded: `ejecutarCambio` para la escritura y `frase` para lo que se dice al modelo.
+  - R2-css-duplicate-button-rules: una sola regla para los botones del widget y una para su foco.
+  - Comprobaciones: suite 533/533 (61 ficheros); `lint`, `typecheck` y `format:check` limpios; `mcp-use build` compila el widget.

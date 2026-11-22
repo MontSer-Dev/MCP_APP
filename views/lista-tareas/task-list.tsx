@@ -1,6 +1,8 @@
 // Lista de tareas del widget (Parte 4, prueba 4; boceto de docs/ux/bocetos-widgets.md). Componente de
 // presentación: recibe los datos por props y avisa de los cambios de filtro; no llama a mcp-use. Todo el
 // texto se muestra con JSX, que React escapa; nunca se inyecta HTML (ADR-003).
+import type { ReactNode } from "react";
+import { TaskRow, type TaskRowProps } from "./task-row.tsx";
 import type { Filtros, TareaPublica } from "./types.ts";
 
 export interface TaskListProps {
@@ -8,38 +10,14 @@ export interface TaskListProps {
   readonly total: number;
   readonly filtros: Filtros;
   readonly onFiltrosChange: (filtros: Filtros) => void;
-}
-
-const PRIORIDAD: Record<TareaPublica["prioridad"], string> = {
-  alta: "▲ Alta",
-  media: "● Media",
-  baja: "▼ Baja",
-};
-
-// La fecha llega como AAAA-MM-DD (contrato); se muestra como DD-MM-AAAA.
-function fecha(iso: string): string {
-  const [anio, mes, dia] = iso.split("-");
-  return `${dia ?? ""}-${mes ?? ""}-${anio ?? ""}`;
-}
-
-// Cuatro celdas siempre, aunque estén vacías, para que las columnas queden alineadas (styles.css).
-function TaskRow({ tarea }: { readonly tarea: TareaPublica }) {
-  const hecha = tarea.estado === "completada";
-  return (
-    <li className={hecha ? "lt-fila lt-fila-hecha" : "lt-fila"}>
-      {/* <bdi> aísla la dirección del texto: un carácter como U+202E no altera el resto de la fila. */}
-      <bdi className="lt-titulo">{tarea.titulo}</bdi>
-      <span className="lt-dato" data-prioridad={tarea.prioridad}>
-        {PRIORIDAD[tarea.prioridad]}
-      </span>
-      <span className="lt-dato">
-        {tarea.fecha_limite === null ? null : `📅 ${fecha(tarea.fecha_limite)}`}
-      </span>
-      <span className="lt-dato" data-estado={tarea.estado}>
-        {hecha ? "✓ Hecha" : null}
-      </span>
-    </li>
-  );
+  // Lo que va entre la cabecera y la lista (Parte 5: «+ Nueva tarea» y su formulario).
+  readonly debajoDeCabecera?: ReactNode;
+  // Acciones de cada fila (Parte 5): si faltan, la fila solo se muestra.
+  readonly onCompletar?: TaskRowProps["onCompletar"];
+  readonly onEditar?: TaskRowProps["onEditar"];
+  readonly onBorrar?: TaskRowProps["onBorrar"];
+  // Ids de las tareas con una escritura en curso.
+  readonly ocupadas?: ReadonlySet<string>;
 }
 
 function resumen(mostradas: number, total: number): string {
@@ -56,7 +34,17 @@ function nuevosFiltros(estado: string, prioridad: string): Filtros {
   };
 }
 
-export function TaskList({ tareas, total, filtros, onFiltrosChange }: TaskListProps) {
+export function TaskList({
+  tareas,
+  total,
+  filtros,
+  onFiltrosChange,
+  debajoDeCabecera,
+  onCompletar,
+  onEditar,
+  onBorrar,
+  ocupadas,
+}: TaskListProps) {
   const cambiarEstado = (valor: string) => {
     onFiltrosChange(nuevosFiltros(valor, filtros.prioridad ?? ""));
   };
@@ -98,12 +86,20 @@ export function TaskList({ tareas, total, filtros, onFiltrosChange }: TaskListPr
           </label>
         </div>
       </header>
+      {debajoDeCabecera}
       {tareas.length === 0 ? (
         <p className="lt-vacio">No hay tareas que mostrar con estos filtros.</p>
       ) : (
         <ul className="lt-lista" aria-label="Tareas">
           {tareas.map((tarea) => (
-            <TaskRow key={tarea.id} tarea={tarea} />
+            <TaskRow
+              key={tarea.id}
+              tarea={tarea}
+              onCompletar={onCompletar}
+              onEditar={onEditar}
+              onBorrar={onBorrar}
+              ocupada={ocupadas?.has(tarea.id) ?? false}
+            />
           ))}
         </ul>
       )}
