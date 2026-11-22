@@ -2,8 +2,10 @@
 // del dominio conserva su código y su mensaje: son textos fijos, sin datos internos, que dicen cómo resolver
 // el problema (criterio UX de la Parte 5). Cualquier otro error es error_interno con un mensaje genérico; el
 // detalle original nunca sale hacia fuera (CLAUDE.md; AM-06).
+import { randomUUID } from "node:crypto";
 import type { z } from "zod";
 import { DomainError } from "../domain/errors.ts";
+import { type InternalLog, stackFrames, writeInternalLog } from "../observability/internal-log.ts";
 import type { errorHerramienta } from "./contracts.ts";
 
 type ErrorHerramienta = z.infer<typeof errorHerramienta>;
@@ -29,14 +31,33 @@ export class ToolFailure extends Error {
   }
 }
 
-function aContrato(error: unknown): ErrorHerramienta {
-  if (error instanceof DomainError) return { codigo: error.code, mensaje: error.message };
-  if (error instanceof ToolFailure) return { codigo: error.codigo, mensaje: error.message };
-  return { codigo: "error_interno", mensaje: MENSAJE_GENERICO };
+// Parte 6, C8 (S2.7): un error interno lleva un identificador de correlación en el mensaje genérico y el
+// mismo en el registro interno, con el tipo y la traza pero sin el mensaje original (puede contener datos).
+export interface ToolErrorDeps {
+  readonly log?: InternalLog;
+  readonly newCorrelationId?: () => string;
 }
 
-export function toolError(error: unknown): ToolErrorResult {
-  const contrato = aContrato(error);
+function errorInterno(error: unknown, deps: ToolErrorDeps): ErrorHerramienta {
+  const correlacion = (deps.newCorrelationId ?? randomUUID)();
+  (deps.log ?? writeInternalLog)({
+    nivel: "error",
+    evento: "error_interno",
+    correlacion,
+    tipo: error instanceof Error ? error.name : typeof error,
+    traza: stackFrames(error),
+  });
+  return { codigo: "error_interno", mensaje: `${MENSAJE_GENERICO} Referencia: ${correlacion}.` };
+}
+
+function aContrato(error: unknown, deps: ToolErrorDeps): ErrorHerramienta {
+  if (error instanceof DomainError) return { codigo: error.code, mensaje: error.message };
+  if (error instanceof ToolFailure) return { codigo: error.codigo, mensaje: error.message };
+  return errorInterno(error, deps);
+}
+
+export function toolError(error: unknown, deps: ToolErrorDeps = {}): ToolErrorResult {
+  const contrato = aContrato(error, deps);
   return {
     isError: true,
     content: [{ type: "text", text: contrato.mensaje }],
