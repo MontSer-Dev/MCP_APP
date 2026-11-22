@@ -40,7 +40,8 @@ const schema = z.object({
     .pipe(z.number().int().min(1).max(65_535)),
   ALLOWED_ORIGINS: commaList(exactOrigin),
   // Nombres de host sin puerto ni esquema: `allowedHosts` de mcp-use no distingue puertos (config.d.ts).
-  ALLOWED_HOSTS: commaList(z.hostname()),
+  // En minúsculas: mcp-use compara el Host ya normalizado, y «LOCALHOST» no coincidiría nunca.
+  ALLOWED_HOSTS: commaList(z.hostname().transform((host) => host.toLowerCase())),
 });
 
 type Variable = keyof typeof DEFAULTS;

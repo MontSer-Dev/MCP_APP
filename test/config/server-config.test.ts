@@ -64,6 +64,15 @@ describe("configuración del servidor", () => {
   );
 });
 
+describe("ALLOWED_HOSTS en mayúsculas", () => {
+  it("se normaliza a minúsculas, porque mcp-use compara el Host ya en minúsculas", () => {
+    expect(loadServerConfig({ ALLOWED_HOSTS: "LOCALHOST, App.Example.com" }).allowedHosts).toEqual([
+      "localhost",
+      "app.example.com",
+    ]);
+  });
+});
+
 describe("arranque de index.ts", () => {
   afterEach(() => {
     vi.unstubAllEnvs();

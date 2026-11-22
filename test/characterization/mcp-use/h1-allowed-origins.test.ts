@@ -67,11 +67,18 @@ describe("H1: Host validation is a separate option (allowedHosts)", () => {
   it("rejects a foreign Host with 403 when allowedHosts is set", async () => {
     const server = new MCPServer({ ...SERVER_INFO, allowedHosts: ["api.example"] });
 
+    // An explicit Host header: undici's Request adds none, and without one the 403 would only mean
+    // "Missing Host header" (found by the Part 6 PR A verifier).
     const response = await server.fetch(
-      new Request("http://evil.example/mcp", { method: "POST", body: "{}" }),
+      new Request("http://evil.example/mcp", {
+        method: "POST",
+        headers: { host: "evil.example" },
+        body: "{}",
+      }),
     );
 
     expect(response.status).toBe(403);
+    expect(await response.text()).toContain("Invalid Host: evil.example");
   });
 
   it("does not check Host through fetch when allowedHosts is not set", async () => {
