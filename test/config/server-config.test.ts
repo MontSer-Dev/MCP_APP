@@ -12,6 +12,9 @@ describe("configuración del servidor", () => {
       allowedOrigins: ["http://localhost:3000", "http://127.0.0.1:3000"],
       allowedHosts: ["localhost", "127.0.0.1"],
       maxBodyBytes: 65_536,
+      rateLimitPerMinute: 120,
+      writeLimitPerMinute: 20,
+      writeLimitPerDay: 200,
     });
   });
 
@@ -23,6 +26,9 @@ describe("configuración del servidor", () => {
         ALLOWED_ORIGINS: "https://app.example.com, http://localhost:8080",
         ALLOWED_HOSTS: "app.example.com, localhost",
         MAX_BODY_BYTES: "2048",
+        RATE_LIMIT_PER_MINUTE: "60",
+        WRITE_LIMIT_PER_MINUTE: "10",
+        WRITE_LIMIT_PER_DAY: "100",
       }),
     ).toEqual({
       host: "0.0.0.0",
@@ -30,6 +36,9 @@ describe("configuración del servidor", () => {
       allowedOrigins: ["https://app.example.com", "http://localhost:8080"],
       allowedHosts: ["app.example.com", "localhost"],
       maxBodyBytes: 2048,
+      rateLimitPerMinute: 60,
+      writeLimitPerMinute: 10,
+      writeLimitPerDay: 100,
     });
   });
 
@@ -48,6 +57,10 @@ describe("configuración del servidor", () => {
     ["ALLOWED_ORIGINS", "https://app.example.com/ruta"],
     ["ALLOWED_ORIGINS", "ftp://app.example.com"],
     ["ALLOWED_ORIGINS", "https://usuario:clave@app.example.com"],
+    ["RATE_LIMIT_PER_MINUTE", "0"],
+    ["RATE_LIMIT_PER_MINUTE", "1000001"],
+    ["WRITE_LIMIT_PER_MINUTE", "abc"],
+    ["WRITE_LIMIT_PER_DAY", "-1"],
     ["MAX_BODY_BYTES", "0"],
     ["MAX_BODY_BYTES", "abc"],
     ["MAX_BODY_BYTES", "1023"],

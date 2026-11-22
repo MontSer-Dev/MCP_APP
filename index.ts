@@ -8,6 +8,7 @@ import { createTaskService } from "./src/domain/task-service.js";
 import { registerBodyLimit } from "./src/http/body-limit.js";
 import { registerNoStore } from "./src/http/cache-headers.js";
 import { registerOriginGuard } from "./src/http/origin-guard.js";
+import { registerServerRateLimit, registerWriteRateLimit } from "./src/http/rate-limit.js";
 import { registerCompleteTask } from "./src/mcp/tools/complete-task.js";
 import { registerCreateTask } from "./src/mcp/tools/create-task.js";
 import { registerDeleteTask } from "./src/mcp/tools/delete-task.js";
@@ -57,10 +58,23 @@ const server = new MCPServer({
 // rejections. mcp-use's own Host and Origin 403s run before any server.use middleware and carry no
 // Cache-Control (verifier advisory A1: a 403 is not heuristically cacheable and holds no data).
 registerNoStore(server);
+// Part 6 (C7): requests per minute for the whole server (mcp-use does not hand the client address to
+// the app); counted before any other check so floods of rejected requests are limited too.
+registerServerRateLimit(server, serverConfig.rateLimitPerMinute);
 // Part 6 (C3): exact Origin check (scheme, host and port); foreign origins get a generic 403.
 registerOriginGuard(server, serverConfig.allowedOrigins);
 // Part 6 (C6): bodies above MAX_BODY_BYTES get a generic 413, also when sent in chunks.
 registerBodyLimit(server, serverConfig.maxBodyBytes);
+
+// Local identity (decision D-3): from the server context, never from the request.
+const currentSubject = () => localSubject(process.env);
+
+// Part 6 (C7, AM-14): writes per person per minute and per day, stricter than the general limit.
+registerWriteRateLimit(server, {
+  perMinute: serverConfig.writeLimitPerMinute,
+  perDay: serverConfig.writeLimitPerDay,
+  currentSubject,
+});
 
 const taskService = createTaskService({
   authorizer: ownerOnlyPolicy,
@@ -74,7 +88,7 @@ if (process.env.LOCAL_DEMO_DATA === "true") {
   await seedDemoTasks(taskService, localSubject(process.env));
 }
 
-const deps = { taskService, currentSubject: () => localSubject(process.env) };
+const deps = { taskService, currentSubject };
 
 // Exported so mcp-env.d.ts gives the widget each tool's input and output types. Visibility (Part 5):
 // listar_tareas, crear_tarea and completar_tarea are visible to the model and the App; editar_tarea and

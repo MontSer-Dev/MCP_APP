@@ -9,6 +9,9 @@ export interface ServerConfig {
   readonly allowedOrigins: readonly string[];
   readonly allowedHosts: readonly string[];
   readonly maxBodyBytes: number;
+  readonly rateLimitPerMinute: number;
+  readonly writeLimitPerMinute: number;
+  readonly writeLimitPerDay: number;
 }
 
 const DEFAULTS = {
@@ -16,6 +19,9 @@ const DEFAULTS = {
   PORT: "3000",
   ALLOWED_HOSTS: "localhost,127.0.0.1",
   MAX_BODY_BYTES: "65536",
+  RATE_LIMIT_PER_MINUTE: "120",
+  WRITE_LIMIT_PER_MINUTE: "20",
+  WRITE_LIMIT_PER_DAY: "200",
 } as const;
 
 // Los orígenes locales por defecto siguen al puerto configurado: con PORT=8080, el Inspector local llama
@@ -54,6 +60,10 @@ const schema = z.object({
   ALLOWED_HOSTS: commaList(z.hostname().transform((host) => host.toLowerCase())),
   // Tamaño máximo del cuerpo (C6, D-2): 64 KB por defecto; entre 1 KB y 1 MB.
   MAX_BODY_BYTES: intInRange(1024, 1_048_576),
+  // Límites de peticiones (C7, D-2, AM-14): generales por cliente y minuto; escrituras por persona.
+  RATE_LIMIT_PER_MINUTE: intInRange(1, 1_000_000),
+  WRITE_LIMIT_PER_MINUTE: intInRange(1, 1_000_000),
+  WRITE_LIMIT_PER_DAY: intInRange(1, 1_000_000),
 });
 
 type Variable = keyof z.input<typeof schema>;
@@ -65,6 +75,9 @@ export function loadServerConfig(env: Readonly<Record<string, string | undefined
     ALLOWED_ORIGINS: env.ALLOWED_ORIGINS ?? defaultOrigins(env.PORT ?? DEFAULTS.PORT),
     ALLOWED_HOSTS: env.ALLOWED_HOSTS ?? DEFAULTS.ALLOWED_HOSTS,
     MAX_BODY_BYTES: env.MAX_BODY_BYTES ?? DEFAULTS.MAX_BODY_BYTES,
+    RATE_LIMIT_PER_MINUTE: env.RATE_LIMIT_PER_MINUTE ?? DEFAULTS.RATE_LIMIT_PER_MINUTE,
+    WRITE_LIMIT_PER_MINUTE: env.WRITE_LIMIT_PER_MINUTE ?? DEFAULTS.WRITE_LIMIT_PER_MINUTE,
+    WRITE_LIMIT_PER_DAY: env.WRITE_LIMIT_PER_DAY ?? DEFAULTS.WRITE_LIMIT_PER_DAY,
   });
   if (!resultado.success) {
     const variable = resultado.error.issues[0]?.path[0] as Variable;
@@ -77,5 +90,8 @@ export function loadServerConfig(env: Readonly<Record<string, string | undefined
     allowedOrigins: datos.ALLOWED_ORIGINS,
     allowedHosts: datos.ALLOWED_HOSTS,
     maxBodyBytes: datos.MAX_BODY_BYTES,
+    rateLimitPerMinute: datos.RATE_LIMIT_PER_MINUTE,
+    writeLimitPerMinute: datos.WRITE_LIMIT_PER_MINUTE,
+    writeLimitPerDay: datos.WRITE_LIMIT_PER_DAY,
   };
 }
