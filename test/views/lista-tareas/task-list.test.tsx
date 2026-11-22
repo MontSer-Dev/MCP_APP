@@ -125,3 +125,25 @@ describe("prueba 4: el widget muestra la lista y los filtros", () => {
     expect(screen.getByText("No hay tareas que mostrar con estos filtros.")).toBeDefined();
   });
 });
+
+// C8 (S10): «los filtros funcionan con teclado» y «los lectores de pantalla entienden los controles».
+describe("C8: teclado y lectores de pantalla", () => {
+  it("los filtros son listas desplegables nativas que reciben el foco", () => {
+    pintar();
+
+    for (const nombre of ["Estado", "Prioridad"]) {
+      const filtro = screen.getByLabelText<HTMLSelectElement>(nombre);
+      filtro.focus();
+      expect(document.activeElement).toBe(filtro);
+      expect(filtro.tagName).toBe("SELECT");
+      expect(filtro.disabled).toBe(false);
+      expect(filtro.tabIndex).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+  it("la lista tiene un nombre que el lector de pantalla puede anunciar", () => {
+    pintar();
+
+    expect(screen.getByRole("list", { name: "Tareas" })).toBeDefined();
+  });
+});

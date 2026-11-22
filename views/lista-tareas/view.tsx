@@ -1,10 +1,17 @@
 // Widget «Lista de tareas» (Parte 4). Contenedor: conecta los hooks de mcp-use con el componente de
 // presentación. El resultado inicial llega por useToolContext; cada cambio de filtro vuelve a llamar a
 // listar_tareas (prueba 6) y se muestra el último resultado. Errores hacia fuera: mensajes genéricos.
-import { useCallTool, useToolContext } from "mcp-use/react";
-import { useState } from "react";
+// ThemeProvider aplica el tema claro u oscuro y los estilos del host (C8, S10); colorScheme hace que
+// los controles nativos, como las listas desplegables, también sigan el tema.
+import { ThemeProvider, useCallTool, useToolContext } from "mcp-use/react";
+import { useState, type ReactNode } from "react";
+import "./styles.css";
 import { TaskList } from "./task-list.tsx";
 import type { Filtros } from "./types.ts";
+
+function ConTemaDelHost({ children }: { readonly children: ReactNode }) {
+  return <ThemeProvider colorScheme>{children}</ThemeProvider>;
+}
 
 // Solo los filtros del contrato; cualquier otro dato de la entrada se ignora.
 function filtrosDe(entrada: Filtros | undefined): Filtros {
@@ -19,8 +26,20 @@ export default function ListaTareasView() {
   const actualizar = useCallTool("listar_tareas");
   const [elegidos, setElegidos] = useState<Filtros | undefined>(undefined);
 
-  if (contexto.status === "pending") return <p>Cargando tus tareas…</p>;
-  if (contexto.status === "error") return <p>No se pudieron cargar las tareas.</p>;
+  if (contexto.status === "pending") {
+    return (
+      <ConTemaDelHost>
+        <p className="lt lt-vacio">Cargando tus tareas…</p>
+      </ConTemaDelHost>
+    );
+  }
+  if (contexto.status === "error") {
+    return (
+      <ConTemaDelHost>
+        <p className="lt lt-aviso">No se pudieron cargar las tareas.</p>
+      </ConTemaDelHost>
+    );
+  }
 
   const filtros = elegidos ?? filtrosDe(contexto.toolInput);
   const datos = actualizar.data?.structuredContent ?? contexto.toolOutput;
@@ -37,16 +56,20 @@ export default function ListaTareasView() {
   };
 
   return (
-    <main>
-      <TaskList
-        tareas={datos.tareas}
-        total={datos.total}
-        filtros={filtros}
-        onFiltrosChange={cambiarFiltros}
-      />
-      {actualizar.error === undefined ? null : (
-        <p role="alert">No se pudo actualizar la lista. Inténtalo de nuevo.</p>
-      )}
-    </main>
+    <ConTemaDelHost>
+      <main>
+        <TaskList
+          tareas={datos.tareas}
+          total={datos.total}
+          filtros={filtros}
+          onFiltrosChange={cambiarFiltros}
+        />
+        {actualizar.error === undefined ? null : (
+          <p role="alert" className="lt-aviso">
+            No se pudo actualizar la lista. Inténtalo de nuevo.
+          </p>
+        )}
+      </main>
+    </ConTemaDelHost>
   );
 }
