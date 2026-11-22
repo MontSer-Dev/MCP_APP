@@ -22,13 +22,22 @@ function fecha(iso: string): string {
   return `${dia ?? ""}-${mes ?? ""}-${anio ?? ""}`;
 }
 
+// Cuatro celdas siempre, aunque estén vacías, para que las columnas queden alineadas (styles.css).
 function TaskRow({ tarea }: { readonly tarea: TareaPublica }) {
+  const hecha = tarea.estado === "completada";
   return (
-    <li>
+    <li className={hecha ? "lt-fila lt-fila-hecha" : "lt-fila"}>
       {/* <bdi> aísla la dirección del texto: un carácter como U+202E no altera el resto de la fila. */}
-      <bdi>{tarea.titulo}</bdi> <span>{PRIORIDAD[tarea.prioridad]}</span>
-      {tarea.fecha_limite === null ? null : <span> {`📅 ${fecha(tarea.fecha_limite)}`}</span>}
-      {tarea.estado === "completada" ? <span> ✓ Hecha</span> : null}
+      <bdi className="lt-titulo">{tarea.titulo}</bdi>
+      <span className="lt-dato" data-prioridad={tarea.prioridad}>
+        {PRIORIDAD[tarea.prioridad]}
+      </span>
+      <span className="lt-dato">
+        {tarea.fecha_limite === null ? null : `📅 ${fecha(tarea.fecha_limite)}`}
+      </span>
+      <span className="lt-dato" data-estado={tarea.estado}>
+        {hecha ? "✓ Hecha" : null}
+      </span>
     </li>
   );
 }
@@ -56,45 +65,49 @@ export function TaskList({ tareas, total, filtros, onFiltrosChange }: TaskListPr
   };
 
   return (
-    <section>
-      <h2>Mis tareas</h2>
-      <label>
-        Estado{" "}
-        <select
-          value={filtros.estado ?? ""}
-          onChange={(e) => {
-            cambiarEstado(e.target.value);
-          }}
-        >
-          <option value="">Todas</option>
-          <option value="pendiente">Pendientes</option>
-          <option value="completada">Completadas</option>
-        </select>
-      </label>{" "}
-      <label>
-        Prioridad{" "}
-        <select
-          value={filtros.prioridad ?? ""}
-          onChange={(e) => {
-            cambiarPrioridad(e.target.value);
-          }}
-        >
-          <option value="">Todas</option>
-          <option value="baja">Baja</option>
-          <option value="media">Media</option>
-          <option value="alta">Alta</option>
-        </select>
-      </label>
+    <section className="lt">
+      <header className="lt-cabecera">
+        <h2>Mis tareas</h2>
+        <div className="lt-filtros">
+          <label>
+            Estado{" "}
+            <select
+              value={filtros.estado ?? ""}
+              onChange={(e) => {
+                cambiarEstado(e.target.value);
+              }}
+            >
+              <option value="">Todas</option>
+              <option value="pendiente">Pendientes</option>
+              <option value="completada">Completadas</option>
+            </select>
+          </label>{" "}
+          <label>
+            Prioridad{" "}
+            <select
+              value={filtros.prioridad ?? ""}
+              onChange={(e) => {
+                cambiarPrioridad(e.target.value);
+              }}
+            >
+              <option value="">Todas</option>
+              <option value="baja">Baja</option>
+              <option value="media">Media</option>
+              <option value="alta">Alta</option>
+            </select>
+          </label>
+        </div>
+      </header>
       {tareas.length === 0 ? (
-        <p>No hay tareas que mostrar con estos filtros.</p>
+        <p className="lt-vacio">No hay tareas que mostrar con estos filtros.</p>
       ) : (
-        <ul>
+        <ul className="lt-lista" aria-label="Tareas">
           {tareas.map((tarea) => (
             <TaskRow key={tarea.id} tarea={tarea} />
           ))}
         </ul>
       )}
-      <p>{resumen(tareas.length, total)}</p>
+      <p className="lt-pie">{resumen(tareas.length, total)}</p>
     </section>
   );
 }

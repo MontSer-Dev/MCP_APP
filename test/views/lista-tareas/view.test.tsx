@@ -2,7 +2,7 @@
 // Parte 4, prueba 6 del plan: «cambiar un filtro llama a listar_tareas con los argumentos correctos».
 // mcp-use no publica utilidades de prueba para las vistas: se simulan useToolContext y useCallTool, el
 // mismo módulo que importa el widget («mcp-use/react»).
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ListaTareasView from "../../../views/lista-tareas/view.tsx";
 import type { TareaPublica } from "../../../views/lista-tareas/types.ts";
@@ -12,7 +12,14 @@ const { useToolContext, useCallTool } = vi.hoisted(() => ({
   useCallTool: vi.fn(),
 }));
 
-vi.mock("mcp-use/react", () => ({ useToolContext, useCallTool }));
+// ThemeProvider simulado: deja una marca para comprobar que el widget se pinta dentro de él.
+vi.mock("mcp-use/react", () => ({
+  useToolContext,
+  useCallTool,
+  ThemeProvider: ({ children }: { children: React.ReactNode }) => (
+    <div data-testid="tema-del-host">{children}</div>
+  ),
+}));
 
 const callTool = vi.fn();
 
@@ -171,5 +178,28 @@ describe("filtros tras una actualización fallida", () => {
       expect(callTool).toHaveBeenCalledTimes(1);
     });
     expect(estado.value).toBe("completada");
+  });
+});
+
+// C8 (S10): «tema claro y oscuro correctos» y coherencia con el host. ThemeProvider aplica el tema y las
+// variables de estilo del host; todos los estados del widget se pintan dentro de él.
+describe("C8: tema del host", () => {
+  it("pinta la lista dentro de ThemeProvider", () => {
+    render(<ListaTareasView />);
+
+    expect(within(screen.getByTestId("tema-del-host")).getByText("Comprar pan")).toBeDefined();
+  });
+
+  it("pinta también el estado de carga dentro de ThemeProvider", () => {
+    useToolContext.mockReturnValue({
+      status: "pending",
+      toolInput: undefined,
+      toolOutput: undefined,
+    });
+    render(<ListaTareasView />);
+
+    expect(
+      within(screen.getByTestId("tema-del-host")).getByText("Cargando tus tareas…"),
+    ).toBeDefined();
   });
 });
