@@ -58,7 +58,7 @@ describe("prueba 5: el contenido de las tareas se muestra como texto", () => {
   // Un carácter de dirección (U+202E) no ejecuta nada, pero puede disfrazar lo que se ve y arrastrar
   // las columnas vecinas. El título va aislado en <bdi>.
   it("aísla el título para que los caracteres de dirección no alteren el resto de la fila", () => {
-    const titulo = "factura‮fdp.exe";
+    const titulo = "factura\u202Efdp.exe";
     pintarTitulo(titulo);
 
     expect(screen.getByText(titulo).tagName).toBe("BDI");
