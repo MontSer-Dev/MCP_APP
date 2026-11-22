@@ -5,6 +5,7 @@ import { localSubject } from "./src/config/local-subject.js";
 import { loadServerConfig } from "./src/config/server-config.js";
 import { SERVER_INFO } from "./src/config/server-info.js";
 import { createTaskService } from "./src/domain/task-service.js";
+import { registerOriginGuard } from "./src/http/origin-guard.js";
 import { registerCompleteTask } from "./src/mcp/tools/complete-task.js";
 import { registerCreateTask } from "./src/mcp/tools/create-task.js";
 import { registerDeleteTask } from "./src/mcp/tools/delete-task.js";
@@ -25,7 +26,13 @@ const server = new MCPServer({
   ...SERVER_INFO,
   host: serverConfig.host,
   port: serverConfig.port,
+  // mcp-use's own check compares host names only (audit H1); it stays on, and the exact-origin guard
+  // below closes its gaps (any port of localhost, any scheme).
+  allowedOrigins: serverConfig.allowedOrigins.map((origin) => new URL(origin).hostname),
 });
+
+// Part 6 (C3): exact Origin check (scheme, host and port); foreign origins get a generic 403.
+registerOriginGuard(server, serverConfig.allowedOrigins);
 
 const taskService = createTaskService({
   authorizer: ownerOnlyPolicy,
