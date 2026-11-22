@@ -11,6 +11,10 @@ const reviewedCatalog: unknown = JSON.parse(
   readFileSync(new URL("../../src/security/tool-catalog.json", import.meta.url), "utf8"),
 );
 
+// A view-bound tool makes mount throw unless the CLI built the views; tests prime an empty view instead
+// (Part 1 harness, Part 4 C6). The catalog only covers tools/list, not the widget's contents.
+server.__primeViews({ "lista-tareas": { kind: "inline", js: "", css: "" } });
+
 describe("MCP-004: reviewed tool catalog", () => {
   it("exposes exactly the reviewed tools, with the reviewed metadata", async () => {
     const { message } = await callModern(server, "tools/list");

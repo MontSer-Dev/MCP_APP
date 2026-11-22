@@ -62,8 +62,10 @@ function summary({ tareas, total }: Salida): string {
   return [cabecera, ...aviso, ...avisoDeDatos, ...lineas].join("\n");
 }
 
-export function registerListTasks(server: MCPServer, deps: ListTasksDeps): void {
-  server.tool(
+// Devuelve la referencia de la herramienta: index.ts la exporta para que el widget tenga sus tipos
+// (mcp-env.d.ts registra lo que exporta index.ts).
+export function registerListTasks(server: MCPServer, deps: ListTasksDeps) {
+  return server.tool(
     {
       name: "listar_tareas",
       description: "Lista las tareas del usuario, con filtros opcionales por estado y prioridad.",
