@@ -4,11 +4,13 @@ import { seedDemoTasks } from "./src/config/demo-tasks.js";
 import { localSubject } from "./src/config/local-subject.js";
 import { SERVER_INFO } from "./src/config/server-info.js";
 import { createTaskService } from "./src/domain/task-service.js";
+import { registerCompleteTask } from "./src/mcp/tools/complete-task.js";
+import { registerCreateTask } from "./src/mcp/tools/create-task.js";
 import { registerListTasks } from "./src/mcp/tools/list-tasks.js";
 import { InMemoryTaskRepository } from "./src/persistence/in-memory-task-repository.js";
 import { ownerOnlyPolicy } from "./src/security/authorization.js";
 
-// MCP server (Part 4). Tools go through the domain service and the central authorization policy.
+// MCP server (Parts 4 and 5). Tools go through the domain service and the central authorization policy.
 // Local identity comes from LOCAL_OWNER_ID (decision D-3), never from tool arguments; Stage 3
 // (Part 7) replaces it with the verified token. Repository: in memory until Part 8 (decision D-2).
 const server = new MCPServer(SERVER_INFO);
@@ -25,10 +27,12 @@ if (process.env.LOCAL_DEMO_DATA === "true") {
   await seedDemoTasks(taskService, localSubject(process.env));
 }
 
-// Exported so mcp-env.d.ts gives the widget the tool's input and output types.
-export const listarTareas = registerListTasks(server, {
-  taskService,
-  currentSubject: () => localSubject(process.env),
-});
+const deps = { taskService, currentSubject: () => localSubject(process.env) };
+
+// Exported so mcp-env.d.ts gives the widget each tool's input and output types. Visibility (Part 5):
+// listar_tareas, crear_tarea and completar_tarea are visible to the model and the App.
+export const listarTareas = registerListTasks(server, deps);
+export const crearTarea = registerCreateTask(server, deps);
+export const completarTarea = registerCompleteTask(server, deps);
 
 export default server;

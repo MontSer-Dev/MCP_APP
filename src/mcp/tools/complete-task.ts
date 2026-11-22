@@ -1,0 +1,46 @@
+// Herramienta completar_tarea (Parte 5, prueba 2), visible para el modelo y para la App (S1): cambia solo el
+// estado, en los dos sentidos; es de bajo impacto y reversible (refuerzo V3) e idempotente (Parte 3, C11).
+// La tarea se busca por id y propietario a la vez: una ajena responde «no encontrada» (Parte 3, C6).
+import type { MCPServer } from "mcp-use";
+import { completarTareaEntrada, completarTareaSalida } from "../contracts.ts";
+import { toPublicTask } from "../task-projection.ts";
+import { toolError } from "../tool-errors.ts";
+import { claimToolName } from "../tool-registry.ts";
+import { AVISO_DE_DATOS, describeTask } from "../untrusted-text.ts";
+import type { TaskToolDeps } from "./deps.ts";
+
+export function registerCompleteTask(server: MCPServer, deps: TaskToolDeps) {
+  claimToolName(server, "completar_tarea");
+  return server.tool(
+    {
+      name: "completar_tarea",
+      description: "Marca una tarea del usuario como completada o la devuelve a pendiente.",
+      inputSchema: completarTareaEntrada,
+      outputSchema: completarTareaSalida,
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    },
+    async (args) => {
+      try {
+        const tarea = await deps.taskService.setStatus(deps.currentSubject(), args.id, args.estado);
+        const salida = completarTareaSalida.parse({ tarea: toPublicTask(tarea) });
+        const accion =
+          salida.tarea.estado === "completada"
+            ? "Tarea completada"
+            : "Tarea marcada como pendiente";
+        return {
+          content: [
+            { type: "text", text: `${accion}: ${describeTask(salida.tarea)}\n${AVISO_DE_DATOS}` },
+          ],
+          structuredContent: salida,
+        };
+      } catch (error) {
+        return toolError(error);
+      }
+    },
+  );
+}
