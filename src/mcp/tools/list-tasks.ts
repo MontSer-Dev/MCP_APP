@@ -10,6 +10,19 @@ import { toListOutput } from "../task-projection.ts";
 // Nombre de la vista en views/: el host la carga como ui://views/lista-tareas.html (H2).
 export const LIST_VIEW = "lista-tareas";
 
+// CSP del widget (Parte 4, prueba 3; H7): ningún dominio externo. mcp-use añade el origen del propio
+// servidor a connectDomains y resourceDomains; las variables CSP_* también la amplían (se cierran en la
+// Parte 8). Se declara aunque coincida con el valor por defecto (CLAUDE.md).
+export const LIST_VIEW_CSP = {
+  connectDomains: [],
+  resourceDomains: [],
+  frameDomains: [],
+  baseUriDomains: [],
+} as const satisfies Record<string, readonly string[]>;
+
+// Ningún permiso del sandbox: ni cámara, ni micrófono, ni ubicación, ni portapapeles.
+export const LIST_VIEW_PERMISSIONS = {} as const;
+
 export interface ListTasksDeps {
   readonly taskService: TaskService;
   readonly currentSubject: () => string;
@@ -40,7 +53,16 @@ export function registerListTasks(server: MCPServer, deps: ListTasksDeps): void 
       inputSchema: listarTareasEntrada,
       outputSchema: listarTareasSalida,
       annotations: { readOnlyHint: true },
-      view: { name: LIST_VIEW },
+      view: {
+        name: LIST_VIEW,
+        csp: {
+          connectDomains: [...LIST_VIEW_CSP.connectDomains],
+          resourceDomains: [...LIST_VIEW_CSP.resourceDomains],
+          frameDomains: [...LIST_VIEW_CSP.frameDomains],
+          baseUriDomains: [...LIST_VIEW_CSP.baseUriDomains],
+        },
+        permissions: { ...LIST_VIEW_PERMISSIONS },
+      },
     },
     async (args) => {
       const page = await deps.taskService.listTasks(deps.currentSubject(), {

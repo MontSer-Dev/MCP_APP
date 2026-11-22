@@ -5,7 +5,12 @@ import { MCPServer } from "mcp-use";
 import { describe, expect, it } from "vitest";
 import { createTaskService, type TaskService } from "../../src/domain/task-service.ts";
 import { listarTareasSalida, tareaPublica } from "../../src/mcp/contracts.ts";
-import { LIST_VIEW, registerListTasks } from "../../src/mcp/tools/list-tasks.ts";
+import {
+  LIST_VIEW,
+  LIST_VIEW_CSP,
+  LIST_VIEW_PERMISSIONS,
+  registerListTasks,
+} from "../../src/mcp/tools/list-tasks.ts";
 import { InMemoryTaskRepository } from "../../src/persistence/in-memory-task-repository.ts";
 import { ownerOnlyPolicy } from "../../src/security/authorization.ts";
 import { callModern, SERVER_INFO } from "../characterization/mcp-use/harness.ts";
@@ -173,5 +178,49 @@ describe("prueba 2: vínculo con el widget y tipo MIME", () => {
     expect(message).toMatchObject({
       result: { contents: [{ uri: URI, mimeType: "text/html;profile=mcp-app" }] },
     });
+  });
+});
+
+// Parte 4, prueba 3 del plan: «la CSP del widget no permite dominios externos. Declárala explícitamente.»
+// H7: mcp-use siempre añade el origen del propio servidor a connectDomains y resourceDomains; ese origen no
+// es externo. CLAUDE.md: «Configuración de seguridad siempre explícita, aunque coincida con el valor por
+// defecto»; por eso se declaran las cuatro listas vacías y ningún permiso del sandbox.
+describe("prueba 3: CSP sin dominios externos y sin permisos del sandbox", () => {
+  const URI = "ui://views/lista-tareas.html";
+  const ORIGEN_DEL_SERVIDOR = "http://localhost";
+
+  async function metaDelRecurso() {
+    const { message } = await callModern(await escenario(), "resources/read", { uri: URI }, URI);
+    const [contenido] = (message as { result: { contents: { _meta?: { ui?: unknown } }[] } }).result
+      .contents;
+    return contenido?._meta?.ui as {
+      csp: Record<string, string[]>;
+      permissions?: Record<string, unknown>;
+    };
+  }
+
+  it("la vista declara explícitamente las cuatro listas de la CSP vacías y ningún permiso", () => {
+    expect(LIST_VIEW_CSP).toEqual({
+      connectDomains: [],
+      resourceDomains: [],
+      frameDomains: [],
+      baseUriDomains: [],
+    });
+    expect(LIST_VIEW_PERMISSIONS).toEqual({});
+  });
+
+  it("la CSP efectiva solo admite el origen del servidor y ningún marco ni base", async () => {
+    const { csp } = await metaDelRecurso();
+
+    expect(csp.connectDomains).toEqual([ORIGEN_DEL_SERVIDOR]);
+    expect(csp.resourceDomains).toEqual([ORIGEN_DEL_SERVIDOR]);
+    expect(csp.frameDomains).toEqual([]);
+    expect(csp.baseUriDomains).toEqual([]);
+  });
+
+  it("el recurso no concede cámara, micrófono, ubicación ni portapapeles", async () => {
+    const { permissions } = await metaDelRecurso();
+
+    expect(Object.keys(permissions ?? {})).toEqual([]);
   });
 });
