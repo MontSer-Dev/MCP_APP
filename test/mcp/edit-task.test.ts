@@ -95,3 +95,26 @@ describe("C4: errores controlados de editar_tarea", () => {
     expect(errorHerramienta.parse(resultado.structuredContent).codigo).toBe("no_encontrada");
   });
 });
+
+// Aviso R3-edit-set-values-unproved (revisión de la PR B): poner una descripción y una fecha nuevas, no solo
+// vaciarlas.
+describe("C4: editar_tarea pone valores nuevos", () => {
+  it("cambia la descripción y la fecha límite por otras", async () => {
+    const { service, id } = await conTarea();
+
+    const resultado = await editar(service, {
+      id,
+      descripcion: "De centeno",
+      fecha_limite: "2026-12-24",
+    });
+
+    expect(editarTareaSalida.parse(resultado.structuredContent).tarea).toMatchObject({
+      descripcion: "De centeno",
+      fecha_limite: "2026-12-24",
+    });
+    const guardada = await service.getTask(ANA, id);
+    expect(guardada.description).toBe("De centeno");
+    expect(guardada.dueDate).toBe("2026-12-24");
+    expect(guardada.title).toBe("Comprar pan");
+  });
+});

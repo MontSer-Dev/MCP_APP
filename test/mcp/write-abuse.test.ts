@@ -169,3 +169,29 @@ describe("refuerzo V3: una tarea no induce escrituras", () => {
     expect((await service.getTask(OTRO, ajena.id)).title).toBe("Tarea del otro");
   });
 });
+
+// Aviso R3-step2-revocation-unproved (revisión de la PR B): si «borrar» se revoca después de emitir el permiso,
+// el paso 2 también se bloquea; la revalidación del dominio es la que lo para.
+describe("refuerzo V3: revocar «borrar» después de emitir el permiso", () => {
+  it("el paso 2 responde no_autorizado y la tarea no se borra", async () => {
+    let borrarPermitido = true;
+    const conmutable: TaskAuthorizer = {
+      authorize: (subject, action) =>
+        action === "borrar" && !borrarPermitido
+          ? { allowed: false }
+          : ownerOnlyPolicy.authorize(subject, action),
+    };
+    const service = servicioCon(conmutable);
+    const propia = await service.createTask(ANA, { title: "Tarea de Ana" });
+    const servidor = montar(service, herramientas(createDeletePermits({ now: () => AHORA })), ANA);
+    const paso1 = await llamar(servidor, "borrar_tarea", { id: propia.id });
+    const { confirmacion } = paso1.structuredContent as { confirmacion: string };
+    borrarPermitido = false;
+    const antes = await foto(service);
+
+    const resultado = await llamar(servidor, "borrar_tarea", { id: propia.id, confirmacion });
+
+    expect(errorHerramienta.parse(resultado.structuredContent).codigo).toBe("no_autorizado");
+    expect(await foto(service)).toEqual(antes);
+  });
+});
