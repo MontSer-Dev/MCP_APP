@@ -32,6 +32,9 @@ export function montar(
   const server = new MCPServer(SERVER_INFO);
   for (const registrar of registrars)
     registrar(server, { taskService, currentSubject: () => subject });
+  // Vista vacía ya «construida» (como en la Parte 1): listar_tareas lleva widget y mcp-use falla al montar
+  // si la vista no está preparada. No afecta a las herramientas sin widget.
+  server.__primeViews({ "lista-tareas": { kind: "inline", js: "", css: "" } });
   return server;
 }
 
