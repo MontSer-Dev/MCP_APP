@@ -14,7 +14,15 @@ describe("detector de HTML sin sanear", () => {
     ["outerHTML", "nodo.outerHTML = titulo;"],
     ["insertAdjacentHTML", 'nodo.insertAdjacentHTML("beforeend", titulo);'],
     ["document.write", "document.write(titulo);"],
-  ])("detecta %s", (sink, source) => {
+    // Avisos R1-sink-detector-gaps y R3-sink-detector-gaps de la revisión de la PR A.
+    ["innerHTML", 'nodo["innerHTML"] = titulo;'],
+    ["outerHTML", "nodo['outerHTML'] = titulo;"],
+    ["srcdoc", "<iframe srcDoc={titulo} />"],
+    ["setHTMLUnsafe", "nodo.setHTMLUnsafe(titulo);"],
+    ["createContextualFragment", "rango.createContextualFragment(titulo);"],
+    ["parseFromString", 'new DOMParser().parseFromString(titulo, "text/html");'],
+    ["javascript: URL", '<a href="javascript:alert(1)">abrir</a>'],
+  ])("detecta %s en %s", (sink, source) => {
     expect(findUnsafeHtmlSinks(source)).toEqual([sink]);
   });
 
