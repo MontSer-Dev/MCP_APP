@@ -2,7 +2,7 @@
 
 Objetivo: las cuatro herramientas de escritura; el modelo puede crear y completar tareas; editar y borrar quedan reservadas a la persona desde el widget, y borrar exige confirmación con un permiso de un solo uso emitido por el servidor. Fuente de verdad: `docs/plan/Plan_MCP_App_V5.md` (sección «Parte 5», anexos V3, V4 y V5), `docs/amenazas.md` (AM-11, AM-12, AM-15, AM-16, AM-17, AM-21), `docs/auditoria-mcp-use.md` (H2), `src/mcp/contracts.ts` y `docs/ux/bocetos-widgets.md`.
 Rama: `stacked-to-main` en cuatro PR: A `parte-05/crear-completar` (C0–C3), B `parte-05/editar-borrar` (C4–C6), C `parte-05/widget` (C7–C10), D `parte-05/cierre` (C11 y cierre). Previsión: unas 1.400 líneas de autor. Ejecutor de pruebas: Vitest. Sin paradas entre ciclos (D-8 de la Parte 4).
-Estado: C0–C11 hechos (PR #29, #30 y #31 en `main`; C11 y el cierre en la rama `parte-05/cierre`). Cierre en curso (L10): falta la explicación del usuario de por qué la defensa principal frente a la inyección es quitar capacidades.
+Estado: Parte 5 cerrada (L10). C0–C10 en `main` (PR #29, #30 y #31); C11 y el cierre en la rama `parte-05/cierre`. Siguiente: PR D; después Parte 6.
 
 ## Specs
 
@@ -61,7 +61,7 @@ Ruta: en línea (ciclos secuenciales; sin motivo para delegar escritura). Riesgo
 | C9 | S2.5, S8 | Widget: confirmación de borrado (título, foco en «Cancelar», `Esc`); sin confirmar no se llama | Rojo visto, verde | hecho (L7) | `f4c1b98` |
 | C10 | S2.6, S9 D-6 | Widget: tras cada cambio, aviso mínimo al modelo (AM-21) | Rojo visto, verde | hecho (L7) | `0211b3d` |
 | C11 | S2.8, S4 | Prueba manual de inyección en Claude Desktop; teclado (RP-3 de la Parte 4) | Comprobación del usuario | hecho (L9) | `89e2b78`, `007c479`, `5b702ec` |
-| CI | S4, S7 | Cierre: suite, cobertura, matriz y explicaciones | Evidencia nueva | en curso (L10) | pendiente del commit de cierre |
+| CI | S4, S7 | Cierre: suite, cobertura, matriz y explicaciones | Evidencia nueva | hecho (L10) | commit de cierre «docs: record the owner explanation and close Part 5» |
 
 ## Log
 
@@ -123,6 +123,9 @@ Ruta: en línea (ciclos secuenciales; sin motivo para delegar escritura). Riesgo
   - Criterios (S4): las ocho pruebas pasan; ninguna herramienta destructiva es visible para el modelo (servidor y registro del host). Refuerzo V4: permiso de un solo uso con usuario, herramienta, recurso y caducidad, verificado en el servidor (la sesión, en la Parte 7); inyección sin escrituras no pedidas, comprobado con datos y registro; sin confirmaciones en escrituras triviales (crear y completar). Refuerzo V3: política granular por acción, pruebas de inducción, cuotas (500) e idempotencia; la revocación bloquea aunque el modelo decida ejecutar.
   - Matriz: ALIAS-005, INT-001 e INT-002 con evidencia y estado «Parcial (Parte 5)».
   - Criterio UX (S8): crear desde el widget con el formulario rediseñado; borrar pide confirmación clara; los errores dicen cómo resolverlos.
+  - Explicación del responsable (S4, «Puedes explicar por qué la defensa principal frente a la inyección es quitar capacidades, y no detectar el engaño»): primer intento (literal): «Lo principal, es que el mcp no sea alterable por ningún usuario externo. Y permita elaborar las gestiones para lo que se ha configurado: Crear, ver y gestionar tareas.»; se le explicó que eso es mínimo privilegio y autenticación (Parte 7), y que la clave es que detectar el engaño depende de que el modelo acierte y quitar capacidades funciona aunque falle. Explicación (literal): «Aunque engañen al modelo, no puede borrar porque no tiene la herramienta». Criterio cumplido.
+  - Explicación de Claude (prompt de la parte, «por qué marcar el contenido como dato no basta por sí solo y qué nos protege de verdad»): el aviso y las comillas son más texto en el mismo contexto que un atacante puede imitar o contradecir, y el modelo no siempre los respeta; protegen de verdad la ausencia de capacidades peligrosas (3 de 5 herramientas para el modelo), la autorización en el servidor en cada llamada, el permiso de un solo uso confirmado por la persona y el daño acotado de lo permitido (crear, con límite de 500, y completar, reversibles).
+  - Gentle-AI de la PR D: `medium`, `review_due: false` (`under_budget`); sin escalada (el único cambio hacia el modelo, el id de la tarea en el resumen, lo permite D1).
 
 ## Revisiones pendientes
 
