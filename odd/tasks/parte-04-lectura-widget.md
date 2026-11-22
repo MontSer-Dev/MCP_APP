@@ -2,7 +2,7 @@
 
 Objetivo: herramienta `listar_tareas`, visible para el modelo y para la App, que abre el widget «Lista de tareas» con la lista y los filtros; dos proyecciones de respuesta mínimas; escape de todo el texto; CSP sin dominios externos. Fuente de verdad: `docs/plan/Plan_MCP_App_V5.md` (sección «Parte 4», anexos V3, V4 y V5), `docs/auditoria-mcp-use.md` (H2, H7 y H9), `src/mcp/contracts.ts`, ADR-003, ADR-004 y `docs/ux/bocetos-widgets.md`.
 Rama: `stacked-to-main` en tres PR: A `parte-04/servidor` (C0–C3), B `parte-04/widget` (C4–C6), C `parte-04/cierre` (C7 y cierre). Previsión: unas 1.000 líneas de autor. Ejecutor de pruebas: Vitest. Sin paradas entre ciclos (D-8 de la Parte 3, L2).
-Estado: PR A en `main` (PR #26). PR B (C4–C6) hecha en la rama `parte-04/widget` del contenedor (L8); pendiente su revisión. Siguiente: revisión de la PR B; después C7.
+Estado: PR A en `main` (PR #26). PR B (C4–C6) completa en la rama `parte-04/widget` del contenedor, revisión aprobada (L8–L9). Siguiente: PR B (la abre el usuario); después C7 y cierre en `parte-04/cierre`.
 
 ## Specs
 
@@ -92,3 +92,8 @@ Ruta: en línea (ciclos secuenciales; sin motivo para delegar escritura). Riesgo
   - **Falso positivo del barrido de datos sintéticos:** `z.uuid()` genera un patrón con el UUID nulo, que el barrido lee como tarjeta (pasa Luhn). Fallo de proceso: `7c14753` se hizo sin la suite completa. Opciones presentadas (contrato `uuidv4` o excepción en el detector); decisión: «La A, muéstrame el diff»; diff aprobado. `b21a7ad`: los 5 `id` de los contratos pasan a `z.uuidv4()` (los genera `randomUUID()`), catálogo actualizado a mano (una línea), RED 3 y GREEN; datos de prueba del widget con letras y el UUID nulo de la prueba construido por grupos. El detector no se tocó.
   - `mcp-use build`: «built index.ts + views (lista-tareas)»; el paquete no carga recursos de dominios externos (ni `src`/`href` remotos ni `url()` remotas).
   - Comprobaciones: suite 365/365 (45 ficheros); `lint`, `typecheck`, `format:check` y `npm audit` limpios; todos los commits pasaron los hooks.
+- **L9 (2026-11-22, revisión de la PR B):** Gentle-AI `assess` con escalada del item 2 → `high` (evidencia: `src/security/tool-catalog.json`); lentes riesgo y fiabilidad; consentimiento del usuario: «Revisar este cambio». Resultado `approved`, confirmado (`authority: burned`), sin hallazgos de riesgo y con 3 avisos de fiabilidad sin bloqueo:
+  - R3-astral-invisible-escape (los invisibles fuera del plano básico, como las etiquetas Unicode U+E0000 a U+E007F, salían con un escape mal formado de cuatro cifras): arreglado (`20ca5e7`); cada unidad UTF-16 se escapa, así que salen como par sustituto, igual que en JSON. RED 1, GREEN.
+  - R3-filter-result-desync (si fallaba una actualización, el desplegable quedaba con el filtro nuevo y la lista con el anterior, sin poder reintentar): arreglado (`32550e9`); si la llamada falla, los filtros vuelven a los anteriores. RED 1, GREEN 2. El orden de las respuestas lo resuelve `useCallTool` (solo la última llamada actualiza su estado, según el mapa de L8).
+  - R3-error-sentinel-assumption (¿y si el hook real usa `null` como «sin error» o `toolOutput` falta en `ready`?): sin cambio; los tipos de mcp-use 2.12.3 declaran `error: Error | undefined` y `toolOutput: Out` no opcional en `ready`, y `typecheck` avisaría de un cambio.
+  - Comprobaciones: suite 368/368 (45 ficheros); `lint`, `typecheck` y `format:check` limpios; todos los commits pasaron los hooks.
