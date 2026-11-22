@@ -498,3 +498,116 @@ describe("C10: «Deshacer» también informa al modelo", () => {
     });
   });
 });
+
+// Avisos de la revisión de la PR C (R3): fallos y carreras en el widget.
+// Promesa que se resuelve o rechaza cuando la prueba quiere.
+function diferida<T>() {
+  let resolver: (valor: T) => void = () => undefined;
+  let rechazar: (error: unknown) => void = () => undefined;
+  const promesa = new Promise<T>((res, rej) => {
+    resolver = res;
+    rechazar = rej;
+  });
+  return { promesa, resolver, rechazar };
+}
+
+describe("revisión de la PR C: fallos y carreras", () => {
+  it("R3-edit-lost-on-failure: si editar falla, la edición sigue abierta con lo escrito", async () => {
+    herramientas.editar_tarea?.mockRejectedValue(
+      errorDeHerramienta("no_encontrada", "La tarea no existe."),
+    );
+    render(<ListaTareasView />);
+    fireEvent.click(screen.getByRole("button", { name: "Editar: Comprar pan" }));
+    fireEvent.change(screen.getByLabelText("Título de la tarea"), {
+      target: { value: "Comprar pan integral" },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+
+    expect((await screen.findByRole("alert")).textContent).toBe("La tarea no existe.");
+    expect(screen.getByLabelText<HTMLInputElement>("Título de la tarea").value).toBe(
+      "Comprar pan integral",
+    );
+    expect(agregarContexto).not.toHaveBeenCalled();
+  });
+
+  it("R3-checkbox-no-inflight-guard: con una petición en curso, la casilla no envía otra", async () => {
+    const pendiente = diferida<unknown>();
+    herramientas.completar_tarea?.mockReturnValue(pendiente.promesa);
+    render(<ListaTareasView />);
+    const casilla = screen.getByRole<HTMLInputElement>("checkbox", {
+      name: "Completada: Comprar pan",
+    });
+
+    fireEvent.click(casilla);
+    fireEvent.click(casilla);
+
+    expect(herramientas.completar_tarea).toHaveBeenCalledTimes(1);
+    expect(casilla.disabled).toBe(true);
+    await act(async () => {
+      pendiente.resolver({ structuredContent: { tarea: tarea({ estado: "completada" }) } });
+      await pendiente.promesa;
+    });
+    expect(casilla.disabled).toBe(false);
+  });
+
+  it("R3-stale-create-error-after-cancel: cancelar durante el envío descarta su error tardío", async () => {
+    const pendiente = diferida<unknown>();
+    herramientas.crear_tarea?.mockReturnValue(pendiente.promesa);
+    abrirFormulario();
+    rellenarYCrear("Comprar leche");
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+
+    await act(async () => {
+      pendiente.rechazar(
+        errorDeHerramienta("limite_alcanzado", "Has llegado al máximo de 500 tareas."),
+      );
+      await pendiente.promesa.catch(() => undefined);
+    });
+    fireEvent.click(screen.getByRole("button", { name: "+ Nueva tarea" }));
+
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("R3-undo-failure-unproved: si deshacer falla, se dice y no se avisa al modelo del deshacer", async () => {
+    herramientas.completar_tarea?.mockResolvedValueOnce({
+      structuredContent: { tarea: tarea({ estado: "completada" }) },
+    });
+    herramientas.completar_tarea?.mockRejectedValueOnce(
+      errorDeHerramienta("no_encontrada", "La tarea no existe."),
+    );
+    render(<ListaTareasView />);
+    fireEvent.click(screen.getByRole("checkbox", { name: "Completada: Comprar pan" }));
+
+    fireEvent.click(await screen.findByRole("button", { name: "Deshacer" }));
+
+    expect((await screen.findByRole("alert")).textContent).toBe("La tarea no existe.");
+    expect(screen.queryByText("Cambio deshecho.")).toBeNull();
+    expect(ultimoContexto().text).not.toContain("deshecho");
+  });
+
+  it("R3-undo-failure-unproved: un borrado que falla por otro motivo muestra el mensaje del contrato", async () => {
+    herramientas.borrar_tarea?.mockImplementation((args: { confirmacion?: string }) =>
+      args.confirmacion === undefined
+        ? Promise.resolve({
+            structuredContent: {
+              resultado: "confirmacion_requerida",
+              confirmacion: PERMISO,
+              caduca_en: "2026-11-22T10:02:00.000Z",
+            },
+          })
+        : Promise.reject(
+            errorDeHerramienta("no_autorizado", "No tienes permiso para esta operación."),
+          ),
+    );
+    render(<ListaTareasView />);
+    fireEvent.click(screen.getByRole("button", { name: "Borrar: Comprar pan" }));
+
+    fireEvent.click(await screen.findByRole("button", { name: "Borrar tarea" }));
+
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "No tienes permiso para esta operación.",
+    );
+    expect(agregarContexto).not.toHaveBeenCalled();
+  });
+});

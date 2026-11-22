@@ -2,6 +2,7 @@
 // valida en el momento para que los errores digan qué hacer (criterio UX de la Parte 5) y entrega los datos;
 // quien lo usa llama a crear_tarea. Los límites repiten los del contrato (título 1–120, descripción 1000).
 import { useState, type SyntheticEvent } from "react";
+import { MAX_DESCRIPCION, MAX_TITULO, PRIORIDADES } from "./fields.ts";
 
 export interface NuevaTarea {
   readonly titulo: string;
@@ -16,14 +17,6 @@ export interface NewTaskFormProps {
   readonly error: string | undefined;
   readonly enviando: boolean;
 }
-
-const MAX_TITULO = 120;
-const MAX_DESCRIPCION = 1000;
-const PRIORIDADES = [
-  ["baja", "Baja"],
-  ["media", "Media"],
-  ["alta", "Alta"],
-] as const;
 
 export function NewTaskForm({ onSubmit, onCancel, error, enviando }: NewTaskFormProps) {
   const [titulo, setTitulo] = useState("");

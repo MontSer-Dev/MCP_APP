@@ -16,6 +16,8 @@ export interface TaskListProps {
   readonly onCompletar?: TaskRowProps["onCompletar"];
   readonly onEditar?: TaskRowProps["onEditar"];
   readonly onBorrar?: TaskRowProps["onBorrar"];
+  // Ids de las tareas con una escritura en curso.
+  readonly ocupadas?: ReadonlySet<string>;
 }
 
 function resumen(mostradas: number, total: number): string {
@@ -41,6 +43,7 @@ export function TaskList({
   onCompletar,
   onEditar,
   onBorrar,
+  ocupadas,
 }: TaskListProps) {
   const cambiarEstado = (valor: string) => {
     onFiltrosChange(nuevosFiltros(valor, filtros.prioridad ?? ""));
@@ -95,6 +98,7 @@ export function TaskList({
               onCompletar={onCompletar}
               onEditar={onEditar}
               onBorrar={onBorrar}
+              ocupada={ocupadas?.has(tarea.id) ?? false}
             />
           ))}
         </ul>

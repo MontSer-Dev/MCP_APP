@@ -3,6 +3,7 @@
 // (C8): el título es un botón, así que se abre con el ratón o con Enter, y Esc cancela. Solo se envían los
 // campos que cambian. Todo el texto pasa por JSX, que lo escapa; el título va en <bdi>.
 import { useState, type KeyboardEvent } from "react";
+import { MAX_TITULO, PRIORIDADES } from "./fields.ts";
 import type { TareaPublica } from "./types.ts";
 
 export interface CambiosDeTarea {
@@ -14,8 +15,11 @@ export interface CambiosDeTarea {
 export interface TaskRowProps {
   readonly tarea: TareaPublica;
   readonly onCompletar?: (tarea: TareaPublica, estado: TareaPublica["estado"]) => void;
-  readonly onEditar?: (tarea: TareaPublica, cambios: CambiosDeTarea) => void;
+  // Si devuelve una promesa rechazada (no se guardó), la edición sigue abierta con lo escrito.
+  readonly onEditar?: (tarea: TareaPublica, cambios: CambiosDeTarea) => void | Promise<void>;
   readonly onBorrar?: (tarea: TareaPublica) => void;
+  // Con una escritura en curso, los controles de la fila se desactivan (sin doble envío).
+  readonly ocupada?: boolean;
 }
 
 const PRIORIDAD: Record<TareaPublica["prioridad"], string> = {
@@ -69,7 +73,7 @@ function EditableRow({
         aria-label="Título de la tarea"
         className="lt-titulo"
         value={titulo}
-        maxLength={120}
+        maxLength={MAX_TITULO}
         onChange={(e) => {
           setTitulo(e.target.value);
         }}
@@ -81,9 +85,11 @@ function EditableRow({
           setPrioridad(e.target.value as TareaPublica["prioridad"]);
         }}
       >
-        <option value="baja">Baja</option>
-        <option value="media">Media</option>
-        <option value="alta">Alta</option>
+        {PRIORIDADES.map(([valor, texto]) => (
+          <option key={valor} value={valor}>
+            {texto}
+          </option>
+        ))}
       </select>
       <input
         aria-label="Fecha límite de la tarea"
@@ -112,7 +118,7 @@ function EditableRow({
   );
 }
 
-export function TaskRow({ tarea, onCompletar, onEditar, onBorrar }: TaskRowProps) {
+export function TaskRow({ tarea, onCompletar, onEditar, onBorrar, ocupada = false }: TaskRowProps) {
   const [editando, setEditando] = useState(false);
   const hecha = tarea.estado === "completada";
 
@@ -124,8 +130,16 @@ export function TaskRow({ tarea, onCompletar, onEditar, onBorrar }: TaskRowProps
           setEditando(false);
         }}
         onGuardar={(cambios) => {
-          setEditando(false);
-          if (Object.keys(cambios).length > 0) onEditar(tarea, cambios);
+          if (Object.keys(cambios).length === 0) {
+            setEditando(false);
+            return;
+          }
+          Promise.resolve(onEditar(tarea, cambios)).then(
+            () => {
+              setEditando(false);
+            },
+            () => undefined,
+          );
         }}
       />
     );
@@ -139,7 +153,7 @@ export function TaskRow({ tarea, onCompletar, onEditar, onBorrar }: TaskRowProps
         type="checkbox"
         aria-label={`Completada: ${tarea.titulo}`}
         checked={hecha}
-        disabled={onCompletar === undefined}
+        disabled={onCompletar === undefined || ocupada}
         onChange={() => {
           onCompletar?.(tarea, hecha ? "pendiente" : "completada");
         }}
@@ -150,6 +164,7 @@ export function TaskRow({ tarea, onCompletar, onEditar, onBorrar }: TaskRowProps
         <button
           type="button"
           className="lt-titulo-boton"
+          disabled={ocupada}
           aria-label={`Editar: ${tarea.titulo}`}
           onClick={() => {
             setEditando(true);
@@ -171,6 +186,7 @@ export function TaskRow({ tarea, onCompletar, onEditar, onBorrar }: TaskRowProps
         <button
           type="button"
           className="lt-borrar"
+          disabled={ocupada}
           aria-label={`Borrar: ${tarea.titulo}`}
           onClick={() => {
             onBorrar(tarea);

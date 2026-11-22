@@ -4,7 +4,7 @@
 // ThemeProvider aplica el tema claro u oscuro y los estilos del host (C8, S10); colorScheme hace que
 // los controles nativos, como las listas desplegables, también sigan el tema.
 import { ThemeProvider, useCallTool, useModelContext, useToolContext } from "mcp-use/react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AVISO_DE_DATOS, asData } from "../../src/mcp/untrusted-text.ts";
 import "./styles.css";
 import { DeleteDialog } from "./delete-dialog.tsx";
@@ -76,6 +76,13 @@ export default function ListaTareasView() {
   const [aviso, setAviso] = useState<Aviso | undefined>(undefined);
   const [errorDeAccion, setErrorDeAccion] = useState<string | undefined>(undefined);
   const [borrado, setBorrado] = useState<BorradoPendiente | undefined>(undefined);
+  // Tareas con una escritura en curso: sus controles se desactivan para no enviar dos veces el mismo cambio
+  // (aviso R3-checkbox-no-inflight-guard). La referencia evita la carrera entre dos clics seguidos.
+  const [ocupadas, setOcupadas] = useState<ReadonlySet<string>>(new Set());
+  const enCurso = useRef(new Set<string>());
+  // Cada envío del formulario tiene su número; al cancelar se adelanta, y la respuesta tardía del envío
+  // cancelado se descarta (aviso R3-stale-create-error-after-cancel).
+  const envioDeCreacion = useRef(0);
 
   useEffect(() => {
     if (aviso === undefined) return undefined;
@@ -117,9 +124,9 @@ export default function ListaTareasView() {
   };
 
   // Si no llega al modelo, no se molesta a la persona: el cambio ya está hecho y se ve en la lista.
-  const informarAlModelo = (accion: string, titulo: string) => {
+  const informarAlModelo = (frase: string, titulo: string) => {
     modelo
-      .add(CLAVE_DE_CAMBIO, { type: "text", text: resumenDeCambio(accion, titulo) })
+      .add(CLAVE_DE_CAMBIO, { type: "text", text: resumenDeCambio(frase, titulo) })
       .catch(() => undefined);
   };
 
@@ -129,36 +136,59 @@ export default function ListaTareasView() {
   };
 
   const crearTarea = (datos: NuevaTarea) => {
+    const envio = ++envioDeCreacion.current;
+    const vigente = () => envio === envioDeCreacion.current;
     setCreando(true);
     setErrorAlCrear(undefined);
     crear
       .callTool(datos)
       .then((resultado) => {
-        setFormularioAbierto(false);
+        // La tarea existe aunque se cancelara: se refresca y se avisa; el formulario solo se cierra si sigue
+        // siendo el de este envío.
+        if (vigente()) setFormularioAbierto(false);
         refrescar();
         informarAlModelo("ha creado en la App", resultado.structuredContent.tarea.titulo);
       })
       .catch((error: unknown) => {
+        if (!vigente()) return;
         setErrorAlCrear(
           errorMessage(error, "No se pudo crear la tarea. Revisa los datos e inténtalo de nuevo."),
         );
       })
       .finally(() => {
-        setCreando(false);
+        if (vigente()) setCreando(false);
       });
   };
 
+  const marcarOcupada = (id: string, ocupada: boolean) => {
+    if (ocupada) enCurso.current.add(id);
+    else enCurso.current.delete(id);
+    setOcupadas(new Set(enCurso.current));
+  };
+
   // Una escritura desde una fila: si va bien, se refresca la lista y se avisa; si falla, se dice por qué.
-  const accion = (promesa: Promise<unknown>, generico: string, alTerminar: () => void) => {
+  // Devuelve si fue bien; mientras dura, la tarea queda ocupada.
+  const ejecutarCambio = (
+    id: string,
+    promesa: Promise<unknown>,
+    generico: string,
+    alTerminar: () => void,
+  ): Promise<boolean> => {
     setErrorDeAccion(undefined);
-    promesa
+    marcarOcupada(id, true);
+    return promesa
       .then(() => {
         refrescar();
         alTerminar();
+        return true;
       })
       .catch((error: unknown) => {
         setAviso(undefined);
         setErrorDeAccion(errorMessage(error, generico));
+        return false;
+      })
+      .finally(() => {
+        marcarOcupada(id, false);
       });
   };
 
@@ -169,8 +199,9 @@ export default function ListaTareasView() {
   };
 
   const completarTarea = (tarea: TareaPublica, estado: TareaPublica["estado"]) => {
+    if (enCurso.current.has(tarea.id)) return;
     const generico = "No se pudo cambiar la tarea. Inténtalo de nuevo.";
-    accion(completar.callTool({ id: tarea.id, estado }), generico, () => {
+    void ejecutarCambio(tarea.id, completar.callTool({ id: tarea.id, estado }), generico, () => {
       informarAlModelo(
         estado === "completada"
           ? "ha marcado como completada en la App"
@@ -180,7 +211,8 @@ export default function ListaTareasView() {
       setAviso({
         texto: estado === "completada" ? "Tarea completada." : "Tarea marcada como pendiente.",
         deshacer: () => {
-          accion(
+          void ejecutarCambio(
+            tarea.id,
             completar.callTool({ id: tarea.id, estado: tarea.estado }),
             generico,
             deshecho(tarea.titulo),
@@ -190,21 +222,26 @@ export default function ListaTareasView() {
     });
   };
 
-  const editarTarea = (tarea: TareaPublica, cambios: CambiosDeTarea) => {
+  // Devuelve una promesa que se rechaza si no se guardó: la fila deja la edición abierta con lo escrito
+  // (aviso R3-edit-lost-on-failure).
+  const editarTarea = (tarea: TareaPublica, cambios: CambiosDeTarea): Promise<void> => {
     const generico = "No se pudieron guardar los cambios. Inténtalo de nuevo.";
     const anteriores = valoresAnteriores(tarea, cambios);
-    accion(editar.callTool({ id: tarea.id, ...cambios }), generico, () => {
+    return ejecutarCambio(tarea.id, editar.callTool({ id: tarea.id, ...cambios }), generico, () => {
       informarAlModelo("ha editado en la App", cambios.titulo ?? tarea.titulo);
       setAviso({
         texto: "Cambios guardados.",
         deshacer: () => {
-          accion(
+          void ejecutarCambio(
+            tarea.id,
             editar.callTool({ id: tarea.id, ...anteriores }),
             generico,
             deshecho(tarea.titulo),
           );
         },
       });
+    }).then((guardado) => {
+      if (!guardado) throw new Error("No se guardaron los cambios.");
     });
   };
 
@@ -250,8 +287,10 @@ export default function ListaTareasView() {
     <NewTaskForm
       onSubmit={crearTarea}
       onCancel={() => {
+        envioDeCreacion.current += 1;
         setFormularioAbierto(false);
         setErrorAlCrear(undefined);
+        setCreando(false);
       }}
       error={errorAlCrear}
       enviando={creando}
@@ -276,6 +315,7 @@ export default function ListaTareasView() {
           onCompletar={completarTarea}
           onEditar={editarTarea}
           onBorrar={pedirBorrado}
+          ocupadas={ocupadas}
           tareas={datos.tareas}
           total={datos.total}
           filtros={filtros}
