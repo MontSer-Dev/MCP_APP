@@ -1,0 +1,147 @@
+// @vitest-environment jsdom
+// Parte 5, widget (C7–C10): escrituras desde la App. Se simula «mcp-use/react» con un manejador por
+// herramienta, para comprobar qué se llama y con qué argumentos. Errores hacia fuera: el mensaje del contrato
+// (dice cómo resolverlo) o uno genérico.
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
+import ListaTareasView from "../../../views/lista-tareas/view.tsx";
+import type { TareaPublica } from "../../../views/lista-tareas/types.ts";
+
+const { useToolContext, useCallTool } = vi.hoisted(() => ({
+  useToolContext: vi.fn(),
+  useCallTool: vi.fn(),
+}));
+
+vi.mock("mcp-use/react", () => ({
+  useToolContext,
+  useCallTool,
+  ThemeProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+}));
+
+function tarea(cambios: Partial<TareaPublica>): TareaPublica {
+  return {
+    id: "3f2b8c1e-abcd-4abc-8abc-abcdefabcde1",
+    titulo: "Comprar pan",
+    descripcion: null,
+    prioridad: "media",
+    estado: "pendiente",
+    fecha_limite: null,
+    creada_en: "2026-11-22T10:00:00.000Z",
+    actualizada_en: "2026-11-22T10:00:00.000Z",
+    ...cambios,
+  };
+}
+
+const INICIAL = { tareas: [tarea({})], total: 1 };
+
+// Un callTool por herramienta.
+let herramientas: Record<string, Mock>;
+
+// Error de herramienta como lo entrega useCallTool (ToolError con el resultado isError).
+function errorDeHerramienta(codigo: string, mensaje: string): Error {
+  return Object.assign(new Error(mensaje), {
+    result: {
+      isError: true,
+      content: [{ type: "text", text: mensaje }],
+      structuredContent: { codigo, mensaje },
+    },
+  });
+}
+
+beforeEach(() => {
+  herramientas = {
+    listar_tareas: vi.fn().mockResolvedValue({ structuredContent: INICIAL }),
+    crear_tarea: vi
+      .fn()
+      .mockResolvedValue({ structuredContent: { tarea: tarea({ titulo: "Nueva" }) } }),
+    completar_tarea: vi.fn(),
+    editar_tarea: vi.fn(),
+    borrar_tarea: vi.fn(),
+  };
+  useCallTool.mockImplementation((nombre: string) => ({
+    callTool: herramientas[nombre],
+    data: undefined,
+    error: undefined,
+    isPending: false,
+  }));
+  useToolContext.mockReturnValue({
+    status: "ready",
+    toolInput: { estado: "pendiente" },
+    toolOutput: INICIAL,
+  });
+});
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+
+function abrirFormulario() {
+  render(<ListaTareasView />);
+  fireEvent.click(screen.getByRole("button", { name: "+ Nueva tarea" }));
+}
+
+function rellenarYCrear(titulo: string) {
+  fireEvent.change(screen.getByLabelText(/^Título/), { target: { value: titulo } });
+  fireEvent.click(screen.getByRole("button", { name: "Crear tarea" }));
+}
+
+describe("C7: crear una tarea desde el widget", () => {
+  it("«+ Nueva tarea» abre el formulario", () => {
+    abrirFormulario();
+
+    expect(screen.getByRole("form", { name: "Nueva tarea" })).toBeDefined();
+  });
+
+  it("crear llama a crear_tarea con los datos, refresca la lista con los filtros y cierra el formulario", async () => {
+    abrirFormulario();
+
+    rellenarYCrear("Comprar leche");
+
+    await waitFor(() => {
+      expect(herramientas.listar_tareas).toHaveBeenCalledWith({ estado: "pendiente" });
+    });
+    expect(herramientas.crear_tarea).toHaveBeenCalledWith({
+      titulo: "Comprar leche",
+      prioridad: "media",
+    });
+    expect(screen.queryByRole("form", { name: "Nueva tarea" })).toBeNull();
+  });
+
+  it("si el servidor rechaza, muestra su mensaje y deja el formulario abierto", async () => {
+    herramientas.crear_tarea?.mockRejectedValue(
+      errorDeHerramienta("limite_alcanzado", "Has llegado al máximo de 500 tareas."),
+    );
+    abrirFormulario();
+
+    rellenarYCrear("Una más");
+
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Has llegado al máximo de 500 tareas.",
+    );
+    expect(screen.getByRole("form", { name: "Nueva tarea" })).toBeDefined();
+    expect(herramientas.listar_tareas).not.toHaveBeenCalled();
+  });
+
+  it("un fallo que no viene del contrato muestra un mensaje genérico sin el detalle", async () => {
+    herramientas.crear_tarea?.mockRejectedValue(
+      new Error("Input validation error: detalle técnico"),
+    );
+    abrirFormulario();
+
+    rellenarYCrear("Comprar pan");
+
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "No se pudo crear la tarea. Revisa los datos e inténtalo de nuevo.",
+    );
+  });
+
+  it("«Cancelar» cierra el formulario sin llamar a ninguna herramienta", () => {
+    abrirFormulario();
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+
+    expect(screen.queryByRole("form", { name: "Nueva tarea" })).toBeNull();
+    expect(herramientas.crear_tarea).not.toHaveBeenCalled();
+  });
+});

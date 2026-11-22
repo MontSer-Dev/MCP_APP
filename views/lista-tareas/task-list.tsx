@@ -1,6 +1,7 @@
 // Lista de tareas del widget (Parte 4, prueba 4; boceto de docs/ux/bocetos-widgets.md). Componente de
 // presentación: recibe los datos por props y avisa de los cambios de filtro; no llama a mcp-use. Todo el
 // texto se muestra con JSX, que React escapa; nunca se inyecta HTML (ADR-003).
+import type { ReactNode } from "react";
 import type { Filtros, TareaPublica } from "./types.ts";
 
 export interface TaskListProps {
@@ -8,6 +9,8 @@ export interface TaskListProps {
   readonly total: number;
   readonly filtros: Filtros;
   readonly onFiltrosChange: (filtros: Filtros) => void;
+  // Lo que va entre la cabecera y la lista (Parte 5: «+ Nueva tarea» y su formulario).
+  readonly debajoDeCabecera?: ReactNode;
 }
 
 const PRIORIDAD: Record<TareaPublica["prioridad"], string> = {
@@ -56,7 +59,13 @@ function nuevosFiltros(estado: string, prioridad: string): Filtros {
   };
 }
 
-export function TaskList({ tareas, total, filtros, onFiltrosChange }: TaskListProps) {
+export function TaskList({
+  tareas,
+  total,
+  filtros,
+  onFiltrosChange,
+  debajoDeCabecera,
+}: TaskListProps) {
   const cambiarEstado = (valor: string) => {
     onFiltrosChange(nuevosFiltros(valor, filtros.prioridad ?? ""));
   };
@@ -98,6 +107,7 @@ export function TaskList({ tareas, total, filtros, onFiltrosChange }: TaskListPr
           </label>
         </div>
       </header>
+      {debajoDeCabecera}
       {tareas.length === 0 ? (
         <p className="lt-vacio">No hay tareas que mostrar con estos filtros.</p>
       ) : (
