@@ -2,7 +2,7 @@
 
 Objetivo: el servidor usa PostgreSQL de verdad, se empaqueta en una imagen mínima y sin privilegios y se publica detrás de un proxy con HTTPS en el equipo local, con copias cifradas y restauración probada. Fuente de verdad: `docs/plan/Plan_MCP_App_V5.md` (sección «Parte 8», refuerzos V3 y V4; bloque D de la instalación).
 Rama: `stacked-to-main` en tres PR: A `parte-08/postgres` (A1–A6), B `parte-08/imagen` (B1–B4), C `parte-08/produccion-local` (C1–C4). La PR D (servidor remoto) queda fuera de esta parte (L2). Ejecutor de pruebas: Vitest. Paradas al final de cada PR y en las decisiones bloqueantes (L2).
-Estado: plan aprobado (L2); PR A en curso.
+Estado: plan aprobado (L2); PR A lista para entregar en `parte-08/postgres` (L10).
 
 ## Specs
 
@@ -39,8 +39,8 @@ Los requisitos citan el plan literalmente. Precedencia (del plan): «decisiones 
 | A2 | S5, S8 | inline | Comando de migraciones con el rol de migraciones y el de identidad (L4) | hecho (L4) | `8f0b1f7` |
 | A3 | S5, S7 ALIAS-004, S8 | inline | `index.ts` con los adaptadores PostgreSQL de tareas, identidades y auditoría | hecho (L6) | `ff17ab4` |
 | A4 | S8 | inline | Auditoría: sin `DELETE` ni purga para el rol de la aplicación | hecho (L5) | `7153bb5` |
-| A5 | S8 | inline | Mensajes genéricos en los 401 y 403 | hecho (L7) | este commit |
-| A6 | S7, S8 | inline | Cierre de la PR A: matriz, Snyk, verificador, revisión, entrega | pendiente | — |
+| A5 | S8 | inline | Mensajes genéricos en los 401 y 403 | hecho (L7) | `39de424` |
+| A6 | S7, S8 | inline | Cierre de la PR A: matriz, Snyk, verificador, revisión, entrega | hecho (L8–L10) | `b3f704f`, `0bf2314`, este commit |
 | B1 | S2.1, S2.2, S3.1, S4 | inline | Dockerfile multietapa y `.dockerignore` (imagen base: aprobación) | pendiente | — |
 | B2 | S8 | inline | CSP de producción, `frame-ancestors` y `Content-Disposition` con la imagen real | pendiente | — |
 | B3 | S2.3, S3.2, S4 | inline | Trivy en la CI (toca CI: aprobación) | pendiente | — |
@@ -102,3 +102,6 @@ Previsión: unas 1.800 líneas en total, por encima de 400, así que se entrega 
     - **Docs:** `LOCAL_DEMO_DATA` no se valida con Zod (se aclara en `docs/configuracion.md`), y faltaba un punto en la fila ALIAS-006.
     - **Precisión sobre L7:** de los textos fijos residuales de mcp-use, solo el del `sub` vacío lo fija una prueba; «Missing Authorization header» e «Insufficient scope» se citan por lectura del código.
   - **Aceptados:** ADV-4, `LOCAL_DEMO_DATA=1` se ignora con PostgreSQL, igual que ya pasaba con memoria; ADV-5, un token rechazado puede dejar hasta tres líneas `token_rechazado` por petición, con el volumen limitado por los cupos.
+- **L10 (2026-11-23, A6: revisión de Gentle-AI y entrega de la PR A):** evaluación de riesgo alto (25 ficheros, 1127 líneas; autenticación en `src/auth/oauth-provider.ts`). El responsable eligió «Revisar este cambio». Lineage `review-b39569b3d0ae9ca5`, lentes risk, resilience y reliability, después de las correcciones de L9 → `approved` → `acknowledge-approved` → `acknowledged`.
+  - La revisión dejó avisos no bloqueantes («advisory findings»). Error propio: la salida se recortó al mostrarla y no se conservaron enteros; Gentle-AI no ofrece un comando para volver a leerlos. No impiden la aprobación.
+  - Entrega: bundle `.bundles/parte-08-a.bundle` (`main..parte-08/postgres`). El push y la PR los hace el responsable.
