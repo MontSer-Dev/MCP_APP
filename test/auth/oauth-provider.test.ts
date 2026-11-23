@@ -45,6 +45,8 @@ describe("C1: sin token", () => {
 
     expect(respuesta.status).toBe(401);
     expect(respuesta.headers.get("www-authenticate")).toContain(`resource_metadata="${METADATOS}"`);
+    // AUTH-001: «401; sin cuerpo de datos». La respuesta no lleva resultado JSON-RPC.
+    expect(respuesta.message).not.toHaveProperty("result");
   });
 });
 

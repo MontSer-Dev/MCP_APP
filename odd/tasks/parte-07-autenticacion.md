@@ -43,8 +43,8 @@ Los requisitos citan el plan literalmente. Precedencia (del plan): «decisiones 
 | C5 | S3.5, S6 | inline | Identidad de (emisor, `sub`); contratos estrictos | hecho | `541d187` |
 | C6 | S3.6 | inline | BOLA en las cinco herramientas | hecho (L14) | `14fde90` |
 | C7 | S3.7, S6 | inline | Tokens fuera de los registros y sin reenvío | hecho (L15) | `6364ba1` |
-| C8 | S3.8 | inline | Prueba manual con pepe y luis | hecho (L21, L22) | `b62bdfb`, `21fb9c3`, este commit |
-| C9 | S7, S9 D-5 | inline | Permiso ligado a la sesión, cupo por persona, caducidad y revocación | hecho (L20, L23) | `b019d52`, `fb4cfe0`, este commit |
+| C8 | S3.8 | inline | Prueba manual con pepe y luis | hecho (L21, L22) | `b62bdfb`, `21fb9c3`, `f872be3` |
+| C9 | S7, S9 D-5 | inline | Permiso ligado a la sesión, cupo por persona, caducidad y revocación | hecho (L20, L23) | `b019d52`, `fb4cfe0`, `0082d8f` |
 | C10 | S5, S8 | inline | Cierre: matriz, Snyk, explicación del flujo | pendiente | — |
 
 ## Log
@@ -203,3 +203,10 @@ Los requisitos citan el plan literalmente. Precedencia (del plan): «decisiones 
   - **Herramienta:** `borrar_tarea` toma la sesión de `ctx.auth.user`, el token verificado, nunca de los argumentos.
   - **Extremo a extremo** (`test/auth/session-permit.test.ts`): desde otra sesión de luis, el permiso responde igual que uno inventado y no borra; en la misma sesión, borra. Control negativo: si la herramienta no pasa la sesión, falla.
   - `docs/caducidad-y-revocacion.md` actualizado.
+- **L24 (2026-11-23, C10, cierre: matriz y Snyk):** el responsable pidió «sigue con C10».
+  - **Matriz** (`docs/seguridad/matriz-requisitos-v4.md`), las diez filas de S8 con prueba negativa, evidencia, propietario, puerta y estado:
+    - Cumplido (Parte 7): AUTH-001, AUTH-002, AUTH-005, AUTH-007.
+    - Parcial (Parte 7): AUTH-003 y AUTH-008 (se repiten en la Parte 9), AUTH-004 y AUTH-006 (roles en la Parte 10), ALIAS-003 y ALIAS-008 (equipos, histórico y retención en las Partes 9 y 10).
+    - ALIAS-002 corregida: ya no dice que la identidad sale de `LOCAL_OWNER_ID`.
+    - La prueba C1 añade la aserción «sin cuerpo de datos» que pide AUTH-001.
+  - **Snyk Code** sobre todo el repositorio: 0 hallazgos en `src/`. Cuatro de severidad baja, todos en pruebas anteriores a esta PR y aceptados: HTTP del emisor local de pruebas y del arnés (loopback), y la clave fija del ataque «HS256 con la clave pública» (`h3-oauth.test.ts`, intencionada).
