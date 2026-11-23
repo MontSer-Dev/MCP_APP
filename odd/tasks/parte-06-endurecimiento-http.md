@@ -100,3 +100,8 @@ Los requisitos citan el plan literalmente. Precedencia (del plan): «decisiones 
   - **A3:** con `ownerOnlyPolicy`, un intento sobre una tarea ajena queda como «rechazado/no_encontrada», igual que un id inexistente (la política oculta a propósito si la tarea existe), así que «denegado» solo aparece cuando una acción está revocada. Limita el análisis de intrusiones; se revisa con la política de la Etapa 4 (Parte 10).
   - **A4:** no se auditan las llamadas que rechaza la validación del SDK (ya en L17) ni los 429 del límite de escrituras, que ocurren antes del manejador. Se anota para la Parte 8, con la auditoría conectada.
   - Directorio temporal del verificador borrado; dejó en la base de pruebas una fila de auditoría de 2003 con un usuario aleatorio, que no se puede borrar porque la tabla es de solo inserción.
+  - Revisión nativa de Gentle-AI sobre `c188b09`: consentimiento del responsable «Revisar este cambio»; enfoques riesgo, fiabilidad y legibilidad; `approved` y acuse hecho (`authority: burned`). Avisos informativos:
+    - R1-audit-append-only-bypassable-by-app-role: igual que A2, para la Parte 8.
+    - R3-delete-permit-step-audited-as-deletion: el primer paso de borrar, que solo emite el permiso, queda como acción «borrar» igual que el segundo; distinguirlos queda para la Parte 8.
+    - R2-correlation-parsed-from-message, R2-duplicated-tool-name-literal, R2-response-headers-module-name, R3-denied-classification-untested y R3-purge-future-test-clock-skew: sugerencias.
+  - Entrega de la PR C: `.bundles/parte-06-c.bundle` (rama `parte-06/auditoria-cierre`, apilada sobre la PR B). Falta del cierre (C11): la prueba manual (`docs/ux/prueba-manual-parte-06.md`), la revisión de la lista ASVS por el responsable y Snyk.
