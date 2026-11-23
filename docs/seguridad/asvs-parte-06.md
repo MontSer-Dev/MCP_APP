@@ -30,12 +30,12 @@
 | 14.3.2 | Modos de depuración desactivados en producción | Cumple | `test/http/inspector-production.test.ts`. Comprobación real con `npm start`: `/mcp/inspector` 404. Control negativo con `--with-inspector`: 200. |
 | 14.3.3 | Las respuestas no revelan versiones de los componentes | Cumple | Sin cabeceras `Server` ni `X-Powered-By` (`test/http/cors-cache.test.ts`). |
 | 14.4.1 | Content-Type en cada respuesta, con juego de caracteres seguro | Parcial | Las respuestas del servidor son JSON (`application/json`, UTF-8 por definición, RFC 8259) o el flujo de eventos de mcp-use. La cabecera de las vistas HTML y de los recursos estáticos se revisa con el despliegue (Parte 8). |
-| 14.4.2 | Las respuestas de la API llevan `Content-Disposition: attachment` con nombre de fichero | Pendiente (Parte 8) | No se envía. Su objetivo es que el navegador no interprete una respuesta de API como página; hoy lo cubren `nosniff` y el tipo JSON. Se decide con las cabeceras de despliegue. |
-| 14.4.3 | Cabecera Content-Security-Policy | Parcial | El widget declara su CSP sin dominios externos (Parte 4, H7). La CSP de desarrollo y la de las respuestas del servidor quedan para la Parte 8 (RP-1 de la Parte 4). |
+| 14.4.2 | Las respuestas de la API llevan `Content-Disposition: attachment` con nombre de fichero | Parcial (Parte 8) | Las respuestas JSON propias llevan `attachment; filename="api.json"`; el streaming y los recursos del widget no (`test/http/deploy-headers.test.ts`, B2). Las respuestas que mcp-use genera antes de cualquier middleware (401, metadatos) no la llevan (aviso A1 de la PR A). |
+| 14.4.3 | Cabecera Content-Security-Policy | Parcial (Parte 8) | Las respuestas propias llevan `default-src 'none'; frame-ancestors 'none'` (B2). El widget declara su CSP sin dominios externos (Parte 4, H7), y en producción sin `'unsafe-eval'` ni el WebSocket de desarrollo, que solo añade `mcp-use dev` (B2). Misma excepción que 14.4.2 para las respuestas previas de mcp-use. |
 | 14.4.4 | `X-Content-Type-Options: nosniff` en todas las respuestas | Parcial | En todas las respuestas propias (`src/http/cache-headers.ts`, C11). Los 403 que mcp-use genera antes de cualquier middleware no la llevan (aviso A1 de la PR A). |
 | 14.4.5 | Strict-Transport-Security en todas las respuestas | Pendiente (Parte 9) | En local no hay TLS. Se aplica en el borde con HTTPS. |
 | 14.4.6 | Referrer-Policy adecuada | Parcial | `Referrer-Policy: no-referrer` en las respuestas propias (C11); misma excepción que 14.4.4. |
-| 14.4.7 | Contenido no incrustable por terceros salvo permiso (`frame-ancestors` o `X-Frame-Options`) | Pendiente (Parte 8) | Los widgets se muestran en iframes del host; la lista de orígenes que pueden incrustarlos se fija con la CSP de despliegue. |
+| 14.4.7 | Contenido no incrustable por terceros salvo permiso (`frame-ancestors` o `X-Frame-Options`) | Cumple (Parte 8) | El servidor no sirve páginas HTML: el HTML del widget viaja dentro del protocolo MCP y lo pinta el host en su propio iframe (comprobado con la imagen: `/` da 404). Además, las respuestas propias llevan `frame-ancestors 'none'` (B2). |
 | 14.5.1 | Solo los métodos HTTP en uso; registrar o avisar de los demás | Parcial | En `/mcp`, PUT y PATCH reciben 405, y DELETE, GET y HEAD reciben 204 vacío, sin ejecutar herramientas (verificadores de las PR B y C; igual que antes de esta parte). No se registran ni se avisa de los métodos no usados. |
 | 14.5.2 | El Origin no se usa para autenticar ni autorizar | Cumple | Origin solo decide si se acepta la petición (`src/http/origin-guard.ts`). La identidad sale del contexto del servidor (`currentSubject`) y la autorización, de la política central. |
 | 14.5.3 | CORS con lista estricta y sin el origen «null» | Cumple | `cors.origin` es la lista exacta de `ALLOWED_ORIGINS`, que rechaza «null» al validar la configuración (`test/config/server-config.test.ts`). `Origin: null` recibe 403 (`test/http/origin-guard.test.ts`). |
@@ -52,5 +52,5 @@
 
 - **Cumple:** 7.1.1, 7.1.2, 7.4.1, 14.2.1, 14.2.2, 14.3.2, 14.3.3, 14.5.2, 14.5.3, 11.1.3.
 - **Parcial:** 14.4.1, 14.4.3, 14.4.4, 14.4.6, 14.5.1, 11.1.4, 12.1.1.
-- **Pendiente:** 14.4.2 y 14.4.7 (Parte 8), 14.4.5 (Parte 9).
+- **Pendiente:** 14.4.5 (Parte 9). La Parte 8 pasó 14.4.2 a parcial y 14.4.7 a cumplido (B2).
 - **No aplica:** 14.2.3.

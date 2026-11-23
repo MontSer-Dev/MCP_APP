@@ -41,8 +41,8 @@ Los requisitos citan el plan literalmente. Precedencia (del plan): «decisiones 
 | A4 | S8 | inline | Auditoría: sin `DELETE` ni purga para el rol de la aplicación | hecho (L5) | `7153bb5` |
 | A5 | S8 | inline | Mensajes genéricos en los 401 y 403 | hecho (L7) | `39de424` |
 | A6 | S7, S8 | inline | Cierre de la PR A: matriz, Snyk, verificador, revisión, entrega | hecho (L8–L10) | `b3f704f`, `0bf2314`, este commit |
-| B1 | S2.1, S2.2, S3.1, S4 | inline | Dockerfile multietapa y `.dockerignore` (imagen base: aprobación) | hecho (L11, L12) | este commit |
-| B2 | S8 | inline | CSP de producción, `frame-ancestors` y `Content-Disposition` con la imagen real | pendiente | — |
+| B1 | S2.1, S2.2, S3.1, S4 | inline | Dockerfile multietapa y `.dockerignore` (imagen base: aprobación) | hecho (L11, L12) | `090c746` |
+| B2 | S8 | inline | CSP de producción, `frame-ancestors` y `Content-Disposition` con la imagen real | hecho (L13) | este commit |
 | B3 | S2.3, S3.2, S4 | inline | Trivy en la CI (toca CI: aprobación) | pendiente | — |
 | B4 | S4 | inline | Cierre de la PR B | pendiente | — |
 | C1 | S2.4, S3.3, S4 | inline | docker-compose de producción con Caddy; HTTP → HTTPS | pendiente | — |
@@ -123,3 +123,18 @@ Previsión: unas 1.800 líneas en total, por encima de 400, así que se entrega 
     - con `--read-only --cap-drop ALL --security-opt no-new-privileges` y valores sintéticos, arranca y queda `healthy`.
   - **Fallo encontrado en la sonda y corregido:** el proceso podía escribir en `/app`, porque la imagen nonroot ya entra como 65532 y `WORKDIR` creaba la carpeta a su nombre. Ahora se crea como root (`USER 0:0`) y el usuario sin privilegios llega al final; una prueba fija el orden. Reconstruida, ya no escribe ni en `/app`, ni en `src`, ni en `node_modules`, ni en el build (`EACCES`).
   - Tamaño: 363 MB, casi todo `node_modules` (incluidos react y el Inspector, que mcp-use declara como dependencias).
+- **L13 (2026-11-23, B2: cabeceras y CSP con la imagen real):**
+  - **Sondeo de la imagen** (en Windows, puerto `127.0.0.1:3999`):
+    - `/` da 404 en texto: el servidor no sirve páginas HTML;
+    - `/mcp` sin token da 401;
+    - los recursos del widget están en `/mcp/_mcp-use/views/lista-tareas/assets/…` (`application/javascript`, `nosniff`, sin caché);
+    - los metadatos OAuth y el 401, que genera mcp-use antes de nuestro middleware, no llevan nuestras cabeceras (aviso A1 de la PR A de la Parte 6).
+  - **Hallazgo para C2:** el HTML del widget carga su JS con `<script type="module">` desde el origen del servidor. Con un `Origin` ajeno (sintético, imitando al del host), el JS se sirve (200) pero sin `Access-Control-Allow-Origin`, y un módulo cargado desde otro origen necesita CORS. Se resuelve con «el dominio que Claude calcula para el widget» (S2.6, C2); la comprobación completa necesita un host real por HTTPS (PR D o Parte 9).
+  - **RP-1 de la Parte 4:** `'unsafe-eval'` y `ws://` solo los añade mcp-use con la recarga en caliente de `mcp-use dev` (`hmrWs`, en `index-node.js`). Un control que intentaba demostrarlo dentro del proceso con `NODE_ENV=development` no funcionó (hace falta el servidor de desarrollo del CLI), así que se retiró en lugar de afirmar algo falso.
+  - **RED → GREEN** (`test/http/deploy-headers.test.ts`):
+    - nuestras respuestas llevan `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`;
+    - las JSON llevan además `Content-Disposition: attachment; filename="api.json"`; el streaming y las respuestas que no son JSON, no;
+    - en producción, la CSP del widget no lleva `'unsafe-eval'` ni `ws://`.
+  - Con la imagen reconstruida, el JS del widget sigue saliendo (200) con la CSP nueva y sin `Content-Disposition`.
+  - ASVS (`docs/seguridad/asvs-parte-06.md`): 14.4.2 parcial, 14.4.3 parcial (ampliado), 14.4.7 cumple.
+  - Suite: 836 pruebas; lint y tipos sin errores.
