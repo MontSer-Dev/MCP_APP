@@ -2,7 +2,7 @@
 
 Objetivo: sustituir los valores cómodos por defecto de mcp-use por una configuración segura, explícita y comprobada con pruebas. Fuente de verdad: `docs/plan/Plan_MCP_App_V5.md` (sección «Parte 6», refuerzos V3 y V4), `docs/auditoria-mcp-use.md` (H1, H4, H5, H6), `docs/amenazas.md` (AM-05, AM-06, AM-08, AM-09, AM-10, AM-14).
 Rama: `stacked-to-main` en tres PR: A `parte-06/config-red` (C1–C5), B `parte-06/limites-errores` (C6–C8), C `parte-06/auditoria-cierre` (C9–C11). Previsión: unas 1.200 líneas de autor. Ejecutor de pruebas: Vitest. Parada tras cada ciclo (CLAUDE.md: «siempre en las Partes 6, 7, 10, 12 y 13»).
-Estado: C1 y C2 hechos. Ciclos seguidos sin paradas hasta el final de cada PR (L5). C3 en curso.
+Estado: Parte 6 cerrada (L21). C1–C11 hechos en las ramas `parte-06/config-red` (PR A), `parte-06/limites-errores` (PR B) y `parte-06/auditoria-cierre` (PR C), apiladas. Siguiente: subir y mergear las tres PR; después, Parte 7.
 
 ## Specs
 
@@ -51,7 +51,7 @@ Los requisitos citan el plan literalmente. Precedencia (del plan): «decisiones 
 | C8 | S2.7 | inline | Error genérico con identificador de correlación | hecho (L13) | commit «feat: add a correlation id to internal tool errors and log them internally» |
 | C9 | S2.8, S5, S6 | inline | Auditoría de escrituras: puerto, adaptador Postgres con retención (sin conectar hasta la Parte 8) y en memoria en el servidor (L17) | hecho (L17) | commit «feat: audit every write through an audit log port with a PostgreSQL adapter» |
 | C10 | S2.9 | inline | El arranque de producción no monta el inspector | hecho (L16) | commit «test: pin that the production start does not mount the Inspector» |
-| C11 | S4, S7 | inline | Cierre: ASVS nivel 1, matriz, prueba manual, Snyk y explicación | en curso (L18): falta la prueba manual, la revisión de la lista ASVS por el responsable y Snyk | `488bdf3` y commit «docs: add the Part 6 ASVS checklist, matrix rows and manual test guide» |
+| C11 | S4, S7 | inline | Cierre: ASVS nivel 1, matriz, prueba manual, Snyk y explicación | hecho (L18–L21; Snyk opcional, sin sesión) | `488bdf3` y commit «docs: add the Part 6 ASVS checklist, matrix rows and manual test guide» |
 
 ## Log
 
@@ -111,3 +111,17 @@ Los requisitos citan el plan literalmente. Precedencia (del plan): «decisiones 
   - **Guía corregida:** el cuerpo va en un fichero temporal sin BOM, enviado con `--data-binary "@fichero"`.
   - **Segundo intento** (literal del resultado pegado): «sin Origin: 200», «Origin ajeno: 403», «localhost en otro puerto: 403», «Host ajeno: 403». Cabeceras: `cache-control: no-cache, no-transform, no-store`, `referrer-policy: no-referrer`, `x-content-type-options: nosniff`.
   - **Claude Desktop** (literal): «Funciona en Claude Desktop: se ven las tareas y puedo crear».
+- **L21 (2026-11-23, cierre de la Parte 6):** revisión de la lista ASVS por el responsable (literal): «Leído, me parece correcto.»
+  - **Criterios (S4):**
+    - las nueve pruebas pasan; la 9 está reformulada según H4;
+    - todas las opciones de seguridad de mcp-use están escritas de forma explícita (`host`, `port`, `allowedOrigins`, `allowedHosts`, `cors` con todas sus opciones y `legacy`);
+    - los registros no contienen tokens, contraseñas ni contenido de tareas (C8, C9);
+    - lista ASVS nivel 1 revisada;
+    - refuerzos V3 y V4, con lo que falta anotado para las Partes 7 a 10;
+    - explicación de qué ataque bloquea cada control, entregada al responsable.
+  - **Snyk:** no se ejecutó porque la herramienta no tiene sesión iniciada; el responsable puede hacerlo cuando quiera (opcional).
+  - **Pendiente para partes siguientes:**
+    - Parte 7: cupo por persona para todas las peticiones, y permiso de borrado ligado a la sesión (RP-1 de la Parte 5).
+    - Parte 8: conectar PostgreSQL, retirar al rol de la aplicación DELETE y EXECUTE sobre la auditoría, auditar los 429, distinguir el paso 1 de borrar, y CSP, `frame-ancestors` y `Content-Disposition`.
+    - Parte 9: `legacy: "reject"` cuando los hosts hablen 2026-07-28, HSTS y límites de memoria y de cliente en el borde.
+    - Parte 10: retención mínima de la auditoría y su justificación.
