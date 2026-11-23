@@ -5,6 +5,7 @@
 | `plan/` | Plan V5 (fuente de verdad), copia literal | — |
 | `seguridad/matriz-requisitos-v4.md` | Los 34 requisitos verificables de V4.6 con prueba negativa, evidencia, propietario y puerta | En cada parte; completa en la Parte 10 |
 | `seguridad/matriz-acceso.md` | Usuario × rol × equipo × periodo × finalidad × detalle | Parte 2 y Parte 10 |
+| `seguridad/asvs-parte-06.md` | Lista ASVS 4.0.3 nivel 1 de configuración, errores y registros, con estado y evidencia | Parte 6; se revisa en las Partes 8 y 9 |
 | `seguridad/excepciones-auditoria.md` | Avisos de `npm audit` exceptuados temporalmente, con motivo y caducidad | Cuando se añade, renueva o borra una excepción |
 | `privacidad/clasificacion-datos.md` | Cada dato con su categoría, sensibilidad y si llega al modelo | Parte 2 y Parte 10 |
 | `privacidad/registro-tratamientos.md` | Registro de actividades de tratamiento | Parte 2 y Parte 10 |
@@ -19,6 +20,7 @@
 | `adr/` | Registros de decisiones de arquitectura: ADR-001 adoptar mcp-use; ADR-002 PostgreSQL y migraciones; ADR-003 tecnología del widget; ADR-004 transporte en local | Parte 1 y siguientes |
 | `ux/prueba-manual-parte-04.md` | Cómo arrancar el servidor con datos ficticios y probar `listar_tareas` y el widget en el Inspector y en Claude Desktop | Parte 4 |
 | `ux/prueba-manual-parte-05.md` | Prueba manual de inyección en Claude Desktop, herramientas que ve el modelo y uso del widget solo con teclado | Parte 5 |
+| `ux/prueba-manual-parte-06.md` | Controles HTTP desde Windows (Origin, Host, cabeceras) y comprobación de que Claude Desktop sigue funcionando con el servidor endurecido | Parte 6 |
 | `ux/bocetos-widgets.md` | Bocetos de los widgets (lista de tareas y los de la Etapa 4) con su comportamiento y accesibilidad | Parte 2; base de las Partes 4, 5 y 12 |
 | `identidad/arquitectura-alias.md` | Alias de técnicos (TEC-0001) e identidad por emisor y `subject` | Parte 2 y Parte 10 |
 
