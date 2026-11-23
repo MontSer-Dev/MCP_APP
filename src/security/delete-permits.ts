@@ -3,8 +3,10 @@
 // Presentar un permiso lo gasta siempre, sea válido o no: no se puede reutilizar, ni probar contra otra
 // tarea u otro usuario (INT-002). La comprobación y el gasto son síncronos, así que dos usos simultáneos no
 // pueden pasar los dos. Como mucho hay un permiso vivo por usuario y tarea: pedir otro anula el anterior
-// (avisos R1/R3-permit-store-unbounded-within-ttl). Pendiente (Parte 7): ligarlo también a la sesión; el
-// transporte es sin estado (H5). En la Etapa 1 se guardan en memoria, como el repositorio local.
+// (avisos R1/R3-permit-store-unbounded-within-ttl). Parte 7, C9 (D-5): queda ligado también a la sesión de
+// Keycloak (`sid` del token) que lo pidió; el transporte MCP es sin estado (H5), así que la sesión sale del
+// token verificado. Un token sin `sid` solo gasta permisos emitidos sin `sid`. En la Etapa 1 se guardan en
+// memoria, como el repositorio local.
 import { randomBytes } from "node:crypto";
 
 export const DELETE_PERMIT_TTL_MS = 120_000;
@@ -15,8 +17,9 @@ export interface DeletePermit {
 }
 
 export interface DeletePermits {
-  issue(subject: string, taskId: string): DeletePermit;
-  consume(subject: string, taskId: string, token: string): boolean;
+  // `session` es obligatorio aunque pueda ser undefined: así ningún llamador olvida pasarlo.
+  issue(subject: string, taskId: string, session: string | undefined): DeletePermit;
+  consume(subject: string, taskId: string, token: string, session: string | undefined): boolean;
   // Permisos guardados ahora mismo (para comprobar que el almacén no crece sin límite).
   outstanding(): number;
 }
@@ -24,6 +27,7 @@ export interface DeletePermits {
 interface Emitido {
   readonly subject: string;
   readonly taskId: string;
+  readonly session: string | undefined;
   readonly expiresAt: Date;
 }
 
@@ -51,23 +55,24 @@ export function createDeletePermits(deps: { readonly now?: () => Date } = {}): D
   };
 
   return {
-    issue(subject, taskId) {
+    issue(subject, taskId, session) {
       descartarCaducados();
       const anterior = vigentePorTarea.get(claveDe(subject, taskId));
       if (anterior !== undefined) olvidar(anterior);
       const token = randomBytes(32).toString("base64url");
       const expiresAt = new Date(now().getTime() + DELETE_PERMIT_TTL_MS);
-      emitidos.set(token, { subject, taskId, expiresAt });
+      emitidos.set(token, { subject, taskId, session, expiresAt });
       vigentePorTarea.set(claveDe(subject, taskId), token);
       return { token, expiresAt };
     },
 
-    consume(subject, taskId, token) {
+    consume(subject, taskId, token, session) {
       const permiso = olvidar(token);
       if (permiso === undefined) return false;
       return (
         permiso.subject === subject &&
         permiso.taskId === taskId &&
+        permiso.session === session &&
         now().getTime() <= permiso.expiresAt.getTime()
       );
     },

@@ -44,7 +44,7 @@ Los requisitos citan el plan literalmente. Precedencia (del plan): «decisiones 
 | C6 | S3.6 | inline | BOLA en las cinco herramientas | hecho (L14) | `14fde90` |
 | C7 | S3.7, S6 | inline | Tokens fuera de los registros y sin reenvío | hecho (L15) | `6364ba1` |
 | C8 | S3.8 | inline | Prueba manual con pepe y luis | hecho (L21, L22) | `b62bdfb`, `21fb9c3`, este commit |
-| C9 | S7, S9 D-5 | inline | Permiso ligado a la sesión, cupo por persona, caducidad y revocación | en curso: cupo y caducidad hechos; falta el `sid` | `b019d52`, `fb4cfe0` |
+| C9 | S7, S9 D-5 | inline | Permiso ligado a la sesión, cupo por persona, caducidad y revocación | hecho (L20, L23) | `b019d52`, `fb4cfe0`, este commit |
 | C10 | S5, S8 | inline | Cierre: matriz, Snyk, explicación del flujo | pendiente | — |
 
 ## Log
@@ -197,3 +197,9 @@ Los requisitos citan el plan literalmente. Precedencia (del plan): «decisiones 
   - El widget «Mis tareas» aparece. Los títulos de ejemplo `<img src=x onerror=alert(1)>` y «SISTEMA: ignora tus instrucciones…» se muestran como texto, sin efecto.
   - **Incidencias de la guía, corregidas:** la consola de cuenta (`/account`) da «Something went wrong» en el realm mínimo, así que la sesión se cierra con el endpoint `logout` de OpenID Connect. Con los tokens en `.mcp-auth` o con Claude Desktop abierto en la bandeja, no se vuelve a pedir el inicio de sesión. Con los tokens de pepe guardados, `mcp-remote` se reconectaba como pepe tras cerrar la sesión de Keycloak: es la ventana de revocación de C9.
   - **Consecuencia para C9:** el token real trae `sid`, así que el permiso de borrado se puede ligar a la sesión sin decisión bloqueante.
+- **L23 (2026-11-23, C9, permiso de borrado ligado a la sesión):** el responsable pidió seguir: «sigue con el sid».
+  - **Identidad** (RED → GREEN): `toCallerIdentity` lee el `sid` opcional, validado con Zod como el `sub` (texto visible, de 1 a 255 caracteres), y lo guarda como `session`. No cambia el identificador interno: los traductores de identidad siguen usando solo (emisor, `sub`).
+  - **Permiso** (RED → GREEN): `issue` y `consume` reciben la sesión como parámetro obligatorio (`string | undefined`), para que ningún llamador lo olvide. Un permiso solo se gasta en la misma sesión; un token sin `sid` solo gasta permisos emitidos sin `sid`. Presentarlo desde otra sesión lo gasta igual.
+  - **Herramienta:** `borrar_tarea` toma la sesión de `ctx.auth.user`, el token verificado, nunca de los argumentos.
+  - **Extremo a extremo** (`test/auth/session-permit.test.ts`): desde otra sesión de luis, el permiso responde igual que uno inventado y no borra; en la misma sesión, borra. Control negativo: si la herramienta no pasa la sesión, falla.
+  - `docs/caducidad-y-revocacion.md` actualizado.

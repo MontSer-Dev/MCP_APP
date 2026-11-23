@@ -30,6 +30,28 @@ describe("identidad de quien llama", () => {
     expect(() => toCallerIdentity(datos)).toThrow();
   });
 
+  // Parte 7, C9 (D-5): la sesión de Keycloak (`sid`) liga el permiso de borrado a la sesión que lo pidió.
+  it("incluye la sesión (sid) cuando el token la trae", () => {
+    expect(toCallerIdentity({ iss: EMISOR, sub: "a1b2c3", sid: "s-1" })).toEqual({
+      issuer: EMISOR,
+      subject: "a1b2c3",
+      session: "s-1",
+    });
+  });
+
+  it("sin sid, la identidad no lleva sesión", () => {
+    expect(toCallerIdentity({ iss: EMISOR, sub: "a1b2c3" })).not.toHaveProperty("session");
+  });
+
+  it.each([
+    ["vacío", ""],
+    ["numérico", 42],
+    ["con espacios", "s 1"],
+    ["de más de 255 caracteres", "s".repeat(256)],
+  ])("se rechaza un sid %s", (_caso, sid) => {
+    expect(() => toCallerIdentity({ iss: EMISOR, sub: "a1b2c3", sid })).toThrow();
+  });
+
   it("admite un sub de exactamente 255 caracteres visibles", () => {
     expect(toCallerIdentity({ iss: EMISOR, sub: "a".repeat(255) }).subject).toHaveLength(255);
   });
