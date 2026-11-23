@@ -16,12 +16,15 @@ const MIGRATIONS = fileURLToPath(new URL("../../migrations/app", import.meta.url
 let migrator: pg.Pool;
 let app: pg.Pool;
 let audit: PostgresAuditLog;
+let auditDueno: PostgresAuditLog;
 
 beforeAll(async () => {
   migrator = migratorPool();
   app = appPool();
   await runMigrations(migrator, MIGRATIONS, "app");
   audit = new PostgresAuditLog(app);
+  // Parte 8, A4: la purga (retención) la hace el dueño del esquema; la aplicación no puede.
+  auditDueno = new PostgresAuditLog(migrator);
 });
 
 afterAll(async () => {
@@ -141,7 +144,7 @@ describe("auditoría en PostgreSQL", () => {
     await audit.record(evento(subject, { occurredAt: new Date("2020-01-01T00:00:00.000Z") }));
     await audit.record(evento(subject, { occurredAt: new Date("2026-11-22T10:00:00.000Z") }));
 
-    await audit.purgeBefore(new Date("2021-01-01T00:00:00.000Z"));
+    await auditDueno.purgeBefore(new Date("2021-01-01T00:00:00.000Z"));
 
     const quedan = await entradasDe(subject);
     expect(quedan.map((fila) => fila.occurred_at.toISOString())).toEqual([
@@ -153,9 +156,25 @@ describe("auditoría en PostgreSQL", () => {
     const subject = randomUUID();
     await audit.record(evento(subject));
 
-    const codigo = await codigoDeError(audit.purgeBefore(new Date(Date.now() + 60_000)));
+    const codigo = await codigoDeError(auditDueno.purgeBefore(new Date(Date.now() + 60_000)));
 
     expect(codigo).toBeDefined();
+    expect(await entradasDe(subject)).toHaveLength(1);
+  });
+
+  // Parte 8, A4 (aviso A2 de la Parte 6): el rol de la aplicación no tiene permiso para borrar entradas ni
+  // para ejecutar la purga. Antes solo lo frenaba el trigger, que la purga o set_config podían saltar.
+  it("la aplicación no tiene permiso para borrar entradas ni para purgar", async () => {
+    const subject = randomUUID();
+    await audit.record(evento(subject, { occurredAt: new Date("2020-01-01T00:00:00.000Z") }));
+
+    const alBorrar = await codigoDeError(
+      app.query("DELETE FROM app.audit_events WHERE subject = $1", [subject]),
+    );
+    const alPurgar = await codigoDeError(audit.purgeBefore(new Date("2021-01-01T00:00:00.000Z")));
+
+    expect(alBorrar).toBe("42501");
+    expect(alPurgar).toBe("42501");
     expect(await entradasDe(subject)).toHaveLength(1);
   });
 });

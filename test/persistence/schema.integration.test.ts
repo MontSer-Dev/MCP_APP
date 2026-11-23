@@ -84,8 +84,15 @@ describe("ALIAS-001: alias único, irrepetible y estable", () => {
       alias(6),
     ]);
 
+    // Parte 8, A4: la aplicación ni siquiera tiene permiso de borrado (42501); el trigger sigue frenando
+    // al dueño del esquema (P0001).
     expect(
       await codigoDeError(app.query("DELETE FROM app.users WHERE tecnico_id = $1", [usuario(6)])),
+    ).toBe("42501");
+    expect(
+      await codigoDeError(
+        migrator.query("DELETE FROM app.users WHERE tecnico_id = $1", [usuario(6)]),
+      ),
     ).toBe("P0001");
   });
 
@@ -134,5 +141,29 @@ describe("ALIAS-004: tabla de correspondencias de identidad restringida", () => 
         ),
       ),
     ).toBe("23505");
+  });
+});
+
+// Parte 8, A4 (S8; L4): el rol de la aplicación solo lee, inserta y actualiza. El borrado de tareas es
+// lógico (UPDATE), así que no necesita DELETE en ninguna tabla, tampoco en las que se creen después.
+describe("A4: el rol de la aplicación no borra filas", () => {
+  it("no tiene permiso de DELETE sobre las tareas", async () => {
+    expect(
+      await codigoDeError(app.query("DELETE FROM app.tasks WHERE owner_id = $1", [usuario(7)])),
+    ).toBe("42501");
+  });
+
+  it("tampoco sobre una tabla nueva que cree el rol de migraciones", async () => {
+    const tabla = `zz_a4_${String(Date.now())}`;
+    await migrator.query(`CREATE TABLE app.${tabla} (x int)`);
+    try {
+      const { rows } = await app.query<{ puede: boolean }>(
+        "SELECT has_table_privilege(current_user, $1, 'DELETE') AS puede",
+        [`app.${tabla}`],
+      );
+      expect(rows[0]?.puede).toBe(false);
+    } finally {
+      await migrator.query(`DROP TABLE app.${tabla}`);
+    }
   });
 });

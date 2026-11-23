@@ -36,9 +36,9 @@ Los requisitos citan el plan literalmente. Precedencia (del plan): «decisiones 
 | ID | Specs | Ruta | Tarea | Estado | Commit |
 | --- | --- | --- | --- | --- | --- |
 | A1 | S8 | inline | Configuración de la base por variables de entorno, validada con Zod (un usuario por rol) | hecho (L3) | `d0f7ee8` |
-| A2 | S5, S8 | inline | Comando de migraciones con el rol de migraciones y el de identidad (L4) | hecho (L4) | este commit |
+| A2 | S5, S8 | inline | Comando de migraciones con el rol de migraciones y el de identidad (L4) | hecho (L4) | `8f0b1f7` |
 | A3 | S5, S7 ALIAS-004, S8 | inline | `index.ts` con los adaptadores PostgreSQL de tareas, identidades y auditoría | pendiente | — |
-| A4 | S8 | inline | Auditoría: sin `DELETE` ni purga para el rol de la aplicación | pendiente | — |
+| A4 | S8 | inline | Auditoría: sin `DELETE` ni purga para el rol de la aplicación | hecho (L5) | este commit |
 | A5 | S8 | inline | Mensajes genéricos en los 401 y 403 | pendiente | — |
 | A6 | S7, S8 | inline | Cierre de la PR A: matriz, Snyk, verificador, revisión, entrega | pendiente | — |
 | B1 | S2.1, S2.2, S3.1, S4 | inline | Dockerfile multietapa y `.dockerignore` (imagen base: aprobación) | pendiente | — |
@@ -71,3 +71,8 @@ Previsión: unas 1.800 líneas en total, por encima de 400, así que se entrega 
     - `migrateAll` aplica `migrations/app` con el rol de migraciones y `migrations/identity` con el de identidad; la segunda ejecución no aplica nada.
     - `migrate-cli.ts` (`npm run migrate`) muestra qué aplicó. Ante un error da un mensaje genérico con, como mucho, el código de PostgreSQL.
   - Pruebas: configuración (12 más), integración de `migrateAll` (2) y del comando como proceso (4). Control negativo: si el comando vuelca el mensaje de PostgreSQL, falla la prueba del rol inexistente. Antes, una versión más floja solo probaba «la base no responde», cuyo mensaje no tiene datos; se reforzó.
+- **L5 (2026-11-23, A4: el rol de la aplicación no borra ni purga):** RED → GREEN.
+  - Pruebas nuevas: la aplicación recibe `42501` (permiso denegado) al borrar auditoría, tareas o usuarios y al ejecutar la purga. Una tabla nueva del rol de migraciones no le da `DELETE`. El dueño sigue frenado por el trigger al borrar usuarios (`P0001`). La purga por retención la hace el dueño del esquema.
+  - Migración `migrations/app/004-restrict-app-role.sql`, ejecutada por el dueño del esquema y sin depender del nombre de los roles: retira `DELETE` a todo rol que no sea el dueño, en las tablas existentes y en los privilegios por defecto, y retira a `PUBLIC` el `EXECUTE` de `app.purge_audit_events`.
+  - `.devcontainer/postgres/init/02-test-database.sql`: la línea aprobada en L4 (los privilegios por defecto de `test_app` sin `DELETE`), para las bases nuevas y la CI. Diff mostrado antes del commit.
+  - Suite: 803 pruebas; lint y tipos sin errores.
