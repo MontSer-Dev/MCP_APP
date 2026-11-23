@@ -37,8 +37,8 @@ Los requisitos citan el plan literalmente. Precedencia (del plan): «decisiones 
 | --- | --- | --- | --- | --- | --- |
 | A1 | S8 | inline | Configuración de la base por variables de entorno, validada con Zod (un usuario por rol) | hecho (L3) | `d0f7ee8` |
 | A2 | S5, S8 | inline | Comando de migraciones con el rol de migraciones y el de identidad (L4) | hecho (L4) | `8f0b1f7` |
-| A3 | S5, S7 ALIAS-004, S8 | inline | `index.ts` con los adaptadores PostgreSQL de tareas, identidades y auditoría | pendiente | — |
-| A4 | S8 | inline | Auditoría: sin `DELETE` ni purga para el rol de la aplicación | hecho (L5) | este commit |
+| A3 | S5, S7 ALIAS-004, S8 | inline | `index.ts` con los adaptadores PostgreSQL de tareas, identidades y auditoría | hecho (L6) | este commit |
+| A4 | S8 | inline | Auditoría: sin `DELETE` ni purga para el rol de la aplicación | hecho (L5) | `7153bb5` |
 | A5 | S8 | inline | Mensajes genéricos en los 401 y 403 | pendiente | — |
 | A6 | S7, S8 | inline | Cierre de la PR A: matriz, Snyk, verificador, revisión, entrega | pendiente | — |
 | B1 | S2.1, S2.2, S3.1, S4 | inline | Dockerfile multietapa y `.dockerignore` (imagen base: aprobación) | pendiente | — |
@@ -76,3 +76,10 @@ Previsión: unas 1.800 líneas en total, por encima de 400, así que se entrega 
   - Migración `migrations/app/004-restrict-app-role.sql`, ejecutada por el dueño del esquema y sin depender del nombre de los roles: retira `DELETE` a todo rol que no sea el dueño, en las tablas existentes y en los privilegios por defecto, y retira a `PUBLIC` el `EXECUTE` de `app.purge_audit_events`.
   - `.devcontainer/postgres/init/02-test-database.sql`: la línea aprobada en L4 (los privilegios por defecto de `test_app` sin `DELETE`), para las bases nuevas y la CI. Diff mostrado antes del commit.
   - Suite: 803 pruebas; lint y tipos sin errores.
+- **L6 (2026-11-23, A3: el servidor con PostgreSQL):** RED → GREEN.
+  - `src/persistence/create-persistence.ts`. Con `memory`, los adaptadores en memoria. Con `postgres`, un pool por rol: tareas y auditoría con el de la aplicación, identidades con el de identidad. Los errores de un pool van al registro interno con el rol y el código, nunca el mensaje. Tiempo máximo de conexión: 10 s.
+  - `index.ts` usa `loadPersistenceConfig` y `createPersistence`. Las migraciones no las ejecuta el servidor (`npm run migrate`).
+  - `LOCAL_DEMO_DATA=true` con `postgres` impide arrancar («El servidor no está configurado: LOCAL_DEMO_DATA.»), para no sembrar tareas ficticias en una base real ni ignorar la opción en silencio.
+  - Las pruebas que arrancan `index.ts` reciben `PERSISTENCE=memory` en `entornoOAuthDePrueba`.
+  - Prueba nueva de extremo a extremo (`test/persistence/server-postgres.integration.test.ts`): con PostgreSQL, crear una tarea deja la identidad en `identity.identities`, la tarea en `app.tasks` con ese propietario y la auditoría en `app.audit_events`; otra persona no la ve. Control negativo: con el repositorio en memoria, falla.
+  - Suite: 808 pruebas; lint y tipos sin errores.

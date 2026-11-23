@@ -3,6 +3,7 @@ import { MCPServer } from "mcp-use";
 import { createAccessTokenVerifier, createOAuthProvider } from "./src/auth/oauth-provider.js";
 import { identityFromRequest } from "./src/auth/request-identity.js";
 import { loadAuthConfig } from "./src/config/auth-config.js";
+import { loadPersistenceConfig } from "./src/config/database-config.js";
 import { seedDemoTasks } from "./src/config/demo-tasks.js";
 import { loadServerConfig } from "./src/config/server-config.js";
 import { SERVER_INFO } from "./src/config/server-info.js";
@@ -21,15 +22,12 @@ import { registerDeleteTask } from "./src/mcp/tools/delete-task.js";
 import { registerEditTask } from "./src/mcp/tools/edit-task.js";
 import { registerListTasks } from "./src/mcp/tools/list-tasks.js";
 import type { ToolAuthContext } from "./src/mcp/tool-scopes.js";
-import { InMemoryAuditLog } from "./src/persistence/in-memory-audit-log.js";
-import { InMemoryIdentityResolver } from "./src/persistence/in-memory-identity-resolver.js";
-import { InMemoryTaskRepository } from "./src/persistence/in-memory-task-repository.js";
+import { createPersistence } from "./src/persistence/create-persistence.js";
 import { ownerOnlyPolicy } from "./src/security/authorization.js";
 import { createDeletePermits } from "./src/security/delete-permits.js";
 
 // MCP server (Parts 4 and 5). Tools go through the domain service and the central authorization policy.
 // Identity comes only from the verified access token (Part 7), never from tool arguments or the UI.
-// Repository and identity mappings: in memory until Part 8 (decisions D-2 of Parts 4 and 7).
 // Part 6 (C1): the HTTP configuration is validated at start-up; an invalid value stops the server here.
 const serverConfig = loadServerConfig(process.env);
 // Part 7 (C1–C4): the server is an OAuth protected resource. Without a valid issuer, keys URL and resource
@@ -37,6 +35,10 @@ const serverConfig = loadServerConfig(process.env);
 const authConfig = loadAuthConfig(process.env);
 // One verifier (and one cache of the issuer's public keys) for mcp-use and the per-person write limit.
 const tokenVerifier = createAccessTokenVerifier(authConfig);
+// Part 8 (A1, A3; decision L3): PERSISTENCE=postgres|memory, required. With PostgreSQL, tasks and audit use
+// the application role and identity mappings the identity role (D6); migrations run separately
+// (npm run migrate), never from the server.
+const persistence = createPersistence(loadPersistenceConfig(process.env));
 
 // Part 6 (C2): the bind host and port are explicit, even when they match the mcp-use defaults (audit H6).
 const server = new MCPServer({
@@ -80,16 +82,17 @@ registerOriginGuard(server, serverConfig.allowedOrigins);
 
 const taskService = createTaskService({
   authorizer: ownerOnlyPolicy,
-  repository: new InMemoryTaskRepository(),
+  repository: persistence.repository,
 });
 
 // Part 7 (C5): (issuer, sub) of the verified token → internal id, created on first access (decision D-2).
 // Synthetic demo data for the manual test (Part 4, plan test 7): only when explicitly requested with
 // LOCAL_DEMO_DATA=true, and then for each new identity, since there is no single local owner any more.
-const identities = new InMemoryIdentityResolver(
+// Only with in-memory persistence: with PostgreSQL the server refuses to start (Part 8, A3).
+const identities = persistence.identities(
   process.env.LOCAL_DEMO_DATA === "true"
-    ? { onProvisioned: (tecnicoId) => seedDemoTasks(taskService, tecnicoId) }
-    : {},
+    ? (tecnicoId) => seedDemoTasks(taskService, tecnicoId)
+    : undefined,
 );
 
 // Tools read the identity that mcp-use verified and mapped (ctx.auth.user). Without it, they deny.
@@ -129,9 +132,8 @@ registerWriteRateLimit(server, {
   subjectOf,
 });
 
-// Part 6 (C9): every write is audited. In memory until Part 8 connects PostgreSQL (decision L17 of the
-// Part 6 document; the PostgreSQL adapter and its migration are already tested against the test database).
-const deps = { taskService, currentSubject, audit: new InMemoryAuditLog() };
+// Part 6 (C9): every write is audited, in PostgreSQL or in memory depending on PERSISTENCE (Part 8, A3).
+const deps = { taskService, currentSubject, audit: persistence.audit };
 
 // Exported so mcp-env.d.ts gives the widget each tool's input and output types. Visibility (Part 5):
 // listar_tareas, crear_tarea and completar_tarea are visible to the model and the App; editar_tarea and

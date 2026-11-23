@@ -30,8 +30,12 @@ export function conToken(
   return { authorization: `Bearer ${emisor.firmar(emisor.datos({ scope, sub }))}` };
 }
 
-/** Variables OAuth de index.ts apuntando al emisor de prueba; llamar antes de importar index.ts. */
+/**
+ * Variables OAuth de index.ts apuntando al emisor de prueba; llamar antes de importar index.ts. También
+ * elige la persistencia en memoria (Parte 8, L3: PERSISTENCE es obligatoria); una prueba puede cambiarla.
+ */
 export function entornoOAuthDePrueba(): void {
+  vi.stubEnv("PERSISTENCE", "memory");
   vi.stubEnv("OAUTH_ISSUER", emisor.issuer);
   vi.stubEnv("OAUTH_JWKS_URL", emisor.jwksUrl.href);
   vi.stubEnv("MCP_RESOURCE_URL", RECURSO);
