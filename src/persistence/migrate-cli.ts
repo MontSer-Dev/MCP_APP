@@ -10,8 +10,20 @@ import { migrateAll } from "./migrate-all.ts";
 // Un intento de conexión no debe colgar el despliegue: si la base no responde, falla pronto.
 const CONNECTION_TIMEOUT_MS = 10_000;
 
-const poolFor = (connection: DatabaseConnection): pg.Pool =>
-  new pg.Pool({ ...connection, max: 1, connectionTimeoutMillis: CONNECTION_TIMEOUT_MS });
+function poolFor(connection: DatabaseConnection): pg.Pool {
+  const pool = new pg.Pool({
+    ...connection,
+    max: 1,
+    connectionTimeoutMillis: CONNECTION_TIMEOUT_MS,
+  });
+  // Un error de una conexión inactiva no debe tumbar el proceso con el mensaje de PostgreSQL a la vista
+  // (aviso ADV-6 del verificador): se informa de forma genérica y el comando termina con error.
+  pool.on("error", () => {
+    console.error("No se pudieron aplicar las migraciones.");
+    process.exitCode = 1;
+  });
+  return pool;
+}
 
 async function main(): Promise<number> {
   let config;

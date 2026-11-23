@@ -1,6 +1,6 @@
 # Configuración del servidor
 
-Todas las variables de entorno que lee el servidor. Se validan con Zod al arrancar: un valor no válido detiene el servidor, y el mensaje nombra la variable sin repetir su valor («El servidor no está configurado: NOMBRE.»).
+Todas las variables de entorno que lee el servidor. Se validan con Zod al arrancar (salvo `LOCAL_DEMO_DATA`, que solo se activa con el valor exacto `true`): un valor no válido detiene el servidor, y el mensaje nombra la variable sin repetir su valor («El servidor no está configurado: NOMBRE.»).
 
 Los secretos (contraseñas) llegan por variables de entorno, nunca en el código ni en la imagen. Valores de ejemplo, siempre sintéticos.
 
@@ -43,7 +43,7 @@ Con `postgres` son obligatorias también estas, sin valor por defecto:
 | `DB_HOST` | Máquina de PostgreSQL |
 | `DB_PORT` | Puerto de PostgreSQL |
 | `DB_NAME` | Base de datos |
-| `APP_DB_USER`, `APP_DB_PASSWORD` | Rol de la aplicación: lee, inserta y actualiza tareas y auditoría; no borra filas ni purga la auditoría (A4) |
+| `APP_DB_USER`, `APP_DB_PASSWORD` | Rol de la aplicación: lee, inserta y actualiza tareas y auditoría; no borra ni vacía tablas, no purga la auditoría y no escribe en la tabla de control de migraciones (A4, migraciones 004 y 005) |
 | `IDENTITY_DB_USER`, `IDENTITY_DB_PASSWORD` | Rol de identidad: la tabla de correspondencias, que el rol de la aplicación no puede leer (D6). Tiene que ser un usuario distinto |
 
 `LOCAL_DEMO_DATA=true` (tareas de ejemplo para cada persona nueva) solo se admite con `memory`: con `postgres` el servidor no arranca, para no sembrar tareas ficticias en una base real.

@@ -1,5 +1,6 @@
 // Esquema reservado de la Etapa 4 (Parte 3, aclaración V5: «el esquema de PostgreSQL reserva desde ahora
 // esos campos para no migrar después») y requisitos ALIAS-001 y ALIAS-004 a nivel de base de datos.
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -164,6 +165,65 @@ describe("A4: el rol de la aplicación no borra filas", () => {
       expect(rows[0]?.puede).toBe(false);
     } finally {
       await migrator.query(`DROP TABLE app.${tabla}`);
+    }
+  });
+});
+
+// Verificador de la PR A de la Parte 8, ADV-3: si la aplicación pudiera escribir en la tabla de control de
+// migraciones, podría marcar como aplicada una migración futura (de seguridad incluida) y saltársela.
+describe("A4: la aplicación no toca la tabla de control de migraciones", () => {
+  it("no puede insertar, actualizar ni borrar en app.schema_migrations", async () => {
+    const nombre = `zz_falsa_${String(Date.now())}.sql`;
+
+    expect(
+      await codigoDeError(
+        app.query("INSERT INTO app.schema_migrations (name) VALUES ($1)", [nombre]),
+      ),
+    ).toBe("42501");
+    expect(
+      await codigoDeError(app.query("UPDATE app.schema_migrations SET name = name WHERE false")),
+    ).toBe("42501");
+  });
+});
+
+// Verificador de la PR A de la Parte 8, ADV-1 y ADV-2: la CI crea la base de pruebas ya sin DELETE, así que
+// la limpieza de permisos de las migraciones 004 y 005 no se ejercitaría nunca. Aquí se ensucian los permisos
+// dentro de una transacción que se deshace al final, se ejecutan las dos migraciones y se comprueba el
+// resultado: nada queda cambiado en la base compartida.
+describe("A4: las migraciones 004 y 005 limpian permisos sobrantes", () => {
+  it("retiran DELETE y TRUNCATE concedidos al rol de la aplicación o a PUBLIC, también por defecto", async () => {
+    const sql = (fichero: string) =>
+      readFileSync(new URL(`../../migrations/app/${fichero}`, import.meta.url), "utf8");
+    const cliente = await migrator.connect();
+    const tabla = `zz_a4_nueva_${String(Date.now())}`;
+    try {
+      await cliente.query("BEGIN");
+      await cliente.query("GRANT DELETE, TRUNCATE ON app.tasks TO test_app");
+      await cliente.query("GRANT DELETE ON app.users TO PUBLIC");
+      await cliente.query("GRANT INSERT, UPDATE, DELETE ON app.schema_migrations TO test_app");
+      await cliente.query(
+        "ALTER DEFAULT PRIVILEGES FOR ROLE test_migrator IN SCHEMA app GRANT DELETE, TRUNCATE ON TABLES TO test_app",
+      );
+      await cliente.query(
+        "ALTER DEFAULT PRIVILEGES FOR ROLE test_migrator IN SCHEMA app GRANT DELETE ON TABLES TO PUBLIC",
+      );
+
+      await cliente.query(sql("004-restrict-app-role.sql"));
+      await cliente.query(sql("005-restrict-app-role-more.sql"));
+      await cliente.query(`CREATE TABLE app.${tabla} (x int)`);
+
+      const { rows } = await cliente.query<{ permiso: string; tiene: boolean }>(
+        `SELECT permiso, has_table_privilege('test_app', tabla, permiso) AS tiene
+         FROM (VALUES ('app.tasks', 'DELETE'), ('app.tasks', 'TRUNCATE'), ('app.users', 'DELETE'),
+                      ('app.schema_migrations', 'INSERT'), ('app.schema_migrations', 'UPDATE'),
+                      ('app.schema_migrations', 'DELETE'), ($1, 'DELETE'), ($1, 'TRUNCATE'))
+              AS comprobacion (tabla, permiso)`,
+        [`app.${tabla}`],
+      );
+      expect(rows.filter((fila) => fila.tiene)).toEqual([]);
+    } finally {
+      await cliente.query("ROLLBACK");
+      cliente.release();
     }
   });
 });
