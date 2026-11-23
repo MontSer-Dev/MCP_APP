@@ -85,6 +85,11 @@ describe("C3: validación completa del token", () => {
       () => emisor.firmar(emisor.datos({ aud: "http://localhost:4000/mcp" })),
     ],
     ["sin destinatario", () => emisor.firmar(emisor.datos({ aud: undefined }))],
+    // Aviso 1 del verificador de la PR B: mcp-use mira `resource` en lugar de `aud` si el token lo trae.
+    [
+      "para otro destinatario aunque su resource coincida",
+      () => emisor.firmar(emisor.datos({ aud: "account", resource: RECURSO })),
+    ],
     ["con alg none", () => emisor.firmar(emisor.datos(), "none")],
     ["HS256 con la clave pública", () => emisor.firmar(emisor.datos(), "hs256-con-clave-publica")],
     ["ES256 auténtico (algoritmo no permitido)", () => emisor.firmar(emisor.datos(), "es256")],

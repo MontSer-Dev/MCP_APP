@@ -28,6 +28,9 @@ export function createAccessTokenVerifier(config: AuthConfig): AccessTokenVerifi
     issuer: config.issuer,
     jwksUrl: config.jwksUrl,
     resource: new URL(config.resource),
+    // `aud` debe incluir este recurso siempre. Sin esta opción, mcp-use acepta en su lugar un dato `resource`
+    // que coincida, aunque `aud` sea de otro servicio (aviso 1 del verificador de la PR B).
+    audience: config.resource,
     // Solo RS256, el algoritmo del realm: un token firmado con otro algoritmo no se acepta aunque su clave
     // esté publicada (confusión de algoritmos).
     algorithms: ["RS256"],

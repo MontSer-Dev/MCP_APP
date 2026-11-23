@@ -36,11 +36,11 @@ Los requisitos citan el plan literalmente. Precedencia (del plan): «decisiones 
 | ID | Specs | Ruta | Tarea | Estado | Commit |
 | --- | --- | --- | --- | --- | --- |
 | P0 | S2 | inline | Keycloak en el compose, realm de prueba, secretos en `.env.keycloak`, cortafuegos | hecho (L5, L6) | `fe9ddb3` |
-| C1 | S3.1 | inline | Sin token: 401 con `WWW-Authenticate` hacia los metadatos | pendiente | — |
-| C2 | S3.2 | inline | Metadatos del recurso protegido | pendiente | — |
-| C3 | S3.3, S6, S7 | inline | Tokens inválidos (firma, caducidad, `nbf`, emisor, destinatario, `alg`) → 401 | pendiente | — |
-| C4 | S3.4 | inline | Solo `tareas:leer` no escribe | pendiente | — |
-| C5 | S3.5, S6 | inline | Identidad de (emisor, `sub`); contratos estrictos | pendiente | — |
+| C1 | S3.1 | inline | Sin token: 401 con `WWW-Authenticate` hacia los metadatos | hecho | `a2cb978` |
+| C2 | S3.2 | inline | Metadatos del recurso protegido | hecho | `a2cb978` |
+| C3 | S3.3, S6, S7 | inline | Tokens inválidos (firma, caducidad, `nbf`, emisor, destinatario, `alg`) → 401 | hecho | `a2cb978` |
+| C4 | S3.4 | inline | Solo `tareas:leer` no escribe | hecho | `eb578b0` |
+| C5 | S3.5, S6 | inline | Identidad de (emisor, `sub`); contratos estrictos | hecho | `541d187` |
 | C6 | S3.6 | inline | BOLA en las cinco herramientas | pendiente | — |
 | C7 | S3.7, S6 | inline | Tokens fuera de los registros y sin reenvío | pendiente | — |
 | C8 | S3.8 | inline | Prueba manual con pepe y luis | pendiente | — |
@@ -85,3 +85,20 @@ Los requisitos citan el plan literalmente. Precedencia (del plan): «decisiones 
   - **Pendiente para C10.** La fila ALIAS-002 de la matriz menciona `LOCAL_OWNER_ID`.
   - **Efecto para el responsable.** Hasta la guía de C8, el conector `tareas-local` de Claude Desktop no puede usar el servidor sin iniciar sesión.
   - **Resultado.** Suite: 722 pruebas; lint y tipos sin errores.
+- **L11 (2026-11-23, verificador independiente de la PR B):**
+  - **Resultado.** Sin bloqueos. S3.1–S3.5 y S6 cumplidos. El verificador repitió la suite (722), tipos y lint, y lanzó sondas propias contra `index.ts`:
+    - Tokens con `alg` none, HS256 con la clave pública, ES256 auténtico, `iss` o `aud` con barra final, `nbf` futuro y `sub` con unicode: todos 401.
+    - Lote antiguo con escritura y token de solo lectura: 403, sin crear nada.
+    - Cabecera `Mcp-Name` distinta del cuerpo: 403 (mcp-use toma los scopes del cuerpo).
+    - Variantes de la cabecera Authorization: no saltan el cupo.
+    - 413 por trozos: no pierde la identidad.
+    - Ningún token ni `sub` aparece en registros, resultados ni auditoría.
+  - **Avisos y qué se hace con cada uno:**
+    1. Corregido: un token con `resource` igual al recurso y `aud` de otro servicio se aceptaba (comportamiento de mcp-use). Ahora el verificador recibe `audience`. Prueba nueva en `test/auth/oauth-provider.test.ts`, que falló antes del cambio.
+    2. Pendiente para la Parte 8, con los mensajes genéricos (D1): los 401 y 403 de mcp-use describen el motivo exacto («Token audience does not include…»). El texto es fijo de mcp-use y no incluye datos del token.
+    3. Aceptado: el 401 sin token lleva `error="invalid_token"` (RFC 6750 §3.1 recomienda omitirlo). Es comportamiento de mcp-use.
+    4. Aceptado: si la segunda verificación del límite de escrituras fallara justo después de la de mcp-use, esa escritura no contaría. Despreciable.
+    5. Ya ocurría antes de esta PR: las escrituras que se rechazan después también gastan cupo.
+    6. Aceptado: el límite de escrituras puede dar de alta la identidad en el primer acceso.
+    7. Pasa a C7: mcp-use pone el token en bruto en `ctx.auth.accessToken`. Ninguna herramienta lo lee; C7 añade la prueba de que nunca sale.
+  - **Limpieza.** Carpetas temporales del verificador borradas por el responsable de la sesión. Suite: 723 pruebas.
