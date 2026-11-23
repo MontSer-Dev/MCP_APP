@@ -36,7 +36,7 @@
 | 14.4.5 | Strict-Transport-Security en todas las respuestas | Pendiente (Parte 9) | En local no hay TLS. Se aplica en el borde con HTTPS. |
 | 14.4.6 | Referrer-Policy adecuada | Parcial | `Referrer-Policy: no-referrer` en las respuestas propias (C11); misma excepción que 14.4.4. |
 | 14.4.7 | Contenido no incrustable por terceros salvo permiso (`frame-ancestors` o `X-Frame-Options`) | Pendiente (Parte 8) | Los widgets se muestran en iframes del host; la lista de orígenes que pueden incrustarlos se fija con la CSP de despliegue. |
-| 14.5.1 | Solo los métodos HTTP en uso; registrar o avisar de los demás | Parcial | PUT, PATCH y DELETE reciben 400 y OPTIONS con cuerpo, 405, sin ejecutar herramientas (verificador de la PR B). GET y HEAD a `/mcp` reciben 204. No se registran ni se avisa de los métodos no usados. |
+| 14.5.1 | Solo los métodos HTTP en uso; registrar o avisar de los demás | Parcial | En `/mcp`, PUT y PATCH reciben 405, y DELETE, GET y HEAD reciben 204 vacío, sin ejecutar herramientas (verificadores de las PR B y C; igual que antes de esta parte). No se registran ni se avisa de los métodos no usados. |
 | 14.5.2 | El Origin no se usa para autenticar ni autorizar | Cumple | Origin solo decide si se acepta la petición (`src/http/origin-guard.ts`). La identidad sale del contexto del servidor (`currentSubject`) y la autorización, de la política central. |
 | 14.5.3 | CORS con lista estricta y sin el origen «null» | Cumple | `cors.origin` es la lista exacta de `ALLOWED_ORIGINS`, que rechaza «null» al validar la configuración (`test/config/server-config.test.ts`). `Origin: null` recibe 403 (`test/http/origin-guard.test.ts`). |
 
