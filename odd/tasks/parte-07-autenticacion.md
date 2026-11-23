@@ -102,3 +102,14 @@ Los requisitos citan el plan literalmente. Precedencia (del plan): «decisiones 
     6. Aceptado: el límite de escrituras puede dar de alta la identidad en el primer acceso.
     7. Pasa a C7: mcp-use pone el token en bruto en `ctx.auth.accessToken`. Ninguna herramienta lo lee; C7 añade la prueba de que nunca sale.
   - **Limpieza.** Carpetas temporales del verificador borradas por el responsable de la sesión. Suite: 723 pruebas.
+- **L12 (2026-11-23, revisión de gentle-ai de la PR B):**
+  - **Consentimiento.** El responsable eligió «Revisar este cambio».
+  - **Revisión.** Lentes riesgo, resiliencia y fiabilidad sobre `672156f..c743eeb`. Aprobada y reconocida (`acknowledged`, autoridad `burned`), con seis avisos no bloqueantes.
+  - **Avisos corregidos:**
+    - `R3-unhandled-cancel`: el rechazo de `cancel()` en `body-limit.ts` ahora se captura.
+    - `R3-race-test-timing`: la prueba de la carrera espera a ver el bloqueo en `pg_stat_activity` en lugar de 200 ms fijos. Estable en 3 ejecuciones, y sigue fallando sin la segunda lectura.
+  - **Avisos aceptados:**
+    - `R1-bearer-parse-divergence`: el verificador comprobó que las variantes de la cabecera no saltan el cupo.
+    - `R3-demo-seed-race` y `R4-demo-provision-partial`: solo afectan a los datos de demostración.
+    - `R4-body-limit-uncancelled-source`: la rama original es de mcp-use.
+  - **Resultado.** Suite: 723 pruebas.

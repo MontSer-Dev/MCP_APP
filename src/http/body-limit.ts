@@ -35,7 +35,8 @@ async function fitsWithin(flujo: ReadableStream<Uint8Array>, maxBytes: number): 
     if (total > maxBytes) {
       // Sin await: en una copia (tee), la cancelación solo se resuelve cuando se cancela también la
       // otra rama, que es la de mcp-use; esperarla dejaría la petición colgada.
-      void lector.cancel();
+      // Un fallo al cancelar no cambia la respuesta (413), y sin capturar podría tumbar el proceso.
+      lector.cancel().catch(() => undefined);
       return false;
     }
   }

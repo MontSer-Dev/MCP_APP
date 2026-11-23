@@ -26,6 +26,19 @@ afterAll(async () => {
   await identity.end();
 });
 
+// Espera hasta que PostgreSQL muestre nuestra sentencia bloqueada por la otra transacción (revisión
+// R3-race-test-timing: una espera fija podía comprobar el caso sin carrera o fallar en una máquina lenta).
+async function esperarBloqueo(): Promise<void> {
+  for (let intento = 0; intento < 100; intento += 1) {
+    const { rows } = await identity.query<{ n: number }>(
+      "SELECT count(*)::int AS n FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE '%identity.identities%'",
+    );
+    if ((rows[0]?.n ?? 0) > 0) return;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  throw new Error("La sentencia no llegó a bloquearse");
+}
+
 describe("primer acceso simultáneo en PostgreSQL", () => {
   it("si otra transacción da de alta la tupla a la vez, devuelve su identificador", async () => {
     const otra = await identity.connect();
@@ -37,7 +50,7 @@ describe("primer acceso simultáneo en PostgreSQL", () => {
       );
       // Nuestra sentencia queda esperando por el conflicto hasta que la otra confirma.
       const nuestra = new PostgresIdentityResolver(identity).resolve(TUPLA);
-      await new Promise((resolve) => setTimeout(resolve, 200));
+      await esperarBloqueo();
       await otra.query("COMMIT");
 
       expect(await nuestra).toBe(SUYO);
