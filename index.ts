@@ -6,7 +6,7 @@ import { loadServerConfig } from "./src/config/server-config.js";
 import { SERVER_INFO } from "./src/config/server-info.js";
 import { createTaskService } from "./src/domain/task-service.js";
 import { registerBodyLimit } from "./src/http/body-limit.js";
-import { registerNoStore } from "./src/http/cache-headers.js";
+import { registerResponseHeaders } from "./src/http/cache-headers.js";
 import { registerOriginGuard } from "./src/http/origin-guard.js";
 import { registerServerRateLimit, registerWriteRateLimit } from "./src/http/rate-limit.js";
 import { registerCompleteTask } from "./src/mcp/tools/complete-task.js";
@@ -55,10 +55,10 @@ const server = new MCPServer({
   legacy: "stateless",
 });
 
-// Part 6 (C5): no response is cached; registered first so it also covers the exact-origin guard's
-// rejections. mcp-use's own Host and Origin 403s run before any server.use middleware and carry no
+// Part 6 (C5, C11): no response is cached, plus nosniff and Referrer-Policy; registered first so it also
+// covers the exact-origin guard's rejections. mcp-use's own Host and Origin 403s run before any server.use middleware and carry no
 // Cache-Control (verifier advisory A1: a 403 is not heuristically cacheable and holds no data).
-registerNoStore(server);
+registerResponseHeaders(server);
 // Part 6 (C3): exact Origin check (scheme, host and port); foreign origins get a generic 403.
 registerOriginGuard(server, serverConfig.allowedOrigins);
 // Part 6 (C7): requests per minute for the whole server (mcp-use does not hand the client address to

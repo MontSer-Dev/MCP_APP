@@ -86,6 +86,30 @@ describe("cabeceras de caché", () => {
   });
 });
 
+// Parte 6, C11 (lista ASVS nivel 1, docs/seguridad/asvs-parte-06.md): cabeceras de seguridad en todas las
+// respuestas propias, y ninguna que revele el software o su versión.
+describe("cabeceras de seguridad", () => {
+  it.each([
+    ["una respuesta MCP", { body: LISTAR, headers: MODERNO }],
+    [
+      "un rechazo por origen",
+      { body: LISTAR, headers: { ...MODERNO, origin: "http://localhost:4000" } },
+    ],
+  ])("%s lleva nosniff y Referrer-Policy: no-referrer", async (_caso, peticion) => {
+    const respuesta = await send(server, peticion);
+
+    expect(respuesta.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(respuesta.headers.get("referrer-policy")).toBe("no-referrer");
+  });
+
+  it("ninguna cabecera revela el software ni su versión", async () => {
+    const respuesta = await send(server, { body: LISTAR, headers: MODERNO });
+
+    expect(respuesta.headers.get("server")).toBeNull();
+    expect(respuesta.headers.get("x-powered-by")).toBeNull();
+  });
+});
+
 describe("clientes 2025-11-25 (legacy)", () => {
   it("siguen aceptados de forma explícita, porque mcp-remote@0.16.4 habla esa versión", async () => {
     const respuesta = await send(server, { body: LEGACY_INITIALIZE });
