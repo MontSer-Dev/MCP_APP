@@ -9,6 +9,8 @@ import { toolError } from "../tool-errors.ts";
 import { claimToolName } from "../tool-registry.ts";
 import { AVISO_DE_DATOS, describeTask } from "../untrusted-text.ts";
 import type { TaskToolDeps } from "./deps.ts";
+import type { z } from "zod";
+import { audited } from "../audited-tool.ts";
 
 export function registerEditTask(server: MCPServer, deps: TaskToolDeps) {
   claimToolName(server, "editar_tarea");
@@ -27,7 +29,7 @@ export function registerEditTask(server: MCPServer, deps: TaskToolDeps) {
         openWorldHint: false,
       },
     },
-    async (args) => {
+    audited(deps, "editar", "editar_tarea", async (args: z.infer<typeof editarTareaEntrada>) => {
       try {
         const tarea = await deps.taskService.editTask(deps.currentSubject(), args.id, {
           ...(args.titulo === undefined ? {} : { title: args.titulo }),
@@ -48,6 +50,6 @@ export function registerEditTask(server: MCPServer, deps: TaskToolDeps) {
       } catch (error) {
         return toolError(error);
       }
-    },
+    }),
   );
 }

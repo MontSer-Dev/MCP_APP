@@ -50,6 +50,16 @@ function errorInterno(error: unknown, deps: ToolErrorDeps): ErrorHerramienta {
   return { codigo: "error_interno", mensaje: `${MENSAJE_GENERICO} Referencia: ${correlacion}.` };
 }
 
+// La referencia de un error interno, leída del mensaje que construye `errorInterno` (formato y lectura
+// viven juntos aquí). La usa la auditoría (C9) para enlazar la entrada con el registro interno.
+const REFERENCIA = /Referencia: ([0-9a-f-]{36})\.$/;
+
+export function correlationOf(contenido: unknown): string | null {
+  if (typeof contenido !== "object" || contenido === null || !("mensaje" in contenido)) return null;
+  const { mensaje } = contenido;
+  return typeof mensaje === "string" ? (REFERENCIA.exec(mensaje)?.[1] ?? null) : null;
+}
+
 function aContrato(error: unknown, deps: ToolErrorDeps): ErrorHerramienta {
   if (error instanceof DomainError) return { codigo: error.code, mensaje: error.message };
   if (error instanceof ToolFailure) return { codigo: error.codigo, mensaje: error.message };

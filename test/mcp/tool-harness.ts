@@ -1,8 +1,11 @@
 // Ayudas compartidas por las pruebas de las herramientas de escritura (Parte 5): un servicio del dominio en
 // memoria, un servidor con las herramientas indicadas y una llamada tools/call por el cliente de la Parte 1.
 import { MCPServer } from "mcp-use";
+import type { AuditLog } from "../../src/domain/audit-log.ts";
 import { createTaskService, type TaskService } from "../../src/domain/task-service.ts";
 import type { TaskToolDeps } from "../../src/mcp/tools/deps.ts";
+import type { InternalLog } from "../../src/observability/internal-log.ts";
+import { InMemoryAuditLog } from "../../src/persistence/in-memory-audit-log.ts";
 import { InMemoryTaskRepository } from "../../src/persistence/in-memory-task-repository.ts";
 import { ownerOnlyPolicy } from "../../src/security/authorization.ts";
 import { callModern, SERVER_INFO } from "../characterization/mcp-use/harness.ts";
@@ -24,14 +27,24 @@ export function nuevoServicio(): TaskService {
 }
 
 // Servidor con las herramientas indicadas; la identidad del contexto del servidor es ANA salvo que se diga.
+// La auditoría (Parte 6, C9) va en memoria salvo que la prueba pase la suya; `currentSubject` e
+// `internalLog` permiten simular una identidad que falla y capturar el registro interno.
 export function montar(
   taskService: TaskService,
   registrars: readonly Registrar[],
   subject: string = ANA,
+  audit: AuditLog = new InMemoryAuditLog(),
+  currentSubject: () => string = () => subject,
+  internalLog?: InternalLog,
 ): MCPServer {
   const server = new MCPServer(SERVER_INFO);
   for (const registrar of registrars)
-    registrar(server, { taskService, currentSubject: () => subject });
+    registrar(server, {
+      taskService,
+      currentSubject,
+      audit,
+      ...(internalLog === undefined ? {} : { internalLog }),
+    });
   // Vista vacía ya «construida» (como en la Parte 1): listar_tareas lleva widget y mcp-use falla al montar
   // si la vista no está preparada. No afecta a las herramientas sin widget.
   server.__primeViews({ "lista-tareas": { kind: "inline", js: "", css: "" } });

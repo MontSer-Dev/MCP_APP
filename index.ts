@@ -14,6 +14,7 @@ import { registerCreateTask } from "./src/mcp/tools/create-task.js";
 import { registerDeleteTask } from "./src/mcp/tools/delete-task.js";
 import { registerEditTask } from "./src/mcp/tools/edit-task.js";
 import { registerListTasks } from "./src/mcp/tools/list-tasks.js";
+import { InMemoryAuditLog } from "./src/persistence/in-memory-audit-log.js";
 import { InMemoryTaskRepository } from "./src/persistence/in-memory-task-repository.js";
 import { ownerOnlyPolicy } from "./src/security/authorization.js";
 import { createDeletePermits } from "./src/security/delete-permits.js";
@@ -89,7 +90,9 @@ if (process.env.LOCAL_DEMO_DATA === "true") {
   await seedDemoTasks(taskService, localSubject(process.env));
 }
 
-const deps = { taskService, currentSubject };
+// Part 6 (C9): every write is audited. In memory until Part 8 connects PostgreSQL (decision L17 of the
+// Part 6 document; the PostgreSQL adapter and its migration are already tested against the test database).
+const deps = { taskService, currentSubject, audit: new InMemoryAuditLog() };
 
 // Exported so mcp-env.d.ts gives the widget each tool's input and output types. Visibility (Part 5):
 // listar_tareas, crear_tarea and completar_tarea are visible to the model and the App; editar_tarea and
