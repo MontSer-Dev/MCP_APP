@@ -142,6 +142,17 @@ describe("límite de peticiones por persona", () => {
     expect(Number(tercera.headers.get("retry-after"))).toBeGreaterThan(0);
     expect((await listar(s, "sintetico-luis")).status).toBe(200);
   });
+
+  // Verificador de la PR C, B1: las peticiones que rechaza el cupo por persona no gastan el cupo común.
+  // Si lo gastaran, una sola persona por encima de su cupo dejaría sin servicio a las demás.
+  it("una persona por encima de su cupo no agota el cupo común", async () => {
+    const s = await arrancar({ RATE_LIMIT_PER_MINUTE: "4", PERSON_RATE_LIMIT_PER_MINUTE: "2" });
+    const estados: number[] = [];
+    for (let i = 0; i < 6; i += 1) estados.push((await listar(s, "sintetico-pepe")).status);
+
+    expect(estados).toEqual([200, 200, 429, 429, 429, 429]);
+    expect((await listar(s, "sintetico-luis")).status).toBe(200);
+  });
 });
 
 describe("límite de escrituras por persona", () => {

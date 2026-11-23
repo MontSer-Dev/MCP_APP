@@ -77,12 +77,6 @@ const server = new MCPServer({
 registerResponseHeaders(server);
 // Part 6 (C3): exact Origin check (scheme, host and port); foreign origins get a generic 403.
 registerOriginGuard(server, serverConfig.allowedOrigins);
-// Part 6 (C7): requests per minute for the whole server (mcp-use does not hand the client address to
-// the app). Counted after the Origin check, so a web page sending blind cross-origin POSTs to the local
-// server cannot spend the shared quota (PR B verifier A3, review R1/R4).
-registerServerRateLimit(server, serverConfig.rateLimitPerMinute);
-// Part 6 (C6): bodies above MAX_BODY_BYTES get a generic 413, also when sent in chunks.
-registerBodyLimit(server, serverConfig.maxBodyBytes);
 
 const taskService = createTaskService({
   authorizer: ownerOnlyPolicy,
@@ -118,8 +112,16 @@ const subjectOf = (request: Request): Promise<string | undefined> => {
   }
   return person;
 };
-// Part 7 (C9, L20): requests per person per minute, below the general limit.
+// Part 7 (C9, L20): requests per person per minute, below the general limit. Counted before the general
+// limit, so requests it rejects do not spend the shared quota (PR C verifier B1): one person over their
+// quota cannot leave the others without service. Only the bearer token is read here, not the body.
 registerPersonRateLimit(server, { perMinute: serverConfig.personRateLimitPerMinute, subjectOf });
+// Part 6 (C7): requests per minute for the whole server (mcp-use does not hand the client address to
+// the app). Counted after the Origin check, so a web page sending blind cross-origin POSTs to the local
+// server cannot spend the shared quota (PR B verifier A3, review R1/R4).
+registerServerRateLimit(server, serverConfig.rateLimitPerMinute);
+// Part 6 (C6): bodies above MAX_BODY_BYTES get a generic 413, also when sent in chunks.
+registerBodyLimit(server, serverConfig.maxBodyBytes);
 // Part 6 (C7, AM-14): writes per person per minute and per day, stricter than the general limit.
 registerWriteRateLimit(server, {
   perMinute: serverConfig.writeLimitPerMinute,

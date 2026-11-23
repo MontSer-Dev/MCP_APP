@@ -5,7 +5,8 @@
 //   residual: un cliente abusivo puede agotar el cupo común; lo reduce el límite por persona, y en el
 //   despliegue se limitará también en el borde (Parte 9).
 // - Por persona (Parte 7, C9): peticiones por minuto de cada persona, menor que el general para que una
-//   sola no agote el cupo común. La persona sale del token ya verificado (`subjectOf`).
+//   sola no agote el cupo común. Se registra antes que el general (index.ts): lo que rechaza no gasta
+//   cupo común. La persona sale del token ya verificado (`subjectOf`).
 // - Escrituras por persona: por minuto y al día, sobre las cuatro herramientas que cambian datos, aunque
 //   no se haya llegado al límite general. La persona sale del token ya verificado (`subjectOf`, Parte 7),
 //   nunca de los argumentos ni de una cabecera sin verificar; el widget y el modelo pasan por el mismo
