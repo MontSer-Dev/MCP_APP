@@ -56,5 +56,5 @@ Ninguno de estos pasos pide ni muestra contraseñas o tokens.
 ## Pendiente fuera de esta parte
 
 - **MFA o autenticación reforzada para funciones administrativas** (S6): llegan con los roles de la Etapa 4.
-- **Mensajes genéricos en los 401 y 403 de mcp-use**: hoy describen el motivo exacto, aunque sin datos del token. Se resuelve en la Parte 8 (aviso 2 del verificador de la PR B).
+- **Mensajes genéricos en los 401 y 403** (resuelto en la Parte 8, A5): todo token que rechaza nuestro verificador responde `invalid_token` con el texto fijo «Invalid access token», y el motivo concreto queda en el registro interno. Residuo: los pasos que mcp-use hace después del verificador (por ejemplo, un `sub` vacío) responden con sus propios textos fijos, sin datos del token.
 - **Emisor HTTPS y ventana revisada para producción**: Parte 9.

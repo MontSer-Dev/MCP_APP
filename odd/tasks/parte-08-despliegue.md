@@ -37,9 +37,9 @@ Los requisitos citan el plan literalmente. Precedencia (del plan): «decisiones 
 | --- | --- | --- | --- | --- | --- |
 | A1 | S8 | inline | Configuración de la base por variables de entorno, validada con Zod (un usuario por rol) | hecho (L3) | `d0f7ee8` |
 | A2 | S5, S8 | inline | Comando de migraciones con el rol de migraciones y el de identidad (L4) | hecho (L4) | `8f0b1f7` |
-| A3 | S5, S7 ALIAS-004, S8 | inline | `index.ts` con los adaptadores PostgreSQL de tareas, identidades y auditoría | hecho (L6) | este commit |
+| A3 | S5, S7 ALIAS-004, S8 | inline | `index.ts` con los adaptadores PostgreSQL de tareas, identidades y auditoría | hecho (L6) | `ff17ab4` |
 | A4 | S8 | inline | Auditoría: sin `DELETE` ni purga para el rol de la aplicación | hecho (L5) | `7153bb5` |
-| A5 | S8 | inline | Mensajes genéricos en los 401 y 403 | pendiente | — |
+| A5 | S8 | inline | Mensajes genéricos en los 401 y 403 | hecho (L7) | este commit |
 | A6 | S7, S8 | inline | Cierre de la PR A: matriz, Snyk, verificador, revisión, entrega | pendiente | — |
 | B1 | S2.1, S2.2, S3.1, S4 | inline | Dockerfile multietapa y `.dockerignore` (imagen base: aprobación) | pendiente | — |
 | B2 | S8 | inline | CSP de producción, `frame-ancestors` y `Content-Disposition` con la imagen real | pendiente | — |
@@ -83,3 +83,9 @@ Previsión: unas 1.800 líneas en total, por encima de 400, así que se entrega 
   - Las pruebas que arrancan `index.ts` reciben `PERSISTENCE=memory` en `entornoOAuthDePrueba`.
   - Prueba nueva de extremo a extremo (`test/persistence/server-postgres.integration.test.ts`): con PostgreSQL, crear una tarea deja la identidad en `identity.identities`, la tarea en `app.tasks` con ese propietario y la auditoría en `app.audit_events`; otra persona no la ve. Control negativo: con el repositorio en memoria, falla.
   - Suite: 808 pruebas; lint y tipos sin errores.
+- **L7 (2026-11-23, A5: mensajes genéricos en los 401):** RED → GREEN.
+  - Hallazgo en mcp-use 2.12.3: el 401 y el 403 copian el mensaje del error del verificador en `error_description` y en `WWW-Authenticate`. Los fallos de jose ya salen como «JWT verification failed», con el motivo real en `cause`, pero otros salían concretos («Token audience does not include the protected resource», «Missing or expired exp claim»…).
+  - `createAccessTokenVerifier` envuelve `verifyAccessToken`: un error con código OAuth sale con el texto fijo «Invalid access token» (en ASCII, porque mcp-use sustituye en la cabecera lo que no lo es), en el mismo objeto de error. El motivo concreto va al registro interno (`token_rechazado`, código y motivo, nunca el token). Sin dependencias nuevas.
+  - Pruebas: los 13 tokens inválidos de C3 responden igual en el cuerpo y en la cabecera; el registro interno lleva el motivo («unexpected "iss" claim value») y no el token. La prueba encontró que, sin leer `cause`, el registro solo decía «JWT verification failed»; corregido.
+  - **Residuo aceptado:** lo que mcp-use rechaza después del verificador responde con sus propios textos fijos, sin datos: un `sub` vacío da «Token identity mapping failed» (`mapAuthInfo`), y también «Missing Authorization header» e «Insufficient scope» (403). Unificarlos exigiría importar su clase de error (`@modelcontextprotocol/server`, dependencia indirecta). Queda documentado en una prueba propia y en `docs/caducidad-y-revocacion.md`.
+  - Suite: 809 pruebas; lint y tipos sin errores.
