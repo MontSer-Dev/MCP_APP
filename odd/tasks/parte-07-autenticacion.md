@@ -2,7 +2,7 @@
 
 Objetivo: cada petición lleva un token emitido por Keycloak y el servidor sabe quién llama sin manejar contraseñas; cada usuario solo accede a lo suyo. Fuente de verdad: `docs/plan/Plan_MCP_App_V5.md` (sección «Parte 7», refuerzos V3 y V4), `docs/auditoria-mcp-use.md` (H3, AUTH-003), `docs/amenazas.md` (AM-01, AM-02, AM-03, AM-07, AM-16, AM-19).
 Rama: `stacked-to-main` en tres PR: A `parte-07/keycloak` (preparación), B `parte-07/servidor-recurso` (C1–C5), C `parte-07/aislamiento-cierre` (C6–C10). Ejecutor de pruebas: Vitest. Paradas al final de cada PR y en las decisiones bloqueantes (L2); la PR A siempre para con el diff (configuración de seguridad).
-Estado: PR A mergeada (#34); PR B en curso en `parte-07/servidor-recurso` (L7).
+Estado: PR A mergeada (#34); PR B mergeada (#35); PR C en curso en `parte-07/aislamiento-cierre` (L13).
 
 ## Specs
 
@@ -41,7 +41,7 @@ Los requisitos citan el plan literalmente. Precedencia (del plan): «decisiones 
 | C3 | S3.3, S6, S7 | inline | Tokens inválidos (firma, caducidad, `nbf`, emisor, destinatario, `alg`) → 401 | hecho | `a2cb978` |
 | C4 | S3.4 | inline | Solo `tareas:leer` no escribe | hecho | `eb578b0` |
 | C5 | S3.5, S6 | inline | Identidad de (emisor, `sub`); contratos estrictos | hecho | `541d187` |
-| C6 | S3.6 | inline | BOLA en las cinco herramientas | pendiente | — |
+| C6 | S3.6 | inline | BOLA en las cinco herramientas | hecho (L14) | este commit |
 | C7 | S3.7, S6 | inline | Tokens fuera de los registros y sin reenvío | pendiente | — |
 | C8 | S3.8 | inline | Prueba manual con pepe y luis | pendiente | — |
 | C9 | S7, S9 D-5 | inline | Permiso ligado a la sesión, cupo por persona, caducidad y revocación | pendiente | — |
@@ -113,3 +113,16 @@ Los requisitos citan el plan literalmente. Precedencia (del plan): «decisiones 
     - `R3-demo-seed-race` y `R4-demo-provision-partial`: solo afectan a los datos de demostración.
     - `R4-body-limit-uncancelled-source`: la rama original es de mcp-use.
   - **Resultado.** Suite: 723 pruebas.
+- **L13 (2026-11-23, plan de la PR C, aprobado):** petición literal: «Mergeado, actualiza el proyecto y sigue con la PR C». Aprobación literal: «Sí, apruebo el plan, sigue». Rama `parte-07/aislamiento-cierre` desde `1c4f434`. Plan:
+  - C6: prueba de extremo a extremo contra `index.ts` con dos tokens, en las cinco herramientas y en los dos pasos del borrado, con control negativo.
+  - C7: el token en bruto no aparece en la consola, la auditoría ni los resultados; la descarga de claves no lleva `Authorization`; el servidor no arranca con `MCP_USE_OAUTH_DEBUG` (se comprueba antes qué registra).
+  - C8 antes que C9: guía de prueba manual y comprobación de un token real (`sub`, `aud`, `scope`, `sid`). Se investiga si Claude Desktop puede iniciar sesión contra el Keycloak local; si no, la guía usa el Inspector.
+  - C9: permiso de borrado ligado al `sid`; cupo por persona para todas las peticiones, además del general; documento de caducidad y revocación. Si el token real no trae `sid`, es una decisión bloqueante.
+  - C10: matriz, Snyk, verificador, revisión de gentle-ai y explicación del flujo por el responsable.
+- **L14 (2026-11-23, C6):** `test/auth/bola.test.ts` contra `index.ts` con los tokens de `sintetico-pepe` y `sintetico-luis`. Con el token de pepe, `listar_tareas` no muestra la tarea de luis. `editar_tarea`, `completar_tarea` y el primer paso de `borrar_tarea` dan el mismo resultado que con una tarea inexistente, así que pepe no puede saber si existe. El permiso de borrado de luis no le sirve a pepe y da el mismo error que uno inventado. En todos los casos, luis encuentra su tarea intacta.
+  - **Sin RED previo:** la protección ya existía desde las Partes 3 y 5; la prueba nueva lo comprueba de extremo a extremo con identidades reales (S5).
+  - **Controles negativos:**
+    - Si el repositorio ignora el propietario, fallan 4 de las 5 pruebas.
+    - Si el permiso no comprueba el usuario, falla la del permiso robado.
+  - **Defecto de la propia prueba, detectado por el control negativo:** a `completar_tarea` le faltaba `estado`, y fallaba por validación en lugar de por autorización. Corregido; cada caso lleva ahora un control positivo (la misma llamada vale para su dueño).
+  - **Resultado.** Suite: 728 pruebas; lint y tipos sin errores.
