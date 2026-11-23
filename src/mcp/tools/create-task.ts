@@ -1,7 +1,7 @@
 // Herramienta crear_tarea (Parte 5, prueba 1), visible para el modelo y para la App (S1): es la escritura
 // limitada del refuerzo V3. El servidor pone el id, el estado, las fechas y el propietario; la entrada es un
 // objeto estricto que no los admite. Los errores siguen el contrato errorHerramienta (D-3).
-import type { MCPServer } from "mcp-use";
+import { SCOPE_WRITE, type TaskServer } from "../tool-scopes.ts";
 import { crearTareaEntrada, crearTareaSalida } from "../contracts.ts";
 import { toPublicTask } from "../task-projection.ts";
 import { toolError } from "../tool-errors.ts";
@@ -11,11 +11,12 @@ import type { TaskToolDeps } from "./deps.ts";
 import type { z } from "zod";
 import { audited } from "../audited-tool.ts";
 
-export function registerCreateTask(server: MCPServer, deps: TaskToolDeps) {
+export function registerCreateTask(server: TaskServer, deps: TaskToolDeps) {
   claimToolName(server, "crear_tarea");
   return server.tool(
     {
       name: "crear_tarea",
+      securitySchemes: [{ type: "oauth2", scopes: [SCOPE_WRITE] }],
       description:
         "Crea una tarea del usuario con título y, opcionalmente, descripción, prioridad y fecha límite.",
       inputSchema: crearTareaEntrada,
@@ -27,9 +28,9 @@ export function registerCreateTask(server: MCPServer, deps: TaskToolDeps) {
         openWorldHint: false,
       },
     },
-    audited(deps, "crear", "crear_tarea", async (args: z.infer<typeof crearTareaEntrada>) => {
+    audited(deps, "crear", "crear_tarea", async (args: z.infer<typeof crearTareaEntrada>, ctx) => {
       try {
-        const tarea = await deps.taskService.createTask(deps.currentSubject(), {
+        const tarea = await deps.taskService.createTask(await deps.currentSubject(ctx), {
           title: args.titulo,
           ...(args.descripcion === undefined ? {} : { description: args.descripcion }),
           ...(args.prioridad === undefined ? {} : { priority: args.prioridad }),

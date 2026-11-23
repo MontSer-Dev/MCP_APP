@@ -5,8 +5,9 @@
 //   residual: un cliente abusivo puede agotar el cupo común; con la identidad por petición (Parte 7) se
 //   podrá limitar por persona, y en el despliegue, en el borde (Parte 9).
 // - Escrituras por persona: por minuto y al día, sobre las cuatro herramientas que cambian datos, aunque
-//   no se haya llegado al límite general. La persona sale del contexto del servidor (`currentSubject`),
-//   nunca de la petición; el widget y el modelo pasan por el mismo control.
+//   no se haya llegado al límite general. La persona sale del token ya verificado (`subjectOf`, Parte 7),
+//   nunca de los argumentos ni de una cabecera sin verificar; el widget y el modelo pasan por el mismo
+//   control. Sin identidad verificable no se cuenta: mcp-use ya ha rechazado esa petición con 401.
 // Al superarlos: 429, mensaje genérico en forma JSON-RPC y Retry-After con los segundos que faltan.
 import type { MCPServer } from "mcp-use";
 import { jsonRpcErrorBody } from "./json-rpc-error.js";
@@ -29,7 +30,7 @@ export const WRITE_TOOLS: ReadonlySet<string> = new Set([
 
 type Limited = (decision: RateLimitDecision) => Response | undefined;
 
-export function registerServerRateLimit(server: MCPServer, perMinute: number): void {
+export function registerServerRateLimit<TUser>(server: MCPServer<TUser>, perMinute: number): void {
   const limitador = createRateLimiter({ limit: perMinute, windowMs: MINUTE_MS });
   server.use(async (c, next) => {
     if (SAFE_METHODS.has(c.req.method)) {
@@ -42,19 +43,20 @@ export function registerServerRateLimit(server: MCPServer, perMinute: number): v
   });
 }
 
-export function registerWriteRateLimit(
-  server: MCPServer,
+export function registerWriteRateLimit<TUser>(
+  server: MCPServer<TUser>,
   options: {
     readonly perMinute: number;
     readonly perDay: number;
-    readonly currentSubject: () => string;
+    /** Identificador interno de quien hace la petición, o undefined si no se puede verificar. */
+    readonly subjectOf: (request: Request) => Promise<string | undefined>;
   },
 ): void {
   const porMinuto = createRateLimiter({ limit: options.perMinute, windowMs: MINUTE_MS });
   const porDia = createRateLimiter({ limit: options.perDay, windowMs: DAY_MS });
   server.use(async (c, next) => {
     const escrituras = await countWriteCalls(c.req.raw);
-    const persona = escrituras > 0 ? subjectOrUndefined(options.currentSubject) : undefined;
+    const persona = escrituras > 0 ? await options.subjectOf(c.req.raw) : undefined;
     if (persona !== undefined) {
       const respuesta: Limited = (decision) =>
         decision.allowed ? undefined : tooMany(c.json(TOO_MANY, 429), decision);
@@ -70,15 +72,6 @@ export function registerWriteRateLimit(
 function tooMany(response: Response, decision: RateLimitDecision): Response {
   response.headers.set("Retry-After", String(decision.retryAfterSeconds));
   return response;
-}
-
-// Sin identidad configurada no hay a quién contar: la herramienta ya deniega la llamada por su cuenta.
-function subjectOrUndefined(currentSubject: () => string): string | undefined {
-  try {
-    return currentSubject();
-  } catch {
-    return undefined;
-  }
 }
 
 // Llamadas JSON-RPC «tools/call» a herramientas de escritura en el cuerpo (una o un lote). Un cuerpo que

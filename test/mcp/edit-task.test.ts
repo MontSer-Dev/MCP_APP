@@ -7,6 +7,7 @@ import { editarTareaSalida, errorHerramienta } from "../../src/mcp/contracts.ts"
 import { registerEditTask } from "../../src/mcp/tools/edit-task.ts";
 import { callModern } from "../characterization/mcp-use/harness.ts";
 import { ANA, llamar, montar, nuevoServicio, OTRO, texto } from "./tool-harness.ts";
+import { conToken } from "../auth/protected-server.ts";
 
 const INEXISTENTE = "3f8b5a2e-6c1d-4e9a-8b7f-2d4c6e8a0b1c";
 
@@ -27,7 +28,13 @@ async function conTarea() {
 
 describe("C4: editar_tarea es solo para la App", () => {
   it("el servidor la declara con visibility app", async () => {
-    const { message } = await callModern(montar(nuevoServicio(), [registerEditTask]), "tools/list");
+    const { message } = await callModern(
+      montar(nuevoServicio(), [registerEditTask]),
+      "tools/list",
+      {},
+      undefined,
+      conToken(),
+    );
 
     const { tools } = (message as { result: { tools: { name: string; _meta?: unknown }[] } })
       .result;

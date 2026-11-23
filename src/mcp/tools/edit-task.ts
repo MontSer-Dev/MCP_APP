@@ -2,7 +2,7 @@
 // host respeta visibility ["app"] (H2). Ocultarla es obligación del host; aun así, la autorización de
 // servidor se aplica igual que en cualquier otra escritura (CLAUDE.md: la visibilidad no sustituye a la
 // autorización). Cambia título, descripción, prioridad o fecha límite; el estado, con completar_tarea.
-import type { MCPServer } from "mcp-use";
+import { SCOPE_WRITE, type TaskServer } from "../tool-scopes.ts";
 import { editarTareaEntrada, editarTareaSalida } from "../contracts.ts";
 import { toPublicTask } from "../task-projection.ts";
 import { toolError } from "../tool-errors.ts";
@@ -12,11 +12,12 @@ import type { TaskToolDeps } from "./deps.ts";
 import type { z } from "zod";
 import { audited } from "../audited-tool.ts";
 
-export function registerEditTask(server: MCPServer, deps: TaskToolDeps) {
+export function registerEditTask(server: TaskServer, deps: TaskToolDeps) {
   claimToolName(server, "editar_tarea");
   return server.tool(
     {
       name: "editar_tarea",
+      securitySchemes: [{ type: "oauth2", scopes: [SCOPE_WRITE] }],
       description:
         "Cambia el título, la descripción, la prioridad o la fecha límite de una tarea del usuario.",
       inputSchema: editarTareaEntrada,
@@ -29,27 +30,32 @@ export function registerEditTask(server: MCPServer, deps: TaskToolDeps) {
         openWorldHint: false,
       },
     },
-    audited(deps, "editar", "editar_tarea", async (args: z.infer<typeof editarTareaEntrada>) => {
-      try {
-        const tarea = await deps.taskService.editTask(deps.currentSubject(), args.id, {
-          ...(args.titulo === undefined ? {} : { title: args.titulo }),
-          ...(args.descripcion === undefined ? {} : { description: args.descripcion }),
-          ...(args.prioridad === undefined ? {} : { priority: args.prioridad }),
-          ...(args.fecha_limite === undefined ? {} : { dueDate: args.fecha_limite }),
-        });
-        const salida = editarTareaSalida.parse({ tarea: toPublicTask(tarea) });
-        return {
-          content: [
-            {
-              type: "text",
-              text: `Tarea editada: ${describeTask(salida.tarea)}\n${AVISO_DE_DATOS}`,
-            },
-          ],
-          structuredContent: salida,
-        };
-      } catch (error) {
-        return toolError(error);
-      }
-    }),
+    audited(
+      deps,
+      "editar",
+      "editar_tarea",
+      async (args: z.infer<typeof editarTareaEntrada>, ctx) => {
+        try {
+          const tarea = await deps.taskService.editTask(await deps.currentSubject(ctx), args.id, {
+            ...(args.titulo === undefined ? {} : { title: args.titulo }),
+            ...(args.descripcion === undefined ? {} : { description: args.descripcion }),
+            ...(args.prioridad === undefined ? {} : { priority: args.prioridad }),
+            ...(args.fecha_limite === undefined ? {} : { dueDate: args.fecha_limite }),
+          });
+          const salida = editarTareaSalida.parse({ tarea: toPublicTask(tarea) });
+          return {
+            content: [
+              {
+                type: "text",
+                text: `Tarea editada: ${describeTask(salida.tarea)}\n${AVISO_DE_DATOS}`,
+              },
+            ],
+            structuredContent: salida,
+          };
+        } catch (error) {
+          return toolError(error);
+        }
+      },
+    ),
   );
 }

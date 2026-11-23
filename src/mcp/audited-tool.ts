@@ -6,10 +6,11 @@
 import type { AuditAction, AuditEvent, AuditLog, AuditResult } from "../domain/audit-log.ts";
 import { type InternalLog, writeInternalLog } from "../observability/internal-log.ts";
 import { correlationOf } from "./tool-errors.ts";
+import type { CurrentSubject, ToolAuthContext } from "./tool-scopes.ts";
 
 export interface AuditDeps {
   readonly audit: AuditLog;
-  readonly currentSubject: () => string;
+  readonly currentSubject: CurrentSubject;
   readonly now?: () => Date;
   readonly internalLog?: InternalLog;
 }
@@ -28,11 +29,18 @@ export function audited<A, R extends ToolOutcome>(
   deps: AuditDeps,
   action: AuditAction,
   tool: string,
-  handler: (args: A) => Promise<R>,
-): (args: A) => Promise<R> {
-  return async (args) => {
-    const resultado = await handler(args);
-    const evento = eventFor(deps, action, tool, args, resultado);
+  handler: (args: A, ctx: ToolAuthContext) => Promise<R>,
+): (args: A, ctx: ToolAuthContext) => Promise<R> {
+  return async (args, ctx) => {
+    const resultado = await handler(args, ctx);
+    const evento = eventFor(
+      deps,
+      action,
+      tool,
+      args,
+      resultado,
+      await subjectOrNull(deps.currentSubject, ctx),
+    );
     try {
       await deps.audit.record(evento);
     } catch {
@@ -53,11 +61,12 @@ function eventFor(
   tool: string,
   args: unknown,
   resultado: ToolOutcome,
+  subject: string | null,
 ): AuditEvent {
   const code = resultado.isError === true ? errorCode(resultado.structuredContent) : null;
   return {
     occurredAt: (deps.now ?? (() => new Date()))(),
-    subject: subjectOrNull(deps.currentSubject),
+    subject,
     action,
     tool,
     resource: idFrom(args) ?? createdTaskId(resultado.structuredContent),
@@ -73,9 +82,12 @@ function classify(code: string | null): AuditResult {
   return DENIED_CODES.has(code) ? "denegado" : "rechazado";
 }
 
-function subjectOrNull(currentSubject: () => string): string | null {
+async function subjectOrNull(
+  currentSubject: CurrentSubject,
+  ctx: ToolAuthContext,
+): Promise<string | null> {
   try {
-    return currentSubject();
+    return await currentSubject(ctx);
   } catch {
     return null;
   }

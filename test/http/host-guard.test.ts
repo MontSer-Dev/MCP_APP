@@ -2,16 +2,18 @@
 // lista ALLOWED_HOSTS se escribe de forma explícita en `allowedHosts` de mcp-use, así que el Host se valida
 // también cuando el servidor escucha en 0.0.0.0 (en un contenedor). Sin ella, en 0.0.0.0 mcp-use no
 // comprueba el Host (auditoría H6).
-import type { MCPServer } from "mcp-use";
+import type { TaskServer } from "../../src/mcp/tool-scopes.ts";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { postOverSocket } from "../characterization/mcp-use/harness.ts";
+import { entornoOAuthDePrueba } from "../auth/protected-server.ts";
 
-let server: MCPServer | undefined;
+let server: TaskServer | undefined;
 
 async function arrancar(host: string): Promise<number> {
   vi.stubEnv("HOST", host);
   vi.stubEnv("ALLOWED_HOSTS", undefined);
   vi.resetModules();
+  entornoOAuthDePrueba();
   server = (await import("../../index.ts")).default;
   server.__primeViews({ "lista-tareas": { kind: "inline", js: "", css: "" } });
   return (await server.listen(0)).port;

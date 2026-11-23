@@ -1,7 +1,8 @@
 // Parte 4, prueba 1 del plan: «con un cliente MCP de pruebas, listar_tareas devuelve un resumen en texto
 // para el modelo y datos estructurados con las tareas del usuario actual. Solo los campos necesarios.»
 // La identidad sale del contexto del servidor (aquí, la función inyectada), nunca de los argumentos.
-import { MCPServer } from "mcp-use";
+import { conToken, servidorProtegido } from "../auth/protected-server.ts";
+import type { TaskServer } from "../../src/mcp/tool-scopes.ts";
 import { describe, expect, it } from "vitest";
 import { createTaskService, type TaskService } from "../../src/domain/task-service.ts";
 import { listarTareasSalida, tareaPublica } from "../../src/mcp/contracts.ts";
@@ -13,7 +14,7 @@ import {
 } from "../../src/mcp/tools/list-tasks.ts";
 import { InMemoryTaskRepository } from "../../src/persistence/in-memory-task-repository.ts";
 import { ownerOnlyPolicy } from "../../src/security/authorization.ts";
-import { callModern, SERVER_INFO } from "../characterization/mcp-use/harness.ts";
+import { callModern } from "../characterization/mcp-use/harness.ts";
 
 const ANA = "0000aaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
 const OTRO = "1111aaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
@@ -31,9 +32,9 @@ function nuevoServicio(): TaskService {
 }
 
 // Servidor con listar_tareas; la identidad del contexto del servidor es siempre ANA.
-function montar(service: TaskService): MCPServer {
-  const server = new MCPServer(SERVER_INFO);
-  registerListTasks(server, { taskService: service, currentSubject: () => ANA });
+function montar(service: TaskService): TaskServer {
+  const server = servidorProtegido();
+  registerListTasks(server, { taskService: service, currentSubject: () => Promise.resolve(ANA) });
   server.__primeViews({ [LIST_VIEW]: VISTA_VACIA });
   return server;
 }
@@ -46,12 +47,13 @@ async function escenario() {
   return montar(service);
 }
 
-async function listar(server: MCPServer, args: Record<string, unknown> = {}) {
+async function listar(server: TaskServer, args: Record<string, unknown> = {}) {
   const { message } = await callModern(
     server,
     "tools/call",
     { name: "listar_tareas", arguments: args },
     "listar_tareas",
+    conToken(),
   );
   return message as {
     result?: {
@@ -203,7 +205,13 @@ describe("prueba 2: vínculo con el widget y tipo MIME", () => {
   const URI = "ui://views/lista-tareas.html";
 
   it("listar_tareas declara el recurso ui:// del widget", async () => {
-    const { message } = await callModern(await escenario(), "tools/list");
+    const { message } = await callModern(
+      await escenario(),
+      "tools/list",
+      {},
+      undefined,
+      conToken(),
+    );
 
     const { tools } = (message as { result: { tools: { name: string; _meta?: unknown }[] } })
       .result;
@@ -213,7 +221,13 @@ describe("prueba 2: vínculo con el widget y tipo MIME", () => {
   });
 
   it("el recurso del widget se sirve como text/html;profile=mcp-app", async () => {
-    const { message } = await callModern(await escenario(), "resources/read", { uri: URI }, URI);
+    const { message } = await callModern(
+      await escenario(),
+      "resources/read",
+      { uri: URI },
+      URI,
+      conToken(),
+    );
 
     expect(message).toMatchObject({
       result: { contents: [{ uri: URI, mimeType: "text/html;profile=mcp-app" }] },
@@ -230,7 +244,13 @@ describe("prueba 3: CSP sin dominios externos y sin permisos del sandbox", () =>
   const ORIGEN_DEL_SERVIDOR = "http://localhost";
 
   async function metaDelRecurso() {
-    const { message } = await callModern(await escenario(), "resources/read", { uri: URI }, URI);
+    const { message } = await callModern(
+      await escenario(),
+      "resources/read",
+      { uri: URI },
+      URI,
+      conToken(),
+    );
     const [contenido] = (message as { result: { contents: { _meta?: { ui?: unknown } }[] } }).result
       .contents;
     return contenido?._meta?.ui as {

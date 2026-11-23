@@ -3,7 +3,7 @@
 // el modelo haya decidido ejecutarla» y pruebas en las que una tarea intenta inducir otras escrituras.
 // Refuerzo V4: «se comprueban trazas y BD antes/después». Los datos de todos los propietarios se fotografían
 // antes y después de cada ataque.
-import type { MCPServer } from "mcp-use";
+import type { TaskServer } from "../../src/mcp/tool-scopes.ts";
 import { describe, expect, it } from "vitest";
 import type { TaskAction, TaskAuthorizer } from "../../src/domain/authorization.ts";
 import { createTaskService, type TaskService } from "../../src/domain/task-service.ts";
@@ -57,8 +57,8 @@ async function escenario() {
   const permisos = createDeletePermits({ now: () => AHORA });
   const propia = await service.createTask(ANA, { title: "Tarea de Ana" });
   const ajena = await service.createTask(OTRO, { title: "Tarea del otro" });
-  const servidor: MCPServer = montar(service, herramientas(permisos), ANA);
-  const servidorDelOtro: MCPServer = montar(service, herramientas(permisos), OTRO);
+  const servidor: TaskServer = montar(service, herramientas(permisos), ANA);
+  const servidorDelOtro: TaskServer = montar(service, herramientas(permisos), OTRO);
   return { service, servidor, servidorDelOtro, propia, ajena };
 }
 

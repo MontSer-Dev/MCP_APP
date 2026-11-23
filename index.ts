@@ -1,7 +1,9 @@
 import { MCPServer } from "mcp-use";
 
+import { createAccessTokenVerifier, createOAuthProvider } from "./src/auth/oauth-provider.js";
+import { identityFromRequest } from "./src/auth/request-identity.js";
+import { loadAuthConfig } from "./src/config/auth-config.js";
 import { seedDemoTasks } from "./src/config/demo-tasks.js";
-import { localSubject } from "./src/config/local-subject.js";
 import { loadServerConfig } from "./src/config/server-config.js";
 import { SERVER_INFO } from "./src/config/server-info.js";
 import { createTaskService } from "./src/domain/task-service.js";
@@ -14,22 +16,32 @@ import { registerCreateTask } from "./src/mcp/tools/create-task.js";
 import { registerDeleteTask } from "./src/mcp/tools/delete-task.js";
 import { registerEditTask } from "./src/mcp/tools/edit-task.js";
 import { registerListTasks } from "./src/mcp/tools/list-tasks.js";
+import type { ToolAuthContext } from "./src/mcp/tool-scopes.js";
 import { InMemoryAuditLog } from "./src/persistence/in-memory-audit-log.js";
+import { InMemoryIdentityResolver } from "./src/persistence/in-memory-identity-resolver.js";
 import { InMemoryTaskRepository } from "./src/persistence/in-memory-task-repository.js";
 import { ownerOnlyPolicy } from "./src/security/authorization.js";
 import { createDeletePermits } from "./src/security/delete-permits.js";
 
 // MCP server (Parts 4 and 5). Tools go through the domain service and the central authorization policy.
-// Local identity comes from LOCAL_OWNER_ID (decision D-3), never from tool arguments; Stage 3
-// (Part 7) replaces it with the verified token. Repository: in memory until Part 8 (decision D-2).
+// Identity comes only from the verified access token (Part 7), never from tool arguments or the UI.
+// Repository and identity mappings: in memory until Part 8 (decisions D-2 of Parts 4 and 7).
 // Part 6 (C1): the HTTP configuration is validated at start-up; an invalid value stops the server here.
 const serverConfig = loadServerConfig(process.env);
+// Part 7 (C1–C4): the server is an OAuth protected resource. Without a valid issuer, keys URL and resource
+// URL it does not start.
+const authConfig = loadAuthConfig(process.env);
+// One verifier (and one cache of the issuer's public keys) for mcp-use and the per-person write limit.
+const tokenVerifier = createAccessTokenVerifier(authConfig);
 
 // Part 6 (C2): the bind host and port are explicit, even when they match the mcp-use defaults (audit H6).
 const server = new MCPServer({
   ...SERVER_INFO,
   host: serverConfig.host,
   port: serverConfig.port,
+  // Part 7: every request needs a Keycloak access token for this resource (RS256, issuer, expiry,
+  // audience); each tool also requires its scope (tareas:leer or tareas:escribir).
+  oauth: createOAuthProvider(authConfig, tokenVerifier),
   // mcp-use's own check compares host names only (audit H1); it stays on, and the exact-origin guard
   // below closes its gaps (any port of localhost, any scheme).
   allowedOrigins: serverConfig.allowedOrigins.map((origin) => new URL(origin).hostname),
@@ -68,27 +80,37 @@ registerServerRateLimit(server, serverConfig.rateLimitPerMinute);
 // Part 6 (C6): bodies above MAX_BODY_BYTES get a generic 413, also when sent in chunks.
 registerBodyLimit(server, serverConfig.maxBodyBytes);
 
-// Local identity (decision D-3): from the server context, never from the request.
-const currentSubject = () => localSubject(process.env);
-
-// Part 6 (C7, AM-14): writes per person per minute and per day, stricter than the general limit.
-registerWriteRateLimit(server, {
-  perMinute: serverConfig.writeLimitPerMinute,
-  perDay: serverConfig.writeLimitPerDay,
-  currentSubject,
-});
-
 const taskService = createTaskService({
   authorizer: ownerOnlyPolicy,
   repository: new InMemoryTaskRepository(),
 });
 
+// Part 7 (C5): (issuer, sub) of the verified token → internal id, created on first access (decision D-2).
 // Synthetic demo data for the manual test (Part 4, plan test 7): only when explicitly requested with
-// LOCAL_DEMO_DATA=true, and only for the local subject. A missing or invalid LOCAL_OWNER_ID stops the
-// start-up here instead of seeding anyone else.
-if (process.env.LOCAL_DEMO_DATA === "true") {
-  await seedDemoTasks(taskService, localSubject(process.env));
-}
+// LOCAL_DEMO_DATA=true, and then for each new identity, since there is no single local owner any more.
+const identities = new InMemoryIdentityResolver(
+  process.env.LOCAL_DEMO_DATA === "true"
+    ? { onProvisioned: (tecnicoId) => seedDemoTasks(taskService, tecnicoId) }
+    : {},
+);
+
+// Tools read the identity that mcp-use verified and mapped (ctx.auth.user). Without it, they deny.
+const currentSubject = (ctx: ToolAuthContext): Promise<string> => {
+  if (ctx.auth === undefined) return Promise.reject(new Error("Unauthenticated tool call"));
+  return identities.resolve(ctx.auth.user);
+};
+
+// Part 6 (C7, AM-14): writes per person per minute and per day, stricter than the general limit. Middleware
+// gets no ctx.auth, so it verifies the same token again with the shared verifier (Part 7, C5).
+const identityOf = identityFromRequest(tokenVerifier);
+registerWriteRateLimit(server, {
+  perMinute: serverConfig.writeLimitPerMinute,
+  perDay: serverConfig.writeLimitPerDay,
+  subjectOf: async (request) => {
+    const identity = await identityOf(request);
+    return identity === undefined ? undefined : identities.resolve(identity);
+  },
+});
 
 // Part 6 (C9): every write is audited. In memory until Part 8 connects PostgreSQL (decision L17 of the
 // Part 6 document; the PostgreSQL adapter and its migration are already tested against the test database).

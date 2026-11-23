@@ -1,7 +1,8 @@
 // Parte 5, C5: borrar_tarea, solo para la App y en dos pasos (S1; V4.3; INT-001 e INT-002). Primer paso: sin
 // permiso, el servidor emite uno de un solo uso y no borra nada. Segundo paso: con el permiso, se borra (borrado
 // lógico). Un booleano «confirmado» no acredita intención (refuerzo V4): el contrato estricto lo rechaza.
-import type { MCPServer } from "mcp-use";
+import { conToken } from "../auth/protected-server.ts";
+import type { TaskServer } from "../../src/mcp/tool-scopes.ts";
 import { describe, expect, it } from "vitest";
 import { DomainError } from "../../src/domain/errors.ts";
 import type { TaskService } from "../../src/domain/task-service.ts";
@@ -15,7 +16,7 @@ function escenario() {
   let ahora = AHORA;
   const permisos = createDeletePermits({ now: () => ahora });
   const service = nuevoServicio();
-  const servidorDe = (sujeto: string): MCPServer =>
+  const servidorDe = (sujeto: string): TaskServer =>
     montar(
       service,
       [(server, deps) => registerDeleteTask(server, { ...deps, permits: permisos })],
@@ -41,7 +42,7 @@ async function existe(service: TaskService, sujeto: string, id: string): Promise
   }
 }
 
-async function pedirPermiso(servidor: MCPServer, id: string): Promise<string> {
+async function pedirPermiso(servidor: TaskServer, id: string): Promise<string> {
   const resultado = await llamar(servidor, "borrar_tarea", { id });
   const salida = borrarTareaSalida.parse(resultado.structuredContent);
   if (salida.resultado !== "confirmacion_requerida") throw new Error("se esperaba un permiso");
@@ -50,7 +51,13 @@ async function pedirPermiso(servidor: MCPServer, id: string): Promise<string> {
 
 describe("C5: borrar_tarea es solo para la App", () => {
   it("el servidor la declara con visibility app", async () => {
-    const { message } = await callModern(escenario().servidor, "tools/list");
+    const { message } = await callModern(
+      escenario().servidor,
+      "tools/list",
+      {},
+      undefined,
+      conToken(),
+    );
 
     const { tools } = (message as { result: { tools: { name: string; _meta?: unknown }[] } })
       .result;

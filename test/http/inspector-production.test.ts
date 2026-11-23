@@ -4,9 +4,10 @@
 // decide: el arranque de producción no lo monta, y el servidor de index.ts responde 404 en su ruta.
 // Son guardias: el comportamiento ya era correcto y estas pruebas avisan si alguien lo cambia.
 import { readFileSync } from "node:fs";
-import type { MCPServer } from "mcp-use";
+import type { TaskServer } from "../../src/mcp/tool-scopes.ts";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { send } from "../characterization/mcp-use/harness.ts";
+import { entornoOAuthDePrueba } from "../auth/protected-server.ts";
 
 const scripts = (
   JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")) as {
@@ -14,11 +15,12 @@ const scripts = (
   }
 ).scripts;
 
-let server: MCPServer;
+let server: TaskServer;
 
 beforeAll(async () => {
   vi.stubEnv("NODE_ENV", "production");
   vi.resetModules();
+  entornoOAuthDePrueba();
   server = (await import("../../index.ts")).default;
   server.__primeViews({ "lista-tareas": { kind: "inline", js: "", css: "" } });
 });

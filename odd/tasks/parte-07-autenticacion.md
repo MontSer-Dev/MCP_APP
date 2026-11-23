@@ -2,7 +2,7 @@
 
 Objetivo: cada petición lleva un token emitido por Keycloak y el servidor sabe quién llama sin manejar contraseñas; cada usuario solo accede a lo suyo. Fuente de verdad: `docs/plan/Plan_MCP_App_V5.md` (sección «Parte 7», refuerzos V3 y V4), `docs/auditoria-mcp-use.md` (H3, AUTH-003), `docs/amenazas.md` (AM-01, AM-02, AM-03, AM-07, AM-16, AM-19).
 Rama: `stacked-to-main` en tres PR: A `parte-07/keycloak` (preparación), B `parte-07/servidor-recurso` (C1–C5), C `parte-07/aislamiento-cierre` (C6–C10). Ejecutor de pruebas: Vitest. Paradas al final de cada PR y en las decisiones bloqueantes (L2); la PR A siempre para con el diff (configuración de seguridad).
-Estado: PR A comprobada en el entorno (L6) y entregada; siguiente, PR B.
+Estado: PR A mergeada (#34); PR B en curso en `parte-07/servidor-recurso` (L7).
 
 ## Specs
 
@@ -36,11 +36,11 @@ Los requisitos citan el plan literalmente. Precedencia (del plan): «decisiones 
 | ID | Specs | Ruta | Tarea | Estado | Commit |
 | --- | --- | --- | --- | --- | --- |
 | P0 | S2 | inline | Keycloak en el compose, realm de prueba, secretos en `.env.keycloak`, cortafuegos | hecho (L5, L6) | `fe9ddb3` |
-| C1 | S3.1 | inline | Sin token: 401 con `WWW-Authenticate` hacia los metadatos | pendiente | — |
-| C2 | S3.2 | inline | Metadatos del recurso protegido | pendiente | — |
-| C3 | S3.3, S6, S7 | inline | Tokens inválidos (firma, caducidad, `nbf`, emisor, destinatario, `alg`) → 401 | pendiente | — |
-| C4 | S3.4 | inline | Solo `tareas:leer` no escribe | pendiente | — |
-| C5 | S3.5, S6 | inline | Identidad de (emisor, `sub`); contratos estrictos | pendiente | — |
+| C1 | S3.1 | inline | Sin token: 401 con `WWW-Authenticate` hacia los metadatos | hecho | `a2cb978` |
+| C2 | S3.2 | inline | Metadatos del recurso protegido | hecho | `a2cb978` |
+| C3 | S3.3, S6, S7 | inline | Tokens inválidos (firma, caducidad, `nbf`, emisor, destinatario, `alg`) → 401 | hecho | `a2cb978` |
+| C4 | S3.4 | inline | Solo `tareas:leer` no escribe | hecho | `eb578b0` |
+| C5 | S3.5, S6 | inline | Identidad de (emisor, `sub`); contratos estrictos | hecho | `541d187` |
 | C6 | S3.6 | inline | BOLA en las cinco herramientas | pendiente | — |
 | C7 | S3.7, S6 | inline | Tokens fuera de los registros y sin reenvío | pendiente | — |
 | C8 | S3.8 | inline | Prueba manual con pepe y luis | pendiente | — |
@@ -55,3 +55,61 @@ Los requisitos citan el plan literalmente. Precedencia (del plan): «decisiones 
 - **L4 (2026-11-23, P0, preparación):** rama `parte-07/keycloak`. Datos comprobados en fuentes oficiales: Keycloak 26.8.2, publicado el 2026-11-05 (GitHub de Keycloak; 18 días de antigüedad), digest `sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3` (`docker buildx imagetools inspect`); la importación al arrancar admite variables de entorno (`${VAR}`) y se salta si el realm ya existe (`keycloak.org/server/importExport`); la guía MCP de Keycloak usa un mapeador de audiencia por scope con la URL del servidor MCP (`keycloak.org/securing-apps/mcp-authz-server`). Cambios propuestos: servicio `keycloak` en `.devcontainer/docker-compose.yml` (modo desarrollo, puerto 8180 solo en el loopback, base de datos `keycloak`, comprobación de salud, `no-new-privileges`), realm `.devcontainer/keycloak/realm-mcp-app-dev.json` (usuarios `pepe` y `luis` con contraseña por variable, scopes con audiencia `http://localhost:3000/mcp`, cliente público con PKCE S256, tokens de 5 minutos), secretos solo en `.env.keycloak` (nuevo `scripts/dev/generar-env-keycloak.sh`, que copia de `.env` las credenciales de la base de Keycloak; plantilla `.devcontainer/keycloak/env.example`), `.env.keycloak` tapado en `dev`, y cortafuegos con salida solo a `keycloak:8180` (el puerto de gestión 9000, bloqueado y comprobado al arrancar). Validado: JSON del realm, sintaxis de los dos scripts y estructura del compose (falta `.env.keycloak`, que crea el responsable). Sin comprobar hasta arrancar: que el realm importe sin errores (en especial el ámbito `basic` con `oidc-sub-mapper`, que pone `sub` en el token) y que el token lleve `aud` y `scope` como espera mcp-use.
 - **L5 (2026-11-23, aprobación del diff de seguridad, literal):** «Sí, apruebo los cambios, haz el commit y sigue».
 - **L6 (2026-11-23, P0 comprobado en el entorno):** el responsable creó `.env.keycloak` con el script (en PowerShell, `bash` apunta al de WSL; hay que usar `C:\Program Files\Git\bin\bash.exe`) y recreó el entorno. Hizo falta `docker compose ... build firewall` y `up -d --force-recreate firewall dev`: el script del cortafuegos va copiado en la imagen y `up -d` sin `--build` conserva la imagen vieja. Resultados observados: Keycloak 26.8.2 sano; registro «Realm 'mcp-app-dev' imported» e «Import finished successfully», sin errores; cortafuegos «self-check passed». Desde `dev`: JWKS en `http://keycloak:8180/realms/mcp-app-dev/protocol/openid-connect/certs` con una clave `RS256/sig`; documento de descubrimiento con `issuer` `http://localhost:8180/realms/mcp-app-dev`, `jwks_uri` por el nombre interno `keycloak`, scopes `tareas:leer` y `tareas:escribir`, PKCE `S256`; puerto de gestión 9000 inalcanzable (`EHOSTUNREACH`). Pendiente: comprobar que un token real lleva `sub`, `aud` `http://localhost:3000/mcp` y `scope`. Necesita iniciar sesión con pepe o luis, cuyas contraseñas solo conoce el responsable; se comprueba en la PR B, cuando el servidor valide tokens reales.
+- **L7 (2026-11-23, PR B, diseño tras leer mcp-use 2.12.3):** petición literal: «Mergeado, actualiza el proyecto y sigue con la PR B». Lo comprobado en el código instalado:
+  - `createJwtVerifier` usa `jwtVerify` de jose, que comprueba `iss`, `exp` y `nbf`, exige `exp` y `sub` y, si se le pasa, limita `algorithms`. Después obliga a que `aud` incluya la URL exacta del recurso (o a que `resource` coincida). `client_id` sale de `client_id` o de `azp`.
+  - Los scopes por herramienta se declaran con `securitySchemes: [{ type: "oauth2", scopes }]`, y una puerta de mcp-use los comprueba en cada `tools/call`.
+  - No hay contexto global de petición: la identidad llega a cada herramienta en `ctx.auth`, y `mapAuthInfo` es síncrono.
+  Diseño:
+  - (a) Configuración obligatoria, validada con Zod y sin valores por defecto: `OAUTH_ISSUER`, `OAUTH_JWKS_URL` y `MCP_RESOURCE_URL`.
+  - (b) Proveedor en `src/auth/`. `mapAuthInfo` valida con Zod estricto el emisor y `sub` y no copia el resto de los datos.
+  - (c) `currentSubject` recibe el contexto de la herramienta y resuelve (emisor, `sub`) → identificador interno, con alta automática.
+  - (d) El límite de escrituras por persona sigue en el middleware y obtiene la persona verificando el token con el mismo verificador. Motivo: el middleware no recibe `ctx.auth`, y la identidad no puede salir de nada sin verificar.
+  - (e) Con `LOCAL_DEMO_DATA=true`, las tareas de demostración se crean para cada identidad nueva, porque ya no hay un único propietario local.
+- **L8 (2026-11-23, C1–C4):** C1–C3 en `a2cb978`: configuración `loadAuthConfig`, proveedor con `algorithms: ["RS256"]` y pruebas con un emisor de prueba (claves creadas en cada ejecución). Control negativo: sin `algorithms`, el token ES256 auténtico entra y la prueba falla. C4: scopes por herramienta con `securitySchemes`. Hallazgos:
+  - mcp-use solo admite `securitySchemes` en un servidor con OAuth. Por eso `index.ts` ya monta el proveedor, y las pruebas del servidor real usan el emisor de prueba (`entornoOAuthDePrueba`) y envían token. La identidad sigue en `LOCAL_OWNER_ID` hasta C5.
+  - mcp-use verifica el token antes de los middlewares de `server.use`. Sin token, un origen ajeno o un cuerpo grande reciben 401 en lugar de 403 o 413. Se rechazan igual y antes; el cuerpo ya lo leía mcp-use (tope de 4 MB) desde la Parte 6. Lo fija una prueba nueva en `test/http/origin-guard.test.ts`. Resuelve la duda de L4: el cupo por persona (C9) puede ir en un middleware detrás de la verificación.
+  - Defecto encontrado y corregido: mcp-use guarda la identidad verificada en un `WeakMap` cuya clave es el objeto `Request`. El límite de cuerpo de la Parte 6 sustituía `c.req.raw` por una petición nueva, y la herramienta respondía «OAuth callback did not receive mapped AuthInfo.extra». Ahora cuenta los bytes en una copia (`clone()`) y no espera a `cancel()`: en una copia, la cancelación solo se resuelve cuando se cancela también la otra rama. Lo detectó la prueba «una escritura rechazada por el límite no crea nada».
+  - Catálogo revisado (`tool-catalog.json`): cada herramienta añade `securitySchemes`, arriba y en `_meta`, con su scope. Pendiente de aprobación del responsable antes del commit.
+  Suite completa: 697 pruebas, lint y tipos sin errores.
+- **L9 (2026-11-23, aprobación del catálogo, literal):** «Sí, apruebo el diff, haz el commit y sigue».
+- **L10 (2026-11-23, C5):**
+  - **Identidad.** Sale solo del token: `mapAuthInfo` valida `iss` y `sub` con Zod (`toCallerIdentity`) y `currentSubject(ctx)` traduce (emisor, `sub`) → identificador interno con alta automática. `InMemoryIdentityResolver` en `index.ts`; `PostgresIdentityResolver` (`identity.identities`, rol del servicio de identidad) probado con el contrato común. Desaparecen `LOCAL_OWNER_ID` y `src/config/local-subject.ts`.
+  - **Límite de escrituras.** Obtiene la persona verificando el token con el mismo verificador (`identityFromRequest`). Nueva prueba: otra persona tiene su propio cupo.
+  - **Carrera en PostgreSQL.** Con dos primeros accesos simultáneos, el `SELECT` de la misma sentencia no ve la fila de la otra transacción (instantánea de READ COMMITTED); se lee con una sentencia nueva. Lo reproduce `identity-resolver-race.integration.test.ts`, que falla sin la segunda lectura.
+  - **Controles negativos.**
+    - Sin `.max(255)`, falla «más de 255 caracteres».
+    - Sin la expresión regular del `sub`, fallan «espacios» y «carácter de control».
+    - Si `index.ts` ignora el `sub`, falla la prueba de aislamiento entre pepe y luis.
+  - **Datos de demostración.** Con `LOCAL_DEMO_DATA=true`, se crean para cada identidad nueva.
+  - **Guías.** Las de prueba manual de las Partes 4 y 6 quedan marcadas como históricas.
+  - **Pendiente para C10.** La fila ALIAS-002 de la matriz menciona `LOCAL_OWNER_ID`.
+  - **Efecto para el responsable.** Hasta la guía de C8, el conector `tareas-local` de Claude Desktop no puede usar el servidor sin iniciar sesión.
+  - **Resultado.** Suite: 722 pruebas; lint y tipos sin errores.
+- **L11 (2026-11-23, verificador independiente de la PR B):**
+  - **Resultado.** Sin bloqueos. S3.1–S3.5 y S6 cumplidos. El verificador repitió la suite (722), tipos y lint, y lanzó sondas propias contra `index.ts`:
+    - Tokens con `alg` none, HS256 con la clave pública, ES256 auténtico, `iss` o `aud` con barra final, `nbf` futuro y `sub` con unicode: todos 401.
+    - Lote antiguo con escritura y token de solo lectura: 403, sin crear nada.
+    - Cabecera `Mcp-Name` distinta del cuerpo: 403 (mcp-use toma los scopes del cuerpo).
+    - Variantes de la cabecera Authorization: no saltan el cupo.
+    - 413 por trozos: no pierde la identidad.
+    - Ningún token ni `sub` aparece en registros, resultados ni auditoría.
+  - **Avisos y qué se hace con cada uno:**
+    1. Corregido: un token con `resource` igual al recurso y `aud` de otro servicio se aceptaba (comportamiento de mcp-use). Ahora el verificador recibe `audience`. Prueba nueva en `test/auth/oauth-provider.test.ts`, que falló antes del cambio.
+    2. Pendiente para la Parte 8, con los mensajes genéricos (D1): los 401 y 403 de mcp-use describen el motivo exacto («Token audience does not include…»). El texto es fijo de mcp-use y no incluye datos del token.
+    3. Aceptado: el 401 sin token lleva `error="invalid_token"` (RFC 6750 §3.1 recomienda omitirlo). Es comportamiento de mcp-use.
+    4. Aceptado: si la segunda verificación del límite de escrituras fallara justo después de la de mcp-use, esa escritura no contaría. Despreciable.
+    5. Ya ocurría antes de esta PR: las escrituras que se rechazan después también gastan cupo.
+    6. Aceptado: el límite de escrituras puede dar de alta la identidad en el primer acceso.
+    7. Pasa a C7: mcp-use pone el token en bruto en `ctx.auth.accessToken`. Ninguna herramienta lo lee; C7 añade la prueba de que nunca sale.
+  - **Limpieza.** Carpetas temporales del verificador borradas por el responsable de la sesión. Suite: 723 pruebas.
+- **L12 (2026-11-23, revisión de gentle-ai de la PR B):**
+  - **Consentimiento.** El responsable eligió «Revisar este cambio».
+  - **Revisión.** Lentes riesgo, resiliencia y fiabilidad sobre `672156f..c743eeb`. Aprobada y reconocida (`acknowledged`, autoridad `burned`), con seis avisos no bloqueantes.
+  - **Avisos corregidos:**
+    - `R3-unhandled-cancel`: el rechazo de `cancel()` en `body-limit.ts` ahora se captura.
+    - `R3-race-test-timing`: la prueba de la carrera espera a ver el bloqueo en `pg_stat_activity` en lugar de 200 ms fijos. Estable en 3 ejecuciones, y sigue fallando sin la segunda lectura.
+  - **Avisos aceptados:**
+    - `R1-bearer-parse-divergence`: el verificador comprobó que las variantes de la cabecera no saltan el cupo.
+    - `R3-demo-seed-race` y `R4-demo-provision-partial`: solo afectan a los datos de demostración.
+    - `R4-body-limit-uncancelled-source`: la rama original es de mcp-use.
+  - **Resultado.** Suite: 723 pruebas.
