@@ -1,0 +1,92 @@
+// Parte 8, A1 (S8; L3): dónde guarda los datos el servidor se decide con PERSISTENCE, obligatoria y sin
+// valor por defecto. Con PostgreSQL, cada rol tiene su usuario (D6: el de la aplicación no lee las
+// identidades). El error nombra la variable sin repetir el valor recibido. Valores sintéticos.
+import { describe, expect, it } from "vitest";
+import { loadPersistenceConfig } from "../../src/config/database-config.ts";
+
+const POSTGRES = {
+  PERSISTENCE: "postgres",
+  DB_HOST: "db",
+  DB_PORT: "5432",
+  DB_NAME: "mcp_app",
+  APP_DB_USER: "app_user",
+  APP_DB_PASSWORD: "clave-sintetica-app",
+  IDENTITY_DB_USER: "identity_user",
+  IDENTITY_DB_PASSWORD: "clave-sintetica-identidad",
+};
+
+describe("configuración de la persistencia", () => {
+  it("con PERSISTENCE=memory no pide nada más", () => {
+    expect(loadPersistenceConfig({ PERSISTENCE: "memory" })).toEqual({ kind: "memory" });
+  });
+
+  it("con PERSISTENCE=postgres da una conexión por rol", () => {
+    const comun = { host: "db", port: 5432, database: "mcp_app" };
+
+    expect(loadPersistenceConfig(POSTGRES)).toEqual({
+      kind: "postgres",
+      app: { ...comun, user: "app_user", password: "clave-sintetica-app" },
+      identity: { ...comun, user: "identity_user", password: "clave-sintetica-identidad" },
+    });
+  });
+
+  it.each([undefined, "", "sqlite", "Memory"])("PERSISTENCE=%s no arranca", (valor) => {
+    expect(() => loadPersistenceConfig({ ...POSTGRES, PERSISTENCE: valor })).toThrow(
+      "El servidor no está configurado: PERSISTENCE.",
+    );
+  });
+
+  it.each([
+    "DB_HOST",
+    "DB_PORT",
+    "DB_NAME",
+    "APP_DB_USER",
+    "APP_DB_PASSWORD",
+    "IDENTITY_DB_USER",
+    "IDENTITY_DB_PASSWORD",
+  ] as const)("con postgres y sin %s no arranca", (variable) => {
+    const env: Record<string, string | undefined> = { ...POSTGRES, [variable]: undefined };
+
+    expect(() => loadPersistenceConfig(env)).toThrow(
+      `El servidor no está configurado: ${variable}.`,
+    );
+  });
+
+  it.each([
+    ["DB_HOST", "db; rm -rf /"],
+    ["DB_HOST", "postgres://db"],
+    ["DB_PORT", "0"],
+    ["DB_PORT", "65536"],
+    ["DB_PORT", "5432abc"],
+    ["DB_NAME", "mcp-app"],
+    ["DB_NAME", "Mcp_App"],
+    ["APP_DB_USER", "app user"],
+    ["IDENTITY_DB_USER", "a".repeat(64)],
+    ["APP_DB_PASSWORD", ""],
+    ["IDENTITY_DB_PASSWORD", "x".repeat(1025)],
+  ] as const)("rechaza %s = %s sin repetir el valor", (variable, valor) => {
+    const intento = () => loadPersistenceConfig({ ...POSTGRES, [variable]: valor });
+
+    expect(intento).toThrow(`El servidor no está configurado: ${variable}.`);
+    if (valor.length > 0) expect(intento).not.toThrow(valor);
+  });
+
+  it("rechaza que la aplicación y la identidad usen el mismo usuario (D6)", () => {
+    const intento = () =>
+      loadPersistenceConfig({ ...POSTGRES, IDENTITY_DB_USER: POSTGRES.APP_DB_USER });
+
+    expect(intento).toThrow("El servidor no está configurado: IDENTITY_DB_USER.");
+  });
+
+  it("ninguna contraseña aparece en el mensaje de error", () => {
+    let mensaje = "";
+    try {
+      loadPersistenceConfig({ ...POSTGRES, DB_PORT: "no-es-un-puerto" });
+    } catch (error) {
+      mensaje = (error as Error).message;
+    }
+
+    expect(mensaje).not.toContain(POSTGRES.APP_DB_PASSWORD);
+    expect(mensaje).not.toContain(POSTGRES.IDENTITY_DB_PASSWORD);
+  });
+});

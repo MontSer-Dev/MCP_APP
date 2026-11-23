@@ -35,7 +35,7 @@ Los requisitos citan el plan literalmente. Precedencia (del plan): «decisiones 
 
 | ID | Specs | Ruta | Tarea | Estado | Commit |
 | --- | --- | --- | --- | --- | --- |
-| A1 | S8 | inline | Configuración de la base por variables de entorno, validada con Zod (un usuario por rol) | pendiente | — |
+| A1 | S8 | inline | Configuración de la base por variables de entorno, validada con Zod (un usuario por rol) | hecho (L3) | este commit |
 | A2 | S5, S8 | inline | Rol de migraciones separado del de la aplicación y comando de migraciones (toca `.devcontainer/`: aprobación) | pendiente | — |
 | A3 | S5, S7 ALIAS-004, S8 | inline | `index.ts` con los adaptadores PostgreSQL de tareas, identidades y auditoría | pendiente | — |
 | A4 | S8 | inline | Auditoría: sin `DELETE` ni purga para el rol de la aplicación | pendiente | — |
@@ -60,3 +60,7 @@ Previsión: unas 1.800 líneas en total, por encima de 400, así que se entrega 
   - Corrección propia: un mensaje anterior llamó a la Parte 8 «PostgreSQL de verdad»; según el plan es «Contenedores y despliegue», y conectar PostgreSQL es un pendiente de partes anteriores (S8).
   - Paradas: al final de cada PR y en las decisiones bloqueantes. La Parte 8 no está en la lista de paradas por ciclo de CLAUDE.md.
   - Aprobaciones previstas: `.devcontainer/` (A2), imagen base (B1), CI (B3), herramienta de cifrado (C3). Docker y `docker inspect` los ejecuta el responsable en Windows: el contenedor de desarrollo no tiene acceso a Docker.
+- **L3 (2026-11-23, decisión del responsable, literal):** «Variable explícita (Recomendado)». La opción decía: «PERSISTENCE=postgres|memory, obligatoria y validada con Zod, sin valor por defecto. postgres exige las variables de la base; memory solo para pruebas y demos, y la configuración de producción (C2) la rechaza. Las 14 pruebas siguen rápidas y aisladas; los adaptadores PostgreSQL ya tienen sus pruebas de integración, y se añade una de extremo a extremo con PostgreSQL.»
+  - **A1** (RED → GREEN): `src/config/database-config.ts`, con `loadPersistenceConfig`. `PERSISTENCE` es obligatoria (`memory` o `postgres`). Con `postgres` exige `DB_HOST`, `DB_PORT`, `DB_NAME`, `APP_DB_USER`, `APP_DB_PASSWORD`, `IDENTITY_DB_USER` e `IDENTITY_DB_PASSWORD`, sin valores por defecto, y da una conexión por rol. Valida el nombre de máquina, el puerto (1–65535), los identificadores de PostgreSQL y la longitud de las contraseñas. Los dos usuarios tienen que ser distintos (D6). El error nombra la variable y nunca repite el valor.
+  - 26 pruebas. Control negativo: sin la regla de los usuarios distintos, falla la prueba de D6.
+  - Todavía no lo usa `index.ts` (A3).
