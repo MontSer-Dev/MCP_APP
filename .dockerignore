@@ -1,0 +1,22 @@
+# Lo que nunca entra en el contexto de construcción de la imagen (Parte 8, B1; S2.2).
+# Secretos: mcp-use start carga .env automáticamente si lo encuentra.
+.env
+.env.*
+!.env.example
+# Pruebas, dependencias locales y Git.
+test
+node_modules
+.git
+# Artefactos y configuración de desarrollo.
+.mcp-use
+.devcontainer
+.bundles
+.claude
+.github
+.husky
+coverage
+dist
+# Documentación y registro de trabajo: no los necesita el servidor.
+docs
+odd
+*.md

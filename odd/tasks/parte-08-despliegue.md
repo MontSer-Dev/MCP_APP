@@ -2,7 +2,7 @@
 
 Objetivo: el servidor usa PostgreSQL de verdad, se empaqueta en una imagen mínima y sin privilegios y se publica detrás de un proxy con HTTPS en el equipo local, con copias cifradas y restauración probada. Fuente de verdad: `docs/plan/Plan_MCP_App_V5.md` (sección «Parte 8», refuerzos V3 y V4; bloque D de la instalación).
 Rama: `stacked-to-main` en tres PR: A `parte-08/postgres` (A1–A6), B `parte-08/imagen` (B1–B4), C `parte-08/produccion-local` (C1–C4). La PR D (servidor remoto) queda fuera de esta parte (L2). Ejecutor de pruebas: Vitest. Paradas al final de cada PR y en las decisiones bloqueantes (L2).
-Estado: plan aprobado (L2); PR A lista para entregar en `parte-08/postgres` (L10).
+Estado: plan aprobado (L2); PR A mergeada (#37); PR B en curso en `parte-08/imagen`.
 
 ## Specs
 
@@ -41,7 +41,7 @@ Los requisitos citan el plan literalmente. Precedencia (del plan): «decisiones 
 | A4 | S8 | inline | Auditoría: sin `DELETE` ni purga para el rol de la aplicación | hecho (L5) | `7153bb5` |
 | A5 | S8 | inline | Mensajes genéricos en los 401 y 403 | hecho (L7) | `39de424` |
 | A6 | S7, S8 | inline | Cierre de la PR A: matriz, Snyk, verificador, revisión, entrega | hecho (L8–L10) | `b3f704f`, `0bf2314`, este commit |
-| B1 | S2.1, S2.2, S3.1, S4 | inline | Dockerfile multietapa y `.dockerignore` (imagen base: aprobación) | pendiente | — |
+| B1 | S2.1, S2.2, S3.1, S4 | inline | Dockerfile multietapa y `.dockerignore` (imagen base: aprobación) | hecho (L11, L12) | este commit |
 | B2 | S8 | inline | CSP de producción, `frame-ancestors` y `Content-Disposition` con la imagen real | pendiente | — |
 | B3 | S2.3, S3.2, S4 | inline | Trivy en la CI (toca CI: aprobación) | pendiente | — |
 | B4 | S4 | inline | Cierre de la PR B | pendiente | — |
@@ -105,3 +105,21 @@ Previsión: unas 1.800 líneas en total, por encima de 400, así que se entrega 
 - **L10 (2026-11-23, A6: revisión de Gentle-AI y entrega de la PR A):** evaluación de riesgo alto (25 ficheros, 1127 líneas; autenticación en `src/auth/oauth-provider.ts`). El responsable eligió «Revisar este cambio». Lineage `review-b39569b3d0ae9ca5`, lentes risk, resilience y reliability, después de las correcciones de L9 → `approved` → `acknowledge-approved` → `acknowledged`.
   - La revisión dejó avisos no bloqueantes («advisory findings»). Error propio: la salida se recortó al mostrarla y no se conservaron enteros; Gentle-AI no ofrece un comando para volver a leerlos. No impiden la aprobación.
   - Entrega: bundle `.bundles/parte-08-a.bundle` (`main..parte-08/postgres`). El push y la PR los hace el responsable.
+- **L11 (2026-11-23, PR B, decisión del responsable sobre la imagen base, literal):** «Distroless nonroot (Recomendado)». La opción decía: «gcr.io/distroless/nodejs26-debian13:nonroot fijada por digest. Sin shell ni gestor de paquetes, usuario sin privilegios por defecto, menos vulnerabilidades para Trivy. Healthcheck con un script de Node; la versión exacta de Node se comprueba con un comando que ejecutas tú.»
+  - Antes, un explorador de solo lectura mapeó `mcp-use build` y `mcp-use start`:
+    - el paquete compilado deja fuera `mcp-use`, `zod` y `pg`, así que hacen falta las dependencias de producción;
+    - `@mcp-use/inspector` y `@mcp-use/cli` vienen siempre, porque son dependencias de mcp-use; el Inspector solo se monta con `--with-inspector`;
+    - `start` carga `.env` si existe (comprobado en `chunk-YIDA3FUN.js`);
+    - en ejecución solo escribe en disco por la telemetría, que se apaga con `MCP_USE_ANONYMIZED_TELEMETRY=false`.
+  - Digests leídos con `docker buildx imagetools inspect`: `node:26.13.1-trixie-slim` es `sha256:e6bedef…`, el mismo del contenedor de desarrollo; `nodejs26-debian13:nonroot` es `sha256:ffa8a75…`. Ejecutada, la distroless trae Node v26.13.1 (igual que `.nvmrc`) y el usuario 65532.
+- **L12 (2026-11-23, B1: Dockerfile, `.dockerignore` y healthcheck):** RED → GREEN.
+  - `Dockerfile` en tres etapas (build, deps y runtime). Valores sintéticos y no secretos solo para que `mcp-use build` compile. `npm ci` y `npm ci --omit=dev`. Usuario `65532:65532` explícito. `NODE_ENV=production` y telemetría apagada. `HEALTHCHECK` en forma exec. `CMD` con `mcp-use start`, sin `--with-inspector`. Incluye `src/` y `migrations/` para migrar con la misma imagen.
+  - `.dockerignore`: `.env`, `.env.*`, pruebas, `node_modules`, `.git`, `.mcp-use`, `.devcontainer`, `.bundles` y documentación.
+  - `src/healthcheck.ts`: sano si `GET /mcp` contesta con menos de 500.
+  - Pruebas: `test/deploy/docker-image.test.ts` (estructura del Dockerfile y `.dockerignore`) y `test/deploy/healthcheck.test.ts` (200, 401 y 403 sanos; 500 y sin servidor, no).
+  - **Comprobado con la imagen construida** (en Windows):
+    - `docker inspect` da `User=65532:65532`, el `CMD` sin Inspector y el `ENV` de producción;
+    - dentro no hay `.env`, `test`, `.git` ni herramientas de desarrollo;
+    - con `--read-only --cap-drop ALL --security-opt no-new-privileges` y valores sintéticos, arranca y queda `healthy`.
+  - **Fallo encontrado en la sonda y corregido:** el proceso podía escribir en `/app`, porque la imagen nonroot ya entra como 65532 y `WORKDIR` creaba la carpeta a su nombre. Ahora se crea como root (`USER 0:0`) y el usuario sin privilegios llega al final; una prueba fija el orden. Reconstruida, ya no escribe ni en `/app`, ni en `src`, ni en `node_modules`, ni en el build (`EACCES`).
+  - Tamaño: 363 MB, casi todo `node_modules` (incluidos react y el Inspector, que mcp-use declara como dependencias).
