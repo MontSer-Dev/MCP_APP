@@ -2,7 +2,7 @@
 
 Objetivo: cada petición lleva un token emitido por Keycloak y el servidor sabe quién llama sin manejar contraseñas; cada usuario solo accede a lo suyo. Fuente de verdad: `docs/plan/Plan_MCP_App_V5.md` (sección «Parte 7», refuerzos V3 y V4), `docs/auditoria-mcp-use.md` (H3, AUTH-003), `docs/amenazas.md` (AM-01, AM-02, AM-03, AM-07, AM-16, AM-19).
 Rama: `stacked-to-main` en tres PR: A `parte-07/keycloak` (preparación), B `parte-07/servidor-recurso` (C1–C5), C `parte-07/aislamiento-cierre` (C6–C10). Ejecutor de pruebas: Vitest. Paradas al final de cada PR y en las decisiones bloqueantes (L2); la PR A siempre para con el diff (configuración de seguridad).
-Estado: PR A mergeada (#34); PR B mergeada (#35); PR C en curso en `parte-07/aislamiento-cierre` (L13).
+Estado: PR A mergeada (#34); PR B mergeada (#35); PR C lista para entregar en `parte-07/aislamiento-cierre` (L27).
 
 ## Specs
 
@@ -45,7 +45,7 @@ Los requisitos citan el plan literalmente. Precedencia (del plan): «decisiones 
 | C7 | S3.7, S6 | inline | Tokens fuera de los registros y sin reenvío | hecho (L15) | `6364ba1` |
 | C8 | S3.8 | inline | Prueba manual con pepe y luis | hecho (L21, L22) | `b62bdfb`, `21fb9c3`, `f872be3` |
 | C9 | S7, S9 D-5 | inline | Permiso ligado a la sesión, cupo por persona, caducidad y revocación | hecho (L20, L23) | `b019d52`, `fb4cfe0`, `0082d8f` |
-| C10 | S5, S8 | inline | Cierre: matriz, Snyk, explicación del flujo | pendiente | — |
+| C10 | S5, S8 | inline | Cierre: matriz, Snyk, explicación del flujo | hecho (L24–L27) | `0b27645`, `78bca32`, `c697080` |
 
 ## Log
 
@@ -223,3 +223,6 @@ Los requisitos citan el plan literalmente. Precedencia (del plan): «decisiones 
   - «El token de acceso de Keycloak»
   - «Comprueba firma, emisor, aud, scope y caducidad; identidad del sub»
   - Criterio de S5 cumplido: quién habla con quién y qué comprueba cada parte.
+- **L27 (2026-11-23, C10, revisión de Gentle-AI y entrega):** evaluación de riesgo alto (`review_due: true`) por autenticación y seguridad; el responsable eligió «Revisar este cambio». Lineage `review-ffd877b159750021`, lentes risk y reliability, sobre todo el rango de la PR C (23 ficheros, 1173 líneas) después de la corrección de B1 → `approved` sin correcciones → `acknowledge-approved` → `acknowledged`.
+  - Entrega: bundle `.bundles/parte-07-c.bundle` (`main..parte-07/aislamiento-cierre`). El push y la PR los hace el responsable.
+  - Al cerrar la PR C quedan cumplidos los criterios de S5: las ocho pruebas pasan, incluida la manual (C8); las pruebas de propietario de las Partes 3 y 5 siguen pasando con identidades reales; ningún secreto de Keycloak en el repositorio (gitleaks en cada commit); el responsable explicó el flujo (L26).
