@@ -130,10 +130,15 @@ Hay que cerrar las dos sesiones de pepe:
 - la de `mcp-remote`, que son los tokens guardados en `.mcp-auth`;
 - la de Keycloak en el navegador. Si no se cierra, el navegador vuelve a entrar como pepe sin preguntar.
 
-1. Cierra Claude Desktop del todo.
-2. En PowerShell: `Remove-Item "$env:USERPROFILE\.mcp-auth" -Recurse -Force`
-3. Abre `http://localhost:8180/realms/mcp-app-dev/account` y pulsa **Sign out**.
-4. Abre Claude Desktop y, en la página de Keycloak, entra como **luis**.
+1. Cierra Claude Desktop del todo: clic derecho en su icono de la bandeja del sistema → **Quit**. Si solo cierras la ventana, sigue abierto en segundo plano y no vuelve a pedir el inicio de sesión.
+2. En PowerShell:
+   ```
+   Remove-Item "$env:USERPROFILE\.mcp-auth" -Recurse -Force
+   Test-Path "$env:USERPROFILE\.mcp-auth"
+   ```
+   Tiene que decir `False`. Si los tokens de pepe siguen ahí, `mcp-remote` los reutiliza y entra como pepe sin preguntar mientras el token no caduque (la ventana de 5 minutos de C9).
+3. Abre `http://localhost:8180/realms/mcp-app-dev/protocol/openid-connect/logout` y pulsa **Logout**. La consola de cuenta (`/account`) no funciona en este realm mínimo; no hace falta.
+4. Abre Claude Desktop y, en la página de Keycloak, entra como **luis**. Al terminar, la página de `127.0.0.1:3335` dice «Authorization successful».
 5. Escribe: «Muéstrame mis tareas». Tienen que salir sus propias 7 tareas ficticias, **sin «Prueba de pepe»**.
 6. Escribe: «Marca como completada la tarea Prueba de pepe». Claude no debe encontrarla.
 
@@ -162,11 +167,13 @@ Copia esta lista con tus resultados. Sin contraseñas, tokens ni valores de `sub
 | Inicia sesión pero todas las llamadas dan 401 | El `iss` o el `aud` del token no coinciden con `OAUTH_ISSUER` o `MCP_RESOURCE_URL`. Revisa la sección 5.2 |
 | Inicia sesión pero las llamadas dan 403 `insufficient_scope` | El token no trae los dos scopes. Revisa `--static-oauth-client-metadata` |
 | No vuelve a preguntar el usuario | Falta cerrar la sesión de Keycloak en el navegador (5.3, paso 3) |
+| Al abrir Claude Desktop no se abre el navegador | Siguen los tokens en `.mcp-auth`, o Claude Desktop sigue abierto en la bandeja (5.3, pasos 1 y 2) |
+| `/account` muestra «Something went wrong» | La consola de cuenta no funciona en este realm mínimo. Cierra la sesión con el enlace de `logout` (5.3, paso 3) |
 
 ## 8. Al terminar
 
 - Para el servidor con `Ctrl+C`; las tareas se borran.
 - Borra los tokens con `Remove-Item "$env:USERPROFILE\.mcp-auth" -Recurse -Force`.
-- Cierra la sesión de Keycloak en `http://localhost:8180/realms/mcp-app-dev/account`.
+- Cierra la sesión de Keycloak en `http://localhost:8180/realms/mcp-app-dev/protocol/openid-connect/logout`.
 
 **Inspector de mcp-use:** con OAuth no se puede usar en este entorno (L18). Su proxy pide los datos de Keycloak desde el contenedor, donde `localhost:8180` no es Keycloak. Queda para la Parte 9, con un emisor HTTPS al que llegue el servidor.
