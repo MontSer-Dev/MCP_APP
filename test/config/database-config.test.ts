@@ -1,8 +1,14 @@
 // Parte 8, A1 (S8; L3): dónde guarda los datos el servidor se decide con PERSISTENCE, obligatoria y sin
 // valor por defecto. Con PostgreSQL, cada rol tiene su usuario (D6: el de la aplicación no lee las
 // identidades). El error nombra la variable sin repetir el valor recibido. Valores sintéticos.
+import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { loadMigrationConfig, loadPersistenceConfig } from "../../src/config/database-config.ts";
+
+// Contraseñas sintéticas generadas en cada ejecución: ningún valor fijo que parezca una credencial.
+const CLAVE_APP = `sintetica-${randomUUID()}`;
+const CLAVE_IDENTIDAD = `sintetica-${randomUUID()}`;
+const CLAVE_MIGRACIONES = `sintetica-${randomUUID()}`;
 
 const POSTGRES = {
   PERSISTENCE: "postgres",
@@ -10,9 +16,9 @@ const POSTGRES = {
   DB_PORT: "5432",
   DB_NAME: "mcp_app",
   APP_DB_USER: "app_user",
-  APP_DB_PASSWORD: "clave-sintetica-app",
+  APP_DB_PASSWORD: CLAVE_APP,
   IDENTITY_DB_USER: "identity_user",
-  IDENTITY_DB_PASSWORD: "clave-sintetica-identidad",
+  IDENTITY_DB_PASSWORD: CLAVE_IDENTIDAD,
 };
 
 describe("configuración de la persistencia", () => {
@@ -25,8 +31,8 @@ describe("configuración de la persistencia", () => {
 
     expect(loadPersistenceConfig(POSTGRES)).toEqual({
       kind: "postgres",
-      app: { ...comun, user: "app_user", password: "clave-sintetica-app" },
-      identity: { ...comun, user: "identity_user", password: "clave-sintetica-identidad" },
+      app: { ...comun, user: "app_user", password: CLAVE_APP },
+      identity: { ...comun, user: "identity_user", password: CLAVE_IDENTIDAD },
     });
   });
 
@@ -98,9 +104,9 @@ const MIGRACIONES = {
   DB_PORT: "5432",
   DB_NAME: "mcp_app",
   MIGRATOR_DB_USER: "migrator_user",
-  MIGRATOR_DB_PASSWORD: "clave-sintetica-migraciones",
+  MIGRATOR_DB_PASSWORD: CLAVE_MIGRACIONES,
   IDENTITY_DB_USER: "identity_user",
-  IDENTITY_DB_PASSWORD: "clave-sintetica-identidad",
+  IDENTITY_DB_PASSWORD: CLAVE_IDENTIDAD,
 };
 
 describe("configuración de las migraciones", () => {
@@ -108,8 +114,8 @@ describe("configuración de las migraciones", () => {
     const comun = { host: "db", port: 5432, database: "mcp_app" };
 
     expect(loadMigrationConfig(MIGRACIONES)).toEqual({
-      migrator: { ...comun, user: "migrator_user", password: "clave-sintetica-migraciones" },
-      identity: { ...comun, user: "identity_user", password: "clave-sintetica-identidad" },
+      migrator: { ...comun, user: "migrator_user", password: CLAVE_MIGRACIONES },
+      identity: { ...comun, user: "identity_user", password: CLAVE_IDENTIDAD },
     });
   });
 

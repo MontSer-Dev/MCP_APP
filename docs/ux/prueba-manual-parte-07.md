@@ -32,6 +32,7 @@ Dentro del contenedor:
 OAUTH_ISSUER=http://localhost:8180/realms/mcp-app-dev \
 OAUTH_JWKS_URL=http://keycloak:8180/realms/mcp-app-dev/protocol/openid-connect/certs \
 MCP_RESOURCE_URL=http://localhost:3000/mcp \
+PERSISTENCE=memory \
 LOCAL_DEMO_DATA=true npx mcp-use dev --host 0.0.0.0 --no-open
 ```
 
@@ -42,7 +43,8 @@ Para qué sirve cada variable:
 | `OAUTH_ISSUER` | Quién emite los tokens | El emisor que pone Keycloak en el token: la URL con la que lo ve el navegador de Windows |
 | `OAUTH_JWKS_URL` | Dónde están las claves públicas | El servidor las descarga desde el contenedor, donde Keycloak se llama `keycloak`; el cortafuegos solo deja salir ahí |
 | `MCP_RESOURCE_URL` | La URL de este servidor como recurso protegido | Tiene que coincidir con el `aud` que pone el realm |
-| `LOCAL_DEMO_DATA` | Tareas de ejemplo | Cada persona nueva empieza con 7 tareas ficticias |
+| `PERSISTENCE` | Dónde se guardan los datos | `memory`: en memoria. Desde la Parte 8 es obligatoria; el contenedor de desarrollo no tiene credenciales de la base (L4 de la Parte 8) |
+| `LOCAL_DEMO_DATA` | Tareas de ejemplo | Cada persona nueva empieza con 7 tareas ficticias. Solo con `PERSISTENCE=memory` |
 
 - **Sin las tres primeras variables, el servidor no arranca.** El mensaje nombra la que falta, por ejemplo `El servidor no está configurado: OAUTH_ISSUER.`
 - **`MCP_USE_OAUTH_DEBUG` tampoco se admite** (C7): esa depuración escribe en la consola el contenido de los tokens.
