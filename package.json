@@ -11,6 +11,7 @@
     "build": "mcp-use build",
     "dev": "mcp-use dev",
     "start": "mcp-use start",
+    "migrate": "node src/persistence/migrate-cli.ts",
     "typecheck": "mcp-use typecheck",
     "test": "vitest run",
     "lint": "eslint . --max-warnings 0",

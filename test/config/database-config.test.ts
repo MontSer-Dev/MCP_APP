@@ -2,7 +2,7 @@
 // valor por defecto. Con PostgreSQL, cada rol tiene su usuario (D6: el de la aplicación no lee las
 // identidades). El error nombra la variable sin repetir el valor recibido. Valores sintéticos.
 import { describe, expect, it } from "vitest";
-import { loadPersistenceConfig } from "../../src/config/database-config.ts";
+import { loadMigrationConfig, loadPersistenceConfig } from "../../src/config/database-config.ts";
 
 const POSTGRES = {
   PERSISTENCE: "postgres",
@@ -88,5 +88,45 @@ describe("configuración de la persistencia", () => {
 
     expect(mensaje).not.toContain(POSTGRES.APP_DB_PASSWORD);
     expect(mensaje).not.toContain(POSTGRES.IDENTITY_DB_PASSWORD);
+  });
+});
+
+// Parte 8, A2 (S5, S8; ADR-002): las migraciones las aplican el rol de migraciones (esquema app) y el de
+// identidad (esquema identity), nunca el de la aplicación. Son roles distintos.
+const MIGRACIONES = {
+  DB_HOST: "db",
+  DB_PORT: "5432",
+  DB_NAME: "mcp_app",
+  MIGRATOR_DB_USER: "migrator_user",
+  MIGRATOR_DB_PASSWORD: "clave-sintetica-migraciones",
+  IDENTITY_DB_USER: "identity_user",
+  IDENTITY_DB_PASSWORD: "clave-sintetica-identidad",
+};
+
+describe("configuración de las migraciones", () => {
+  it("da una conexión para el rol de migraciones y otra para el de identidad", () => {
+    const comun = { host: "db", port: 5432, database: "mcp_app" };
+
+    expect(loadMigrationConfig(MIGRACIONES)).toEqual({
+      migrator: { ...comun, user: "migrator_user", password: "clave-sintetica-migraciones" },
+      identity: { ...comun, user: "identity_user", password: "clave-sintetica-identidad" },
+    });
+  });
+
+  it.each(Object.keys(MIGRACIONES))("sin %s no arranca", (variable) => {
+    const env: Record<string, string | undefined> = { ...MIGRACIONES, [variable]: undefined };
+
+    expect(() => loadMigrationConfig(env)).toThrow(`El servidor no está configurado: ${variable}.`);
+  });
+
+  it("rechaza que migraciones e identidad usen el mismo usuario", () => {
+    const intento = () =>
+      loadMigrationConfig({ ...MIGRACIONES, IDENTITY_DB_USER: MIGRACIONES.MIGRATOR_DB_USER });
+
+    expect(intento).toThrow("El servidor no está configurado: IDENTITY_DB_USER.");
+  });
+
+  it("no pide las credenciales de la aplicación", () => {
+    expect(() => loadMigrationConfig(MIGRACIONES)).not.toThrow();
   });
 });

@@ -35,8 +35,8 @@ Los requisitos citan el plan literalmente. Precedencia (del plan): «decisiones 
 
 | ID | Specs | Ruta | Tarea | Estado | Commit |
 | --- | --- | --- | --- | --- | --- |
-| A1 | S8 | inline | Configuración de la base por variables de entorno, validada con Zod (un usuario por rol) | hecho (L3) | este commit |
-| A2 | S5, S8 | inline | Rol de migraciones separado del de la aplicación y comando de migraciones (toca `.devcontainer/`: aprobación) | pendiente | — |
+| A1 | S8 | inline | Configuración de la base por variables de entorno, validada con Zod (un usuario por rol) | hecho (L3) | `d0f7ee8` |
+| A2 | S5, S8 | inline | Comando de migraciones con el rol de migraciones y el de identidad (L4) | hecho (L4) | este commit |
 | A3 | S5, S7 ALIAS-004, S8 | inline | `index.ts` con los adaptadores PostgreSQL de tareas, identidades y auditoría | pendiente | — |
 | A4 | S8 | inline | Auditoría: sin `DELETE` ni purga para el rol de la aplicación | pendiente | — |
 | A5 | S8 | inline | Mensajes genéricos en los 401 y 403 | pendiente | — |
@@ -64,3 +64,10 @@ Previsión: unas 1.800 líneas en total, por encima de 400, así que se entrega 
   - **A1** (RED → GREEN): `src/config/database-config.ts`, con `loadPersistenceConfig`. `PERSISTENCE` es obligatoria (`memory` o `postgres`). Con `postgres` exige `DB_HOST`, `DB_PORT`, `DB_NAME`, `APP_DB_USER`, `APP_DB_PASSWORD`, `IDENTITY_DB_USER` e `IDENTITY_DB_PASSWORD`, sin valores por defecto, y da una conexión por rol. Valida el nombre de máquina, el puerto (1–65535), los identificadores de PostgreSQL y la longitud de las contraseñas. Los dos usuarios tienen que ser distintos (D6). El error nombra la variable y nunca repite el valor.
   - 26 pruebas. Control negativo: sin la regla de los usuarios distintos, falla la prueba de D6.
   - Todavía no lo usa `index.ts` (A3).
+- **L4 (2026-11-23, decisión del responsable sobre A2 y A4, literal):** «Apruebo (Recomendado)». La pregunta era: «¿Apruebas el diseño de A2/A4: sin credenciales de base en el contenedor de desarrollo (PostgreSQL real solo en el compose de producción de la PR C), comando de migraciones aparte, migración 004 que retira DELETE y la ejecución de la purga al rol de la aplicación, y el cambio de una línea en .devcontainer/postgres/init/02-test-database.sql (quitar DELETE de los privilegios por defecto de test_app)?» La opción decía: «Se mantiene el control de la Parte 0 (el agente no tiene credenciales de la base) y la aplicación queda con solo SELECT, INSERT y UPDATE. El cambio de .devcontainer es solo esa línea.»
+  - Hallazgos previos: nadie usa la base de desarrollo `mcp_app`; el borrado de tareas es lógico (`UPDATE`), así que la aplicación no necesita `DELETE`; PostgreSQL da `EXECUTE` sobre las funciones a `PUBLIC` por defecto.
+  - **A2** (RED → GREEN):
+    - `loadMigrationConfig` pide `MIGRATOR_DB_*` e `IDENTITY_DB_*`, que tienen que ser usuarios distintos, y no pide las credenciales de la aplicación.
+    - `migrateAll` aplica `migrations/app` con el rol de migraciones y `migrations/identity` con el de identidad; la segunda ejecución no aplica nada.
+    - `migrate-cli.ts` (`npm run migrate`) muestra qué aplicó. Ante un error da un mensaje genérico con, como mucho, el código de PostgreSQL.
+  - Pruebas: configuración (12 más), integración de `migrateAll` (2) y del comando como proceso (4). Control negativo: si el comando vuelca el mensaje de PostgreSQL, falla la prueba del rol inexistente. Antes, una versión más floja solo probaba «la base no responde», cuyo mensaje no tiene datos; se reforzó.
