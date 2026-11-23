@@ -38,13 +38,13 @@ afterEach(async () => {
   vi.resetModules();
 });
 
-const listar = (s: TaskServer) =>
+const listar = (s: TaskServer, sub = "sintetico-1") =>
   callModern(
     s,
     "tools/call",
     { name: "listar_tareas", arguments: {} },
     "listar_tareas",
-    conToken(),
+    conToken(undefined, sub),
   );
 // Parte 7 (C5): la persona es la del token (su sub); por defecto, la misma en todas las llamadas.
 const crear = (s: TaskServer, n: number, sub = "sintetico-1") =>
@@ -124,6 +124,23 @@ describe("límite general de peticiones por minuto", () => {
     });
 
     expect(desdeOtra).toMatchObject({ status: 429 });
+  });
+});
+
+// Parte 7, C9 (D-5; L20: «60 por minuto»): cupo por persona para todas las peticiones, menor que el general,
+// para que una sola persona no pueda agotar el cupo común. La persona es la del token verificado.
+describe("límite de peticiones por persona", () => {
+  it("devuelve 429 a una persona aunque no se haya llegado al general, y otra persona sigue", async () => {
+    const s = await arrancar({ RATE_LIMIT_PER_MINUTE: "100", PERSON_RATE_LIMIT_PER_MINUTE: "2" });
+    expect((await listar(s, "sintetico-pepe")).status).toBe(200);
+    expect((await listar(s, "sintetico-pepe")).status).toBe(200);
+
+    const tercera = await listar(s, "sintetico-pepe");
+
+    expect(tercera.status).toBe(429);
+    expect(tercera.message).toEqual(DEMASIADAS);
+    expect(Number(tercera.headers.get("retry-after"))).toBeGreaterThan(0);
+    expect((await listar(s, "sintetico-luis")).status).toBe(200);
   });
 });
 

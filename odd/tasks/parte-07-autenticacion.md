@@ -156,3 +156,14 @@ Los requisitos citan el plan literalmente. Precedencia (del plan): «decisiones 
   - **Qué haría falta para usarlo.** Un reenvío dentro del contenedor de `localhost:8180` a `keycloak:8180` y su permiso en el cortafuegos, es decir, más configuración de seguridad.
   - Se vuelve a plantear la decisión al responsable.
 - **L19 (2026-11-23, decisión del responsable, literal):** «Solo Claude Desktop (Recomendado)». La opción decía: «Apruebas el cambio del realm ya preparado (una sola redirección exacta, http://localhost:3335/oauth/callback) y hago el commit. El Inspector con OAuth queda anotado como limitación hasta la Parte 9 (emisor HTTPS accesible desde el servidor).» Sustituye a L17.
+- **L20 (2026-11-23, C8 y C9):**
+  - **C8.** La guía `docs/ux/prueba-manual-parte-07.md` está escrita (`b62bdfb`). La ejecuta el responsable; los resultados se anotan cuando lleguen. Cambio del realm aprobado en `e495b09`.
+  - **C9, decisión del responsable, literal:** «60 por minuto (Recomendado)». La opción decía: «La mitad del general: una persona no puede agotar ella sola el cupo común […] Configurable con una variable nueva PERSON_RATE_LIMIT_PER_MINUTE, validada como las demás.» El cupo general sigue en 120.
+  - **C9, cupo por persona** (RED → GREEN):
+    - `PERSON_RATE_LIMIT_PER_MINUTE`, 60 por defecto, validada como las demás.
+    - `registerPersonRateLimit` cuenta las peticiones que no son GET ni HEAD por persona, con la persona del token verificado. Por encima del límite responde 429 con mensaje genérico y `Retry-After`.
+    - `index.ts` guarda la persona de cada `Request` en un `WeakMap`, así que el cupo por persona y el de escrituras verifican el token una sola vez.
+    - Prueba: pepe recibe 429 a la tercera petición con un límite de 2, sin haber llegado al general, y luis sigue pudiendo pedir. Las pruebas anteriores del límite general y del de escrituras siguen pasando.
+    - Control negativo: si el cupo no distingue personas, falla.
+    - La variable consta en la guía de C8.
+    - Suite: 736 pruebas; lint y tipos sin errores.

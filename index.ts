@@ -10,7 +10,11 @@ import { createTaskService } from "./src/domain/task-service.js";
 import { registerBodyLimit } from "./src/http/body-limit.js";
 import { registerResponseHeaders } from "./src/http/cache-headers.js";
 import { registerOriginGuard } from "./src/http/origin-guard.js";
-import { registerServerRateLimit, registerWriteRateLimit } from "./src/http/rate-limit.js";
+import {
+  registerPersonRateLimit,
+  registerServerRateLimit,
+  registerWriteRateLimit,
+} from "./src/http/rate-limit.js";
 import { registerCompleteTask } from "./src/mcp/tools/complete-task.js";
 import { registerCreateTask } from "./src/mcp/tools/create-task.js";
 import { registerDeleteTask } from "./src/mcp/tools/delete-task.js";
@@ -100,16 +104,27 @@ const currentSubject = (ctx: ToolAuthContext): Promise<string> => {
   return identities.resolve(ctx.auth.user);
 };
 
-// Part 6 (C7, AM-14): writes per person per minute and per day, stricter than the general limit. Middleware
-// gets no ctx.auth, so it verifies the same token again with the shared verifier (Part 7, C5).
+// Per-person limits. Middleware gets no ctx.auth, so it verifies the same token again with the shared
+// verifier (Part 7, C5); the result is kept per Request so both limits verify it only once.
 const identityOf = identityFromRequest(tokenVerifier);
+const personByRequest = new WeakMap<Request, Promise<string | undefined>>();
+const subjectOf = (request: Request): Promise<string | undefined> => {
+  let person = personByRequest.get(request);
+  if (person === undefined) {
+    person = identityOf(request).then((identity) =>
+      identity === undefined ? undefined : identities.resolve(identity),
+    );
+    personByRequest.set(request, person);
+  }
+  return person;
+};
+// Part 7 (C9, L20): requests per person per minute, below the general limit.
+registerPersonRateLimit(server, { perMinute: serverConfig.personRateLimitPerMinute, subjectOf });
+// Part 6 (C7, AM-14): writes per person per minute and per day, stricter than the general limit.
 registerWriteRateLimit(server, {
   perMinute: serverConfig.writeLimitPerMinute,
   perDay: serverConfig.writeLimitPerDay,
-  subjectOf: async (request) => {
-    const identity = await identityOf(request);
-    return identity === undefined ? undefined : identities.resolve(identity);
-  },
+  subjectOf,
 });
 
 // Part 6 (C9): every write is audited. In memory until Part 8 connects PostgreSQL (decision L17 of the

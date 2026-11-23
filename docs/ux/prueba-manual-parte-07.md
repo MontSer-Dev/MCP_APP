@@ -47,6 +47,7 @@ Para qué sirve cada variable:
 - **Sin las tres primeras variables, el servidor no arranca.** El mensaje nombra la que falta, por ejemplo `El servidor no está configurado: OAUTH_ISSUER.`
 - **`MCP_USE_OAUTH_DEBUG` tampoco se admite** (C7): esa depuración escribe en la consola el contenido de los tokens.
 - **Las tareas viven en memoria:** se pierden al parar el servidor. No lo pares hasta terminar la sección 5.
+- **Límites de peticiones:** siguen los de la Parte 6 (120 peticiones por minuto en todo el servidor; 20 escrituras por minuto y 200 al día por persona). La Parte 7 añade `PERSON_RATE_LIMIT_PER_MINUTE`, 60 peticiones por minuto por persona (C9). Por encima, 429 con un mensaje genérico.
 
 ## 4. Configurar Claude Desktop
 

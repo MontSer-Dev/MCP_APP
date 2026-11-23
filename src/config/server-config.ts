@@ -10,6 +10,7 @@ export interface ServerConfig {
   readonly allowedHosts: readonly string[];
   readonly maxBodyBytes: number;
   readonly rateLimitPerMinute: number;
+  readonly personRateLimitPerMinute: number;
   readonly writeLimitPerMinute: number;
   readonly writeLimitPerDay: number;
 }
@@ -20,6 +21,7 @@ const DEFAULTS = {
   ALLOWED_HOSTS: "localhost,127.0.0.1",
   MAX_BODY_BYTES: "65536",
   RATE_LIMIT_PER_MINUTE: "120",
+  PERSON_RATE_LIMIT_PER_MINUTE: "60",
   WRITE_LIMIT_PER_MINUTE: "20",
   WRITE_LIMIT_PER_DAY: "200",
 } as const;
@@ -67,6 +69,9 @@ const schema = z.object({
   MAX_BODY_BYTES: intInRange(1024, 1_048_576),
   // Límites de peticiones (C7, D-2, AM-14): generales por cliente y minuto; escrituras por persona.
   RATE_LIMIT_PER_MINUTE: intInRange(1, 1_000_000),
+  // Parte 7, C9 (L20): peticiones por persona y minuto, menor que el general para que una sola persona no
+  // agote el cupo común.
+  PERSON_RATE_LIMIT_PER_MINUTE: intInRange(1, 1_000_000),
   WRITE_LIMIT_PER_MINUTE: intInRange(1, 1_000_000),
   WRITE_LIMIT_PER_DAY: intInRange(1, 1_000_000),
 });
@@ -81,6 +86,8 @@ export function loadServerConfig(env: Readonly<Record<string, string | undefined
     ALLOWED_HOSTS: env.ALLOWED_HOSTS ?? DEFAULTS.ALLOWED_HOSTS,
     MAX_BODY_BYTES: env.MAX_BODY_BYTES ?? DEFAULTS.MAX_BODY_BYTES,
     RATE_LIMIT_PER_MINUTE: env.RATE_LIMIT_PER_MINUTE ?? DEFAULTS.RATE_LIMIT_PER_MINUTE,
+    PERSON_RATE_LIMIT_PER_MINUTE:
+      env.PERSON_RATE_LIMIT_PER_MINUTE ?? DEFAULTS.PERSON_RATE_LIMIT_PER_MINUTE,
     WRITE_LIMIT_PER_MINUTE: env.WRITE_LIMIT_PER_MINUTE ?? DEFAULTS.WRITE_LIMIT_PER_MINUTE,
     WRITE_LIMIT_PER_DAY: env.WRITE_LIMIT_PER_DAY ?? DEFAULTS.WRITE_LIMIT_PER_DAY,
   });
@@ -96,6 +103,7 @@ export function loadServerConfig(env: Readonly<Record<string, string | undefined
     allowedHosts: datos.ALLOWED_HOSTS,
     maxBodyBytes: datos.MAX_BODY_BYTES,
     rateLimitPerMinute: datos.RATE_LIMIT_PER_MINUTE,
+    personRateLimitPerMinute: datos.PERSON_RATE_LIMIT_PER_MINUTE,
     writeLimitPerMinute: datos.WRITE_LIMIT_PER_MINUTE,
     writeLimitPerDay: datos.WRITE_LIMIT_PER_DAY,
   };
