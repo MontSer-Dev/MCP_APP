@@ -136,3 +136,23 @@ Los requisitos citan el plan literalmente. Precedencia (del plan): «decisiones 
     - Una herramienta hace un `fetch` con `Authorization`: falla.
   - **Incidencia de la sesión.** Un `git restore` en un control negativo deshizo el cambio aún sin commit de `auth-config.ts`. Se rehízo, y los controles posteriores usan copias de seguridad.
   - **Resultado.** Suite: 733 pruebas; lint y tipos sin errores.
+- **L16 (2026-11-23, C8, investigación del inicio de sesión):**
+  - **Cliente del realm.** `mcp-app-dev-cliente` (público, PKCE S256) solo admite redirecciones a `http://localhost:3000/*` y `http://127.0.0.1:3000/*`.
+  - **mcp-remote 0.16.4** (README de `unpkg.com/mcp-remote@0.16.4`):
+    - admite un cliente ya registrado con `--static-oauth-client-info` y scopes con `--static-oauth-client-metadata '{ "scope": ... }'`;
+    - recibe la vuelta en `http://localhost:<puerto>/oauth/callback`, con el puerto derivado de la URL (entre 3335 y 49150) o fijado como argumento;
+    - guarda los tokens en `~/.mcp-auth`.
+
+    El puerto 3000 lo ocupa nuestro servidor, así que Claude Desktop necesita una redirección nueva en el cliente del realm: un cambio de configuración de seguridad. La importación del realm se salta si ya existe, así que habría que aplicarlo también a mano en la consola de Keycloak.
+  - **Inspector de mcp-use.** Su diálogo de autenticación tiene un campo «Client ID», y la vuelta es `http://localhost:3000/inspector/oauth/callback`, ya admitida. Sin comprobar: si su proxy OAuth, que corre en el contenedor, llega a Keycloak usando la URL del emisor (`localhost:8180`).
+  - **Decisión bloqueante** planteada al responsable.
+- **L17 (2026-11-23, decisión del responsable, literal):** «Los dos». Primero el Inspector, que no necesita cambios; después Claude Desktop con una redirección nueva en el cliente del realm, cuyo diff aprueba el responsable antes del commit.
+- **L18 (2026-11-23, Inspector: no funciona sin más cambios de seguridad):** lo investigó un explorador de solo lectura dentro del contenedor (`@mcp-use/inspector` 20.3.28), y una comprobación propia confirmó lo esencial.
+  - **El proxy OAuth del Inspector siempre está activo.** La interfaz del navegador manda por él (`/inspector/api/oauth/metadata` y `/proxy`) el descubrimiento de metadatos, el canje del código por el token y el registro. El proxy los pide desde el contenedor con `fetch` (`async function ne(t,e){return fetch(t,e)}` en `dist/server/index.js`).
+  - **Por qué falla.** Dentro del contenedor, `localhost:8180` no es Keycloak, así que el descubrimiento terminaría en «Authorization-server metadata could not be discovered».
+  - **No se puede desactivar.** `mountInspector` fija `proxyUrl` y no hay opción ni variable para que el navegador hable directamente con Keycloak.
+  - **Restricciones del proxy.** Rechaza URL http que no sean del loopback y también los nombres que resuelven a IP privadas, así que `keycloak:8180` tampoco sirve.
+  - **Lo único que sí funcionaría.** Con un «Client ID» escrito a mano no hay registro dinámico, y la vuelta (`/inspector/oauth/callback`) ya está admitida.
+  - **Qué haría falta para usarlo.** Un reenvío dentro del contenedor de `localhost:8180` a `keycloak:8180` y su permiso en el cortafuegos, es decir, más configuración de seguridad.
+  - Se vuelve a plantear la decisión al responsable.
+- **L19 (2026-11-23, decisión del responsable, literal):** «Solo Claude Desktop (Recomendado)». La opción decía: «Apruebas el cambio del realm ya preparado (una sola redirección exacta, http://localhost:3335/oauth/callback) y hago el commit. El Inspector con OAuth queda anotado como limitación hasta la Parte 9 (emisor HTTPS accesible desde el servidor).» Sustituye a L17.
