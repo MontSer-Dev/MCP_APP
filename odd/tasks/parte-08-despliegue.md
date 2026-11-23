@@ -1,0 +1,62 @@
+# Parte 8: Contenedores y despliegue
+
+Objetivo: el servidor usa PostgreSQL de verdad, se empaqueta en una imagen mínima y sin privilegios y se publica detrás de un proxy con HTTPS en el equipo local, con copias cifradas y restauración probada. Fuente de verdad: `docs/plan/Plan_MCP_App_V5.md` (sección «Parte 8», refuerzos V3 y V4; bloque D de la instalación).
+Rama: `stacked-to-main` en tres PR: A `parte-08/postgres` (A1–A6), B `parte-08/imagen` (B1–B4), C `parte-08/produccion-local` (C1–C4). La PR D (servidor remoto) queda fuera de esta parte (L2). Ejecutor de pruebas: Vitest. Paradas al final de cada PR y en las decisiones bloqueantes (L2).
+Estado: plan aprobado (L2); PR A en curso.
+
+## Specs
+
+Los requisitos citan el plan literalmente. Precedencia (del plan): «decisiones V5 > Anexo V4 > Anexo V3 > texto base».
+
+- **S1 — Objetivo (literal).** «El servidor se empaqueta en una imagen Docker mínima y sin privilegios, y se publica detrás de un proxy con HTTPS, primero en tu equipo y después en un servidor remoto.»
+- **S2 — Tareas y comprobaciones (literal).**
+  1. «Dockerfile multietapa con imagen base de versión fijada, usuario sin privilegios y sistema de ficheros de solo lectura salvo el volumen de datos.»
+  2. «.dockerignore que excluya .env, pruebas, node_modules locales y Git.»
+  3. «Análisis de la imagen con Trivy en CI: falla con vulnerabilidades altas o críticas.»
+  4. «docker-compose de producción: proxy con HTTPS como único puerto expuesto; la aplicación solo accesible desde el proxy.»
+  5. «Secretos por variables de entorno o gestor de secretos, nunca dentro de la imagen.»
+  6. «Configuración de producción: orígenes permitidos, dominio público del servidor y el dominio que Claude calcula para el widget a partir de la URL del servidor.»
+  7. «Copia de seguridad diaria de la base de datos y prueba de restauración.»
+  8. «Servidor remoto: cortafuegos con solo SSH, 80 (únicamente para redirigir a HTTPS y renovar certificados) y 443 abiertos, acceso SSH solo con clave, actualizaciones automáticas de seguridad. Referencia: CIS Benchmarks de Docker y del sistema operativo.» **Fuera de esta parte (L2).**
+- **S3 — Pasos del prompt (literal).** «Pasos (detente al final de cada uno y explícame qué protege): 1. Dockerfile multietapa: imagen base con versión fijada, npm ci, usuario sin privilegios, sistema de ficheros de solo lectura salvo el volumen de datos, healthcheck. Crea .dockerignore. 2. Añade a la CI el análisis de la imagen con Trivy, fallando con vulnerabilidades altas o críticas. 3. docker-compose de producción con Caddy como proxy HTTPS; la aplicación solo accesible desde el proxy. 4. Configuración de producción por variables de entorno: orígenes permitidos, URL pública y lo que requiera Claude para el dominio del widget. Valídala al arrancar. 5. Script de copia de seguridad de PostgreSQL (pg_dump, copias cifradas) y procedimiento de restauración. Demuéstrame que funciona. 6. Lista de comprobación para preparar el servidor remoto (cortafuegos, SSH con clave, actualizaciones automáticas) basada en los CIS Benchmarks, explicada paso a paso.» «No incluyas secretos en ningún fichero. Antes de usar una imagen base, dime cuál y por qué.» El paso 6 queda fuera de esta parte (L2).
+- **S4 — Criterios de aceptación (literal).** «El contenedor se ejecuta como usuario sin privilegios (comprobado con docker inspect).» «Trivy no reporta vulnerabilidades altas ni críticas.» «Solo el proxy es accesible desde fuera; HTTP redirige a HTTPS.» «Has restaurado una copia de seguridad con éxito.» «El servidor remoto responde a Claude web como conector personalizado.» (fuera de esta parte, L2) «[V5] Se cumplen los criterios de los refuerzos V3 y V4 de esta parte.»
+- **S5 — Refuerzo V4 (literal).** «La relación alias-identidad reside en almacén restringido. [V5] Se usa PostgreSQL con roles separados (D6): el rol de base de datos de la aplicación no puede leer la tabla de correspondencias de identidad.» «Cifrado, copias y recuperación mantienen unicidad, no reutilización e integridad de alias; documentar proveedores de host/modelo, regiones y transferencias antes de producción.»
+- **S6 — Refuerzo V3 (literal).** «Crear inventario de procesadores, subprocesadores, rutas de datos al proveedor de IA y almacenamiento/cachés del host; alojar en UE no basta por sí mismo para demostrar ausencia de transferencias internacionales.» «Separar entornos, identidades, claves, backups y telemetría de producción y pruebas. Cifrar datos y copias según riesgo y probar recuperación y borrado.» «No desplegar con datos reales sin revisión de los flujos externos y contratos que correspondan.»
+- **S7 — Requisitos de la matriz V4 (V4.9: «ALIAS-004, ALIAS-007, PRIV-002»).** ALIAS-004 «Tabla de correspondencias restringida — Intentar acceso con credencial operativa y token MCP — 0 lecturas/escrituras indebidas»; ALIAS-007 «Restauración consistente — Restaurar backup y comparar enlaces/alias — 0 reasignaciones; integridad mantenida»; PRIV-002 «Supresión y copias — Ejercicio con datos sintéticos, backups y caché — Resultado según retención publicada» (partes 8/9).
+- **S8 — Pendientes de partes anteriores que se cierran aquí** (supuestos de implementación registrados en sus partes, no requisitos nuevos del plan):
+  - Conectar PostgreSQL: repositorio, traductor de identidad y auditoría en memoria «hasta la Parte 8» (Parte 4 D-2, Parte 6 L17, Parte 7 D-2).
+  - Auditoría (Parte 6, L17 y aviso A2): retirar al rol de la aplicación `DELETE` sobre `app.audit_events` y `EXECUTE` sobre `app.purge_audit_events`.
+  - Mensajes genéricos en los 401 y 403 de mcp-use (Parte 7, aviso 2 del verificador de la PR B).
+  - CSP real con `mcp-use build`/`start`, `frame-ancestors` y `Content-Disposition` (Parte 4 RP-1; ASVS 14.4.2, 14.4.3 y 14.4.7 de la Parte 6); nunca `mcp-use dev` ni `--with-inspector` en producción (Parte 1).
+  - Revisar `trust` de la base de pruebas: no debe existir fuera de desarrollo (Parte 3, RP-1).
+  - Proveedor de alojamiento en la matriz de proveedores: «A decidir en la Parte 8»; con la PR D fuera, se registra como pendiente.
+
+## Tasks
+
+| ID | Specs | Ruta | Tarea | Estado | Commit |
+| --- | --- | --- | --- | --- | --- |
+| A1 | S8 | inline | Configuración de la base por variables de entorno, validada con Zod (un usuario por rol) | pendiente | — |
+| A2 | S5, S8 | inline | Rol de migraciones separado del de la aplicación y comando de migraciones (toca `.devcontainer/`: aprobación) | pendiente | — |
+| A3 | S5, S7 ALIAS-004, S8 | inline | `index.ts` con los adaptadores PostgreSQL de tareas, identidades y auditoría | pendiente | — |
+| A4 | S8 | inline | Auditoría: sin `DELETE` ni purga para el rol de la aplicación | pendiente | — |
+| A5 | S8 | inline | Mensajes genéricos en los 401 y 403 | pendiente | — |
+| A6 | S7, S8 | inline | Cierre de la PR A: matriz, Snyk, verificador, revisión, entrega | pendiente | — |
+| B1 | S2.1, S2.2, S3.1, S4 | inline | Dockerfile multietapa y `.dockerignore` (imagen base: aprobación) | pendiente | — |
+| B2 | S8 | inline | CSP de producción, `frame-ancestors` y `Content-Disposition` con la imagen real | pendiente | — |
+| B3 | S2.3, S3.2, S4 | inline | Trivy en la CI (toca CI: aprobación) | pendiente | — |
+| B4 | S4 | inline | Cierre de la PR B | pendiente | — |
+| C1 | S2.4, S3.3, S4 | inline | docker-compose de producción con Caddy; HTTP → HTTPS | pendiente | — |
+| C2 | S2.5, S2.6, S3.4 | inline | Configuración de producción validada al arrancar | pendiente | — |
+| C3 | S2.7, S3.5, S4, S5, S7 ALIAS-007 y PRIV-002 | inline | Copias cifradas y restauración demostrada (herramienta de cifrado: aprobación) | pendiente | — |
+| C4 | S6, S8 | inline | Separación de entornos, inventario de proveedores y cierre de la PR C | pendiente | — |
+
+Previsión: unas 1.800 líneas en total, por encima de 400, así que se entrega en tres PR encadenadas a `main`, como la Parte 7 (L2).
+
+## Log
+
+- **L1 (2026-11-23, petición del responsable, literal):** «Hecho, empieza con el plan de la Parte 8».
+- **L2 (2026-11-23, plan aprobado, literal):** «Apruebo sin la PR D». La pregunta era: «¿Apruebas el plan de la Parte 8 (PR A: PostgreSQL real; PR B: imagen y Trivy; PR C: producción local con Caddy y copias cifradas; PR D: servidor remoto)? La duda principal es la PR D: necesita que contrates un VPS en la UE y un dominio.» La opción decía: «Se hacen A, B y C. El servidor remoto y el criterio de Claude web quedan registrados como pendientes para más adelante (por ejemplo, junto a la Parte 9).»
+  - Antes del plan, un explorador de solo lectura mapeó el plan, las decisiones V5, el prompt maestro V4.10 y los pendientes de las Partes 1 a 7. Comprobación propia: `index.ts` usa todavía los adaptadores en memoria.
+  - Corrección propia: un mensaje anterior llamó a la Parte 8 «PostgreSQL de verdad»; según el plan es «Contenedores y despliegue», y conectar PostgreSQL es un pendiente de partes anteriores (S8).
+  - Paradas: al final de cada PR y en las decisiones bloqueantes. La Parte 8 no está en la lista de paradas por ciclo de CLAUDE.md.
+  - Aprobaciones previstas: `.devcontainer/` (A2), imagen base (B1), CI (B3), herramienta de cifrado (C3). Docker y `docker inspect` los ejecuta el responsable en Windows: el contenedor de desarrollo no tiene acceso a Docker.
