@@ -28,9 +28,9 @@ export function registerCreateTask(server: TaskServer, deps: TaskToolDeps) {
         openWorldHint: false,
       },
     },
-    audited(deps, "crear", "crear_tarea", async (args: z.infer<typeof crearTareaEntrada>) => {
+    audited(deps, "crear", "crear_tarea", async (args: z.infer<typeof crearTareaEntrada>, ctx) => {
       try {
-        const tarea = await deps.taskService.createTask(deps.currentSubject(), {
+        const tarea = await deps.taskService.createTask(await deps.currentSubject(ctx), {
           title: args.titulo,
           ...(args.descripcion === undefined ? {} : { description: args.descripcion }),
           ...(args.prioridad === undefined ? {} : { priority: args.prioridad }),

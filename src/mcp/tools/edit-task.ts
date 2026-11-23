@@ -30,27 +30,32 @@ export function registerEditTask(server: TaskServer, deps: TaskToolDeps) {
         openWorldHint: false,
       },
     },
-    audited(deps, "editar", "editar_tarea", async (args: z.infer<typeof editarTareaEntrada>) => {
-      try {
-        const tarea = await deps.taskService.editTask(deps.currentSubject(), args.id, {
-          ...(args.titulo === undefined ? {} : { title: args.titulo }),
-          ...(args.descripcion === undefined ? {} : { description: args.descripcion }),
-          ...(args.prioridad === undefined ? {} : { priority: args.prioridad }),
-          ...(args.fecha_limite === undefined ? {} : { dueDate: args.fecha_limite }),
-        });
-        const salida = editarTareaSalida.parse({ tarea: toPublicTask(tarea) });
-        return {
-          content: [
-            {
-              type: "text",
-              text: `Tarea editada: ${describeTask(salida.tarea)}\n${AVISO_DE_DATOS}`,
-            },
-          ],
-          structuredContent: salida,
-        };
-      } catch (error) {
-        return toolError(error);
-      }
-    }),
+    audited(
+      deps,
+      "editar",
+      "editar_tarea",
+      async (args: z.infer<typeof editarTareaEntrada>, ctx) => {
+        try {
+          const tarea = await deps.taskService.editTask(await deps.currentSubject(ctx), args.id, {
+            ...(args.titulo === undefined ? {} : { title: args.titulo }),
+            ...(args.descripcion === undefined ? {} : { description: args.descripcion }),
+            ...(args.prioridad === undefined ? {} : { priority: args.prioridad }),
+            ...(args.fecha_limite === undefined ? {} : { dueDate: args.fecha_limite }),
+          });
+          const salida = editarTareaSalida.parse({ tarea: toPublicTask(tarea) });
+          return {
+            content: [
+              {
+                type: "text",
+                text: `Tarea editada: ${describeTask(salida.tarea)}\n${AVISO_DE_DATOS}`,
+              },
+            ],
+            structuredContent: salida,
+          };
+        } catch (error) {
+          return toolError(error);
+        }
+      },
+    ),
   );
 }

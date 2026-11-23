@@ -34,7 +34,7 @@ function nuevoServicio(): TaskService {
 // Servidor con listar_tareas; la identidad del contexto del servidor es siempre ANA.
 function montar(service: TaskService): TaskServer {
   const server = servidorProtegido();
-  registerListTasks(server, { taskService: service, currentSubject: () => ANA });
+  registerListTasks(server, { taskService: service, currentSubject: () => Promise.resolve(ANA) });
   server.__primeViews({ [LIST_VIEW]: VISTA_VACIA });
   return server;
 }

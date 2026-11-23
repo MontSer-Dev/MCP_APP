@@ -21,19 +21,29 @@ function keycloakMetadata(issuer: string) {
   };
 }
 
-export function createOAuthProvider(config: AuthConfig) {
+export type AccessTokenVerifier = ReturnType<typeof createJwtVerifier>;
+
+export function createAccessTokenVerifier(config: AuthConfig): AccessTokenVerifier {
+  return createJwtVerifier({
+    issuer: config.issuer,
+    jwksUrl: config.jwksUrl,
+    resource: new URL(config.resource),
+    // Solo RS256, el algoritmo del realm: un token firmado con otro algoritmo no se acepta aunque su clave
+    // esté publicada (confusión de algoritmos).
+    algorithms: ["RS256"],
+  });
+}
+
+// El verificador se puede compartir (C5): el límite de escrituras por persona usa el mismo, con la misma
+// caché de claves públicas.
+export function createOAuthProvider(
+  config: AuthConfig,
+  verifier: AccessTokenVerifier = createAccessTokenVerifier(config),
+) {
   return oauthCustomProvider({
     resource: config.resource,
     scopesSupported: TASK_SCOPES,
-    createTokenVerifier: (resource) =>
-      createJwtVerifier({
-        issuer: config.issuer,
-        jwksUrl: config.jwksUrl,
-        resource,
-        // Solo RS256, el algoritmo del realm: un token firmado con otro algoritmo no se acepta aunque su
-        // clave esté publicada (confusión de algoritmos).
-        algorithms: ["RS256"],
-      }),
+    createTokenVerifier: () => verifier,
     oauthMetadata: keycloakMetadata(config.issuer),
     // Solo pasa a las herramientas la identidad validada (emisor y sub). El resto de datos del token no
     // se copia, y los permisos nunca salen del token: los decide la función de autorización.

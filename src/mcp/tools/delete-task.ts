@@ -41,30 +41,35 @@ export function registerDeleteTask(server: TaskServer, deps: DeleteTaskDeps) {
         openWorldHint: false,
       },
     },
-    audited(deps, "borrar", "borrar_tarea", async (args: z.infer<typeof borrarTareaEntrada>) => {
-      try {
-        const subject = deps.currentSubject();
-        if (args.confirmacion === undefined) {
-          await deps.taskService.checkDelete(subject, args.id);
-          const permiso = deps.permits.issue(subject, args.id);
+    audited(
+      deps,
+      "borrar",
+      "borrar_tarea",
+      async (args: z.infer<typeof borrarTareaEntrada>, ctx) => {
+        try {
+          const subject = await deps.currentSubject(ctx);
+          if (args.confirmacion === undefined) {
+            await deps.taskService.checkDelete(subject, args.id);
+            const permiso = deps.permits.issue(subject, args.id);
+            return {
+              content: [{ type: "text", text: "Confirma el borrado en la App." }],
+              structuredContent: borrarTareaSalida.parse({
+                resultado: "confirmacion_requerida",
+                confirmacion: permiso.token,
+                caduca_en: permiso.expiresAt.toISOString(),
+              }),
+            };
+          }
+          if (!deps.permits.consume(subject, args.id, args.confirmacion)) throw permisoNoValido();
+          await deps.taskService.deleteTask(subject, args.id);
           return {
-            content: [{ type: "text", text: "Confirma el borrado en la App." }],
-            structuredContent: borrarTareaSalida.parse({
-              resultado: "confirmacion_requerida",
-              confirmacion: permiso.token,
-              caduca_en: permiso.expiresAt.toISOString(),
-            }),
+            content: [{ type: "text", text: "Tarea borrada." }],
+            structuredContent: borrarTareaSalida.parse({ resultado: "borrada", id: args.id }),
           };
+        } catch (error) {
+          return toolError(error);
         }
-        if (!deps.permits.consume(subject, args.id, args.confirmacion)) throw permisoNoValido();
-        await deps.taskService.deleteTask(subject, args.id);
-        return {
-          content: [{ type: "text", text: "Tarea borrada." }],
-          structuredContent: borrarTareaSalida.parse({ resultado: "borrada", id: args.id }),
-        };
-      } catch (error) {
-        return toolError(error);
-      }
-    }),
+      },
+    ),
   );
 }

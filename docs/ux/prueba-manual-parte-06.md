@@ -1,5 +1,7 @@
 # Prueba manual de la Parte 6
 
+> **Histórica.** Desde la Parte 7 el servidor exige un token de Keycloak, y `LOCAL_OWNER_ID` ya no existe: la identidad sale del token. Estos pasos ya no funcionan tal cual. La prueba manual vigente, con los usuarios de prueba pepe y luis, es la de la Parte 7.
+
 Comprueba a mano dos cosas:
 - que el servidor endurecido sigue funcionando en Claude Desktop;
 - que sus controles responden como dicen las pruebas automáticas.

@@ -1,6 +1,6 @@
-// Parte 4 (C6): montaje del servidor real en index.ts. La identidad sale de LOCAL_OWNER_ID (D-3), nunca de
-// los argumentos; sin ella, listar_tareas se deniega con un mensaje genérico. Parte 7 (C4): el servidor
-// exige un token del emisor configurado (aquí, el de prueba) y cada llamada lo lleva.
+// Parte 4 (C6) y Parte 7 (C5): montaje del servidor real en index.ts. La identidad sale SOLO del token
+// verificado (S3.5: «La identidad sale del campo sub del token»), traducida al identificador interno; nunca
+// de los argumentos (los contratos Zod son estrictos y rechazan campos extra). El emisor es el de prueba.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TaskServer } from "../src/mcp/tool-scopes.ts";
 import { conToken, entornoOAuthDePrueba } from "./auth/protected-server.ts";
@@ -11,7 +11,7 @@ afterEach(() => {
   vi.resetModules();
 });
 
-async function arrancar(env: Record<string, string | undefined>): Promise<TaskServer> {
+async function arrancar(env: Record<string, string | undefined> = {}): Promise<TaskServer> {
   entornoOAuthDePrueba();
   for (const [clave, valor] of Object.entries(env)) vi.stubEnv(clave, valor);
   vi.resetModules();
@@ -20,52 +20,82 @@ async function arrancar(env: Record<string, string | undefined>): Promise<TaskSe
   return modulo.default;
 }
 
-async function listar(servidor: TaskServer) {
+interface Resultado {
+  result?: { content: { text: string }[]; isError?: boolean; structuredContent?: unknown };
+}
+
+async function llamar(
+  servidor: TaskServer,
+  name: string,
+  args: Record<string, unknown>,
+  sub: string,
+): Promise<Resultado> {
   const { message } = await callModern(
     servidor,
     "tools/call",
-    { name: "listar_tareas", arguments: {} },
-    "listar_tareas",
-    conToken(),
+    { name, arguments: args },
+    name,
+    conToken(undefined, sub),
   );
-  return message as { result?: { content: { text: string }[]; isError?: boolean } };
+  return message;
 }
 
-const LOCAL = "0000aaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
+const listar = (servidor: TaskServer, sub: string) => llamar(servidor, "listar_tareas", {}, sub);
+const primeraLinea = (resultado: Resultado) => resultado.result?.content[0]?.text.split(/\r?\n/)[0];
 
-describe("servidor de index.ts", () => {
-  // Parte 6, C8 (S2.7; aviso A2 del verificador de la PR B): como las herramientas de escritura, el error
-  // interno de listar_tareas lleva el mensaje genérico con su referencia, en lugar del mensaje original.
-  it("sin LOCAL_OWNER_ID deniega listar_tareas con un mensaje genérico y su referencia", async () => {
-    const message = await listar(await arrancar({ LOCAL_OWNER_ID: undefined }));
-
-    expect(message.result?.isError).toBe(true);
-    expect(message.result?.content[0]?.text).toMatch(
-      /^Ha ocurrido un error\. Inténtalo de nuevo más tarde\. Referencia: [0-9a-f-]{36}\.$/,
-    );
-  });
-
-  it("con LOCAL_OWNER_ID válido lista las tareas de ese usuario", async () => {
-    const message = await listar(await arrancar({ LOCAL_OWNER_ID: LOCAL }));
+describe("C5: la identidad sale del sub del token", () => {
+  it("una persona nueva empieza sin tareas", async () => {
+    const message = await listar(await arrancar(), "sintetico-pepe");
 
     expect(message.result?.isError).toBeUndefined();
     expect(message.result?.content[0]?.text).toBe("Tienes 0 tareas.");
   });
+
+  it("lo que crea una persona lo ve ella en otra llamada, y no otra persona", async () => {
+    const servidor = await arrancar();
+    await llamar(servidor, "crear_tarea", { titulo: "Revisar ejemplo" }, "sintetico-pepe");
+
+    expect(primeraLinea(await listar(servidor, "sintetico-pepe"))).toBe("Tienes 1 tarea.");
+    expect(primeraLinea(await listar(servidor, "sintetico-luis"))).toBe("Tienes 0 tareas.");
+  });
+
+  it("un argumento con otro propietario se rechaza (contrato estricto) y no crea nada", async () => {
+    const servidor = await arrancar();
+
+    const message = await llamar(
+      servidor,
+      "crear_tarea",
+      { titulo: "Intento", propietario: "sintetico-luis" },
+      "sintetico-pepe",
+    );
+
+    expect(message.result?.isError).toBe(true);
+    expect(primeraLinea(await listar(servidor, "sintetico-luis"))).toBe("Tienes 0 tareas.");
+    expect(primeraLinea(await listar(servidor, "sintetico-pepe"))).toBe("Tienes 0 tareas.");
+  });
+
+  it("no hace falta ninguna variable de identidad local: LOCAL_OWNER_ID ya no se usa", async () => {
+    const message = await listar(
+      await arrancar({ LOCAL_OWNER_ID: "no-es-un-uuid" }),
+      "sintetico-pepe",
+    );
+
+    expect(message.result?.isError).toBeUndefined();
+  });
 });
 
 // Prueba 7 del plan: los datos ficticios solo se cargan si se piden expresamente con LOCAL_DEMO_DATA=true.
-describe("datos ficticios al arrancar", () => {
-  it("con LOCAL_DEMO_DATA=true el usuario local empieza con las tareas de ejemplo", async () => {
-    const message = await listar(
-      await arrancar({ LOCAL_OWNER_ID: LOCAL, LOCAL_DEMO_DATA: "true" }),
-    );
+// Parte 7: se cargan para cada identidad nueva, porque ya no hay un único propietario local.
+describe("datos ficticios", () => {
+  it("con LOCAL_DEMO_DATA=true cada persona nueva empieza con las tareas de ejemplo", async () => {
+    const servidor = await arrancar({ LOCAL_DEMO_DATA: "true" });
 
-    const [primeraLinea] = message.result?.content[0]?.text.split(/\r?\n/) ?? [];
-    expect(primeraLinea).toBe("Tienes 7 tareas.");
+    expect(primeraLinea(await listar(servidor, "sintetico-pepe"))).toBe("Tienes 7 tareas.");
+    expect(primeraLinea(await listar(servidor, "sintetico-luis"))).toBe("Tienes 7 tareas.");
   });
 
   it("con cualquier otro valor arranca sin tareas", async () => {
-    const message = await listar(await arrancar({ LOCAL_OWNER_ID: LOCAL, LOCAL_DEMO_DATA: "1" }));
+    const message = await listar(await arrancar({ LOCAL_DEMO_DATA: "1" }), "sintetico-pepe");
 
     expect(message.result?.content[0]?.text).toBe("Tienes 0 tareas.");
   });

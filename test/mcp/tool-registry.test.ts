@@ -16,7 +16,7 @@ const deps = () => ({
     authorizer: ownerOnlyPolicy,
     repository: new InMemoryTaskRepository(),
   }),
-  currentSubject: () => "0000aaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+  currentSubject: () => Promise.resolve("0000aaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"),
 });
 
 describe("C0: registro de herramientas sin nombres repetidos", () => {

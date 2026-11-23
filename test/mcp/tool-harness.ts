@@ -9,7 +9,7 @@ import { InMemoryAuditLog } from "../../src/persistence/in-memory-audit-log.ts";
 import { InMemoryTaskRepository } from "../../src/persistence/in-memory-task-repository.ts";
 import { ownerOnlyPolicy } from "../../src/security/authorization.ts";
 import { callModern } from "../characterization/mcp-use/harness.ts";
-import type { TaskServer } from "../../src/mcp/tool-scopes.ts";
+import type { CurrentSubject, TaskServer } from "../../src/mcp/tool-scopes.ts";
 
 export const ANA = "0000aaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
 export const OTRO = "1111aaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
@@ -35,7 +35,7 @@ export function montar(
   registrars: readonly Registrar[],
   subject: string = ANA,
   audit: AuditLog = new InMemoryAuditLog(),
-  currentSubject: () => string = () => subject,
+  currentSubject: CurrentSubject = () => Promise.resolve(subject),
   internalLog?: InternalLog,
 ): TaskServer {
   // Parte 7 (C4): las herramientas declaran scopes, que mcp-use solo admite con OAuth. El token de cada

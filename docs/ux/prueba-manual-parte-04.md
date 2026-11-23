@@ -1,5 +1,7 @@
 # Prueba manual de la Parte 4: lista de tareas
 
+> **Histórica.** Desde la Parte 7 el servidor exige un token de Keycloak, y `LOCAL_OWNER_ID` ya no existe: la identidad sale del token. Estos pasos ya no funcionan tal cual. La prueba manual vigente, con los usuarios de prueba pepe y luis, es la de la Parte 7.
+
 Plan V5, Parte 4, prueba 7: «Crea datos ficticios de ejemplo y explícame paso a paso cómo probarlo en el host de pruebas y en Claude Desktop». Criterio: «Has visto el widget funcionando en Claude Desktop con datos ficticios».
 
 Todo lo que sigue usa **datos ficticios** (`src/config/demo-tasks.ts`). No pongas datos reales en ninguna tarea.

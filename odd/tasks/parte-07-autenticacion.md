@@ -72,3 +72,16 @@ Los requisitos citan el plan literalmente. Precedencia (del plan): «decisiones 
   - Catálogo revisado (`tool-catalog.json`): cada herramienta añade `securitySchemes`, arriba y en `_meta`, con su scope. Pendiente de aprobación del responsable antes del commit.
   Suite completa: 697 pruebas, lint y tipos sin errores.
 - **L9 (2026-11-23, aprobación del catálogo, literal):** «Sí, apruebo el diff, haz el commit y sigue».
+- **L10 (2026-11-23, C5):**
+  - **Identidad.** Sale solo del token: `mapAuthInfo` valida `iss` y `sub` con Zod (`toCallerIdentity`) y `currentSubject(ctx)` traduce (emisor, `sub`) → identificador interno con alta automática. `InMemoryIdentityResolver` en `index.ts`; `PostgresIdentityResolver` (`identity.identities`, rol del servicio de identidad) probado con el contrato común. Desaparecen `LOCAL_OWNER_ID` y `src/config/local-subject.ts`.
+  - **Límite de escrituras.** Obtiene la persona verificando el token con el mismo verificador (`identityFromRequest`). Nueva prueba: otra persona tiene su propio cupo.
+  - **Carrera en PostgreSQL.** Con dos primeros accesos simultáneos, el `SELECT` de la misma sentencia no ve la fila de la otra transacción (instantánea de READ COMMITTED); se lee con una sentencia nueva. Lo reproduce `identity-resolver-race.integration.test.ts`, que falla sin la segunda lectura.
+  - **Controles negativos.**
+    - Sin `.max(255)`, falla «más de 255 caracteres».
+    - Sin la expresión regular del `sub`, fallan «espacios» y «carácter de control».
+    - Si `index.ts` ignora el `sub`, falla la prueba de aislamiento entre pepe y luis.
+  - **Datos de demostración.** Con `LOCAL_DEMO_DATA=true`, se crean para cada identidad nueva.
+  - **Guías.** Las de prueba manual de las Partes 4 y 6 quedan marcadas como históricas.
+  - **Pendiente para C10.** La fila ALIAS-002 de la matriz menciona `LOCAL_OWNER_ID`.
+  - **Efecto para el responsable.** Hasta la guía de C8, el conector `tareas-local` de Claude Desktop no puede usar el servidor sin iniciar sesión.
+  - **Resultado.** Suite: 722 pruebas; lint y tipos sin errores.

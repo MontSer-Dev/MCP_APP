@@ -10,3 +10,14 @@ export const SCOPE_WRITE = "tareas:escribir";
 
 /** Servidor con OAuth: las herramientas reciben la identidad verificada en `ctx.auth.user`. */
 export type TaskServer = MCPServer<CallerIdentity>;
+
+/** Lo que una herramienta sabe de quien llama: la identidad verificada del token, si la hay. */
+export interface ToolAuthContext {
+  readonly auth?: { readonly user: CallerIdentity };
+}
+
+/**
+ * Identificador interno de quien llama, resuelto desde el contexto autenticado del servidor (Parte 7, C5).
+ * Nunca desde los argumentos de una herramienta ni desde la interfaz. Sin identidad, falla.
+ */
+export type CurrentSubject = (ctx: ToolAuthContext) => Promise<string>;

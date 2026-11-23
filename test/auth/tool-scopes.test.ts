@@ -17,7 +17,11 @@ async function escenario() {
   const taskService = nuevoServicio();
   const tarea = await taskService.createTask(ANA, { title: "Existente" });
   const server = servidorProtegido();
-  const deps = { taskService, currentSubject: () => ANA, audit: new InMemoryAuditLog() };
+  const deps = {
+    taskService,
+    currentSubject: () => Promise.resolve(ANA),
+    audit: new InMemoryAuditLog(),
+  };
   registerListTasks(server, deps);
   registerCreateTask(server, deps);
   registerCompleteTask(server, deps);

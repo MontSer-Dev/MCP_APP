@@ -12,7 +12,6 @@ import {
   send,
 } from "../characterization/mcp-use/harness.ts";
 
-const DUEÑO = "0000aaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
 const DEMASIADAS = {
   jsonrpc: "2.0",
   id: null,
@@ -22,7 +21,6 @@ const DEMASIADAS = {
 let server: TaskServer | undefined;
 
 async function arrancar(env: Record<string, string>): Promise<TaskServer> {
-  vi.stubEnv("LOCAL_OWNER_ID", DUEÑO);
   vi.stubEnv("HOST", undefined);
   for (const [clave, valor] of Object.entries(env)) vi.stubEnv(clave, valor);
   vi.resetModules();
@@ -48,13 +46,14 @@ const listar = (s: TaskServer) =>
     "listar_tareas",
     conToken(),
   );
-const crear = (s: TaskServer, n: number) =>
+// Parte 7 (C5): la persona es la del token (su sub); por defecto, la misma en todas las llamadas.
+const crear = (s: TaskServer, n: number, sub = "sintetico-1") =>
   callModern(
     s,
     "tools/call",
     { name: "crear_tarea", arguments: { titulo: `Tarea ${String(n)}`, prioridad: "media" } },
     "crear_tarea",
-    conToken(),
+    conToken(undefined, sub),
   );
 
 describe("límite general de peticiones por minuto", () => {
@@ -129,6 +128,14 @@ describe("límite general de peticiones por minuto", () => {
 });
 
 describe("límite de escrituras por persona", () => {
+  it("la persona es la del token: otra persona tiene su propio cupo", async () => {
+    const s = await arrancar({ WRITE_LIMIT_PER_MINUTE: "1" });
+    expect((await crear(s, 1, "sintetico-pepe")).status).toBe(200);
+    expect((await crear(s, 2, "sintetico-pepe")).status).toBe(429);
+
+    expect((await crear(s, 3, "sintetico-luis")).status).toBe(200);
+  });
+
   it("devuelve 429 aunque no se haya alcanzado el límite general, y las lecturas siguen", async () => {
     const s = await arrancar({ RATE_LIMIT_PER_MINUTE: "100", WRITE_LIMIT_PER_MINUTE: "2" });
     expect((await crear(s, 1)).status).toBe(200);
