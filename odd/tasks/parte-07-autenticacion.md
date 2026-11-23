@@ -167,3 +167,19 @@ Los requisitos citan el plan literalmente. Precedencia (del plan): «decisiones 
     - Control negativo: si el cupo no distingue personas, falla.
     - La variable consta en la guía de C8.
     - Suite: 736 pruebas; lint y tipos sin errores.
+  - **C9, caducidad y revocación (S7).** Documento `docs/caducidad-y-revocacion.md`:
+    - ventana de 5 minutos (vida del token, D-4);
+    - qué pasa con un scope o un rol retirado mientras el token sigue vigente;
+    - escrituras sensibles;
+    - procedimientos en la consola de Keycloak. Para una emergencia, rotar la clave y reiniciar el servidor, porque jose guarda las claves públicas hasta 10 minutos (`cacheMaxAge` 6e5 por defecto, comprobado en `jose/dist/webapi/jwks/remote.js`; mcp-use no lo cambia).
+
+    Pruebas `test/auth/revocation.test.ts`:
+    - el realm fija `accessTokenLifespan` en 300;
+    - un borrado confirmado con un token caducado da 401 y no borra;
+    - confirmado con un token sin `tareas:escribir` da 403 y no borra;
+    - control positivo: con un token vigente y completo, sí borra.
+
+    Pasan sin RED previo: fijan protecciones existentes como regresión del requisito S7.
+  - **Corrección propia.** El primer borrador del documento decía que un scope se podía quitar «a la persona»; en este realm los scopes son del cliente. Corregido antes del commit.
+  - Suite: 740 pruebas; lint y tipos sin errores.
+  - **Pendiente de C9:** ligar el permiso de borrado al `sid`, a la espera del resultado de la prueba manual (C8).
