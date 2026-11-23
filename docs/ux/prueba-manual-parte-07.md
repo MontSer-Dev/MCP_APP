@@ -13,12 +13,12 @@ Los usuarios son `pepe` y `luis`, del realm de desarrollo `mcp-app-dev`. Sus con
 
 ## 2. Añadir la vuelta de `mcp-remote` en Keycloak (una sola vez)
 
-El fichero del realm ya admite `http://localhost:3335/oauth/callback` (L19). Pero Keycloak solo importa el realm la primera vez que arranca, y el tuyo ya existe, así que hay que añadirlo a mano:
+El fichero del realm ya admite `http://127.0.0.1:3335/oauth/callback` (L19 y L21). Es `127.0.0.1` y no `localhost`, porque es la dirección que envía `mcp-remote`, y Keycloak la compara exacta. Pero Keycloak solo importa el realm la primera vez que arranca, y el tuyo ya existe, así que hay que añadirlo a mano:
 
 1. Abre `http://localhost:8180/admin` en el navegador de Windows y entra con la cuenta de administración de `.env.keycloak`.
 2. Arriba a la izquierda, elige el realm **mcp-app-dev**.
 3. Ve a **Clients** → **mcp-app-dev-cliente** → pestaña **Settings**.
-4. En **Valid redirect URIs**, pulsa **Add valid redirect URIs** y escribe exactamente `http://localhost:3335/oauth/callback`, sin barra final ni comodines.
+4. En **Valid redirect URIs**, pulsa **Add valid redirect URIs** y escribe exactamente `http://127.0.0.1:3335/oauth/callback`, sin barra final ni comodines. Deja también las que ya hay, `http://localhost:3000/*` y `http://127.0.0.1:3000/*`.
 5. Pulsa **Save**. No cambies nada más.
 6. Cierra la sesión de administración: menú de la cuenta, arriba a la derecha → **Sign out**.
 
@@ -54,7 +54,7 @@ Para qué sirve cada variable:
 Claude Desktop sigue llegando al servidor por el puente `mcp-remote@0.16.4` (revisado en la Parte 4). Ahora el puente también inicia sesión:
 
 - abre el navegador con la página de Keycloak;
-- recibe la vuelta en `http://localhost:3335/oauth/callback`;
+- recibe la vuelta en `http://127.0.0.1:3335/oauth/callback`;
 - guarda los tokens en `%USERPROFILE%\.mcp-auth`.
 
 1. Cierra Claude Desktop del todo, también desde la bandeja del sistema.
@@ -156,7 +156,7 @@ Copia esta lista con tus resultados. Sin contraseñas, tokens ni valores de `sub
 
 | Síntoma | Causa probable |
 |---|---|
-| Keycloak muestra «Invalid parameter: redirect_uri» | Falta el paso 2, o la dirección no está escrita exactamente igual |
+| Keycloak muestra «Invalid parameter: redirect_uri» | Falta el paso 2, o la dirección no está escrita exactamente igual. Mira el parámetro `redirect_uri` de la URL del navegador: tiene que coincidir carácter por carácter, incluido `127.0.0.1` |
 | Claude Desktop no arranca el conector y el registro de `mcp-remote` menciona el puerto | El puerto 3335 está ocupado en Windows. Ciérralo o avisa para cambiar el puerto en el realm y en la configuración |
 | Error «does not match» sobre el recurso protegido | La URL del servidor en la configuración no es `http://localhost:3000/mcp` |
 | Inicia sesión pero todas las llamadas dan 401 | El `iss` o el `aud` del token no coinciden con `OAUTH_ISSUER` o `MCP_RESOURCE_URL`. Revisa la sección 5.2 |

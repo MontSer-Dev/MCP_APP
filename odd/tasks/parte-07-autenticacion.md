@@ -140,7 +140,7 @@ Los requisitos citan el plan literalmente. Precedencia (del plan): «decisiones 
   - **Cliente del realm.** `mcp-app-dev-cliente` (público, PKCE S256) solo admite redirecciones a `http://localhost:3000/*` y `http://127.0.0.1:3000/*`.
   - **mcp-remote 0.16.4** (README de `unpkg.com/mcp-remote@0.16.4`):
     - admite un cliente ya registrado con `--static-oauth-client-info` y scopes con `--static-oauth-client-metadata '{ "scope": ... }'`;
-    - recibe la vuelta en `http://localhost:<puerto>/oauth/callback`, con el puerto derivado de la URL (entre 3335 y 49150) o fijado como argumento;
+    - recibe la vuelta en `http://localhost:<puerto>/oauth/callback` (según el README; en la práctica envía `127.0.0.1`, ver L21), con el puerto derivado de la URL (entre 3335 y 49150) o fijado como argumento;
     - guarda los tokens en `~/.mcp-auth`.
 
     El puerto 3000 lo ocupa nuestro servidor, así que Claude Desktop necesita una redirección nueva en el cliente del realm: un cambio de configuración de seguridad. La importación del realm se salta si ya existe, así que habría que aplicarlo también a mano en la consola de Keycloak.
@@ -183,3 +183,8 @@ Los requisitos citan el plan literalmente. Precedencia (del plan): «decisiones 
   - **Corrección propia.** El primer borrador del documento decía que un scope se podía quitar «a la persona»; en este realm los scopes son del cliente. Corregido antes del commit.
   - Suite: 740 pruebas; lint y tipos sin errores.
   - **Pendiente de C9:** ligar el permiso de borrado al `sid`, a la espera del resultado de la prueba manual (C8).
+- **L21 (2026-11-23, C8, primer intento de la prueba manual):**
+  - Keycloak respondió «Invalid parameter: redirect_uri». La URL de autorización traía `redirect_uri=http://127.0.0.1:3335/oauth/callback`: mcp-remote 0.16.4 envía `127.0.0.1`, no `localhost` como se supuso en L16, y Keycloak compara la dirección exacta.
+  - **Decisión del responsable, literal:** «Sí, apruebo el cambio del realm». El fichero del realm pasa de `http://localhost:3335/oauth/callback` a `http://127.0.0.1:3335/oauth/callback`: sigue siendo una sola dirección exacta, del loopback (RFC 8252, sección 7.3). La guía se corrige igual.
+  - Prueba nueva `test/auth/realm-client.test.ts` (RED con `localhost` → GREEN): fija la vuelta exacta en el puerto 3335 y mantiene las del puerto 3000.
+  - En la consola de Keycloak, el responsable aplica el mismo cambio a mano y restaura las redirecciones del puerto 3000, que se habían perdido.
