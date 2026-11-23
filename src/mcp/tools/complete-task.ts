@@ -8,6 +8,8 @@ import { toolError } from "../tool-errors.ts";
 import { claimToolName } from "../tool-registry.ts";
 import { AVISO_DE_DATOS, describeTask } from "../untrusted-text.ts";
 import type { TaskToolDeps } from "./deps.ts";
+import type { z } from "zod";
+import { audited } from "../audited-tool.ts";
 
 export function registerCompleteTask(server: MCPServer, deps: TaskToolDeps) {
   claimToolName(server, "completar_tarea");
@@ -24,23 +26,32 @@ export function registerCompleteTask(server: MCPServer, deps: TaskToolDeps) {
         openWorldHint: false,
       },
     },
-    async (args) => {
-      try {
-        const tarea = await deps.taskService.setStatus(deps.currentSubject(), args.id, args.estado);
-        const salida = completarTareaSalida.parse({ tarea: toPublicTask(tarea) });
-        const accion =
-          salida.tarea.estado === "completada"
-            ? "Tarea completada"
-            : "Tarea marcada como pendiente";
-        return {
-          content: [
-            { type: "text", text: `${accion}: ${describeTask(salida.tarea)}\n${AVISO_DE_DATOS}` },
-          ],
-          structuredContent: salida,
-        };
-      } catch (error) {
-        return toolError(error);
-      }
-    },
+    audited(
+      deps,
+      "completar",
+      "completar_tarea",
+      async (args: z.infer<typeof completarTareaEntrada>) => {
+        try {
+          const tarea = await deps.taskService.setStatus(
+            deps.currentSubject(),
+            args.id,
+            args.estado,
+          );
+          const salida = completarTareaSalida.parse({ tarea: toPublicTask(tarea) });
+          const accion =
+            salida.tarea.estado === "completada"
+              ? "Tarea completada"
+              : "Tarea marcada como pendiente";
+          return {
+            content: [
+              { type: "text", text: `${accion}: ${describeTask(salida.tarea)}\n${AVISO_DE_DATOS}` },
+            ],
+            structuredContent: salida,
+          };
+        } catch (error) {
+          return toolError(error);
+        }
+      },
+    ),
   );
 }

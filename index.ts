@@ -2,13 +2,19 @@ import { MCPServer } from "mcp-use";
 
 import { seedDemoTasks } from "./src/config/demo-tasks.js";
 import { localSubject } from "./src/config/local-subject.js";
+import { loadServerConfig } from "./src/config/server-config.js";
 import { SERVER_INFO } from "./src/config/server-info.js";
 import { createTaskService } from "./src/domain/task-service.js";
+import { registerBodyLimit } from "./src/http/body-limit.js";
+import { registerResponseHeaders } from "./src/http/cache-headers.js";
+import { registerOriginGuard } from "./src/http/origin-guard.js";
+import { registerServerRateLimit, registerWriteRateLimit } from "./src/http/rate-limit.js";
 import { registerCompleteTask } from "./src/mcp/tools/complete-task.js";
 import { registerCreateTask } from "./src/mcp/tools/create-task.js";
 import { registerDeleteTask } from "./src/mcp/tools/delete-task.js";
 import { registerEditTask } from "./src/mcp/tools/edit-task.js";
 import { registerListTasks } from "./src/mcp/tools/list-tasks.js";
+import { InMemoryAuditLog } from "./src/persistence/in-memory-audit-log.js";
 import { InMemoryTaskRepository } from "./src/persistence/in-memory-task-repository.js";
 import { ownerOnlyPolicy } from "./src/security/authorization.js";
 import { createDeletePermits } from "./src/security/delete-permits.js";
@@ -16,7 +22,61 @@ import { createDeletePermits } from "./src/security/delete-permits.js";
 // MCP server (Parts 4 and 5). Tools go through the domain service and the central authorization policy.
 // Local identity comes from LOCAL_OWNER_ID (decision D-3), never from tool arguments; Stage 3
 // (Part 7) replaces it with the verified token. Repository: in memory until Part 8 (decision D-2).
-const server = new MCPServer(SERVER_INFO);
+// Part 6 (C1): the HTTP configuration is validated at start-up; an invalid value stops the server here.
+const serverConfig = loadServerConfig(process.env);
+
+// Part 6 (C2): the bind host and port are explicit, even when they match the mcp-use defaults (audit H6).
+const server = new MCPServer({
+  ...SERVER_INFO,
+  host: serverConfig.host,
+  port: serverConfig.port,
+  // mcp-use's own check compares host names only (audit H1); it stays on, and the exact-origin guard
+  // below closes its gaps (any port of localhost, any scheme).
+  allowedOrigins: serverConfig.allowedOrigins.map((origin) => new URL(origin).hostname),
+  // Part 6 (C4): Host validation (DNS rebinding) stays on even when listening on 0.0.0.0 (audit H6).
+  allowedHosts: [...serverConfig.allowedHosts],
+  // Part 6 (C5): CORS only for the exact allowed origins, without credentials. Every option is written
+  // out even where it matches the mcp-use default (CLAUDE.md: explicit security configuration).
+  cors: {
+    enabled: true,
+    origin: [...serverConfig.allowedOrigins],
+    methods: ["GET", "HEAD", "POST", "OPTIONS"],
+    allowedHeaders: [
+      "Content-Type",
+      "Authorization",
+      "mcp-protocol-version",
+      "mcp-method",
+      "mcp-name",
+    ],
+    credentials: false,
+  },
+  // 2025-11-25 clients stay accepted: Claude Desktop reaches the server through mcp-remote@0.16.4, which
+  // speaks that revision, so "reject" (audit H5) waits until the hosts in use speak 2026-07-28 (Part 9).
+  legacy: "stateless",
+});
+
+// Part 6 (C5, C11): no response is cached, plus nosniff and Referrer-Policy; registered first so it also
+// covers the exact-origin guard's rejections. mcp-use's own Host and Origin 403s run before any server.use middleware and carry no
+// Cache-Control (verifier advisory A1: a 403 is not heuristically cacheable and holds no data).
+registerResponseHeaders(server);
+// Part 6 (C3): exact Origin check (scheme, host and port); foreign origins get a generic 403.
+registerOriginGuard(server, serverConfig.allowedOrigins);
+// Part 6 (C7): requests per minute for the whole server (mcp-use does not hand the client address to
+// the app). Counted after the Origin check, so a web page sending blind cross-origin POSTs to the local
+// server cannot spend the shared quota (PR B verifier A3, review R1/R4).
+registerServerRateLimit(server, serverConfig.rateLimitPerMinute);
+// Part 6 (C6): bodies above MAX_BODY_BYTES get a generic 413, also when sent in chunks.
+registerBodyLimit(server, serverConfig.maxBodyBytes);
+
+// Local identity (decision D-3): from the server context, never from the request.
+const currentSubject = () => localSubject(process.env);
+
+// Part 6 (C7, AM-14): writes per person per minute and per day, stricter than the general limit.
+registerWriteRateLimit(server, {
+  perMinute: serverConfig.writeLimitPerMinute,
+  perDay: serverConfig.writeLimitPerDay,
+  currentSubject,
+});
 
 const taskService = createTaskService({
   authorizer: ownerOnlyPolicy,
@@ -30,7 +90,9 @@ if (process.env.LOCAL_DEMO_DATA === "true") {
   await seedDemoTasks(taskService, localSubject(process.env));
 }
 
-const deps = { taskService, currentSubject: () => localSubject(process.env) };
+// Part 6 (C9): every write is audited. In memory until Part 8 connects PostgreSQL (decision L17 of the
+// Part 6 document; the PostgreSQL adapter and its migration are already tested against the test database).
+const deps = { taskService, currentSubject, audit: new InMemoryAuditLog() };
 
 // Exported so mcp-env.d.ts gives the widget each tool's input and output types. Visibility (Part 5):
 // listar_tareas, crear_tarea and completar_tarea are visible to the model and the App; editar_tarea and

@@ -27,15 +27,17 @@ async function listar(servidor: typeof server = server) {
 }
 
 describe("servidor de index.ts", () => {
-  it("sin LOCAL_OWNER_ID deniega listar_tareas con un mensaje genérico", async () => {
+  // Parte 6, C8 (S2.7; aviso A2 del verificador de la PR B): como las herramientas de escritura, el error
+  // interno de listar_tareas lleva el mensaje genérico con su referencia, en lugar del mensaje original.
+  it("sin LOCAL_OWNER_ID deniega listar_tareas con un mensaje genérico y su referencia", async () => {
     delete process.env.LOCAL_OWNER_ID;
 
     const message = await listar();
 
     expect(message.result?.isError).toBe(true);
-    expect(message.result?.content).toEqual([
-      { type: "text", text: "El servidor no está configurado." },
-    ]);
+    expect(message.result?.content[0]?.text).toMatch(
+      /^Ha ocurrido un error\. Inténtalo de nuevo más tarde\. Referencia: [0-9a-f-]{36}\.$/,
+    );
   });
 
   it("con LOCAL_OWNER_ID válido lista las tareas de ese usuario", async () => {

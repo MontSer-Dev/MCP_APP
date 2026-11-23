@@ -1,0 +1,166 @@
+// Parte 6, C7 (S2.6): «Abuso: límite de peticiones por minuto -> 429». AM-14 (S8): límite de escrituras por
+// persona, más estricto que el general, con tope diario; «el límite por persona devuelve 429 aunque no se
+// haya alcanzado el general». Valores por defecto (D-2): 120 peticiones por minuto por cliente, 20
+// escrituras por minuto y 200 al día por persona. Aquí se bajan por entorno para probarlos rápido.
+import type { MCPServer } from "mcp-use";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  callModern,
+  externalIPv4,
+  postOverSocket,
+  send,
+} from "../characterization/mcp-use/harness.ts";
+
+const DUEÑO = "0000aaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
+const DEMASIADAS = {
+  jsonrpc: "2.0",
+  id: null,
+  error: { code: -32000, message: "Demasiadas solicitudes. Inténtalo de nuevo más tarde." },
+};
+
+let server: MCPServer | undefined;
+
+async function arrancar(env: Record<string, string>): Promise<MCPServer> {
+  vi.stubEnv("LOCAL_OWNER_ID", DUEÑO);
+  vi.stubEnv("HOST", undefined);
+  for (const [clave, valor] of Object.entries(env)) vi.stubEnv(clave, valor);
+  vi.resetModules();
+  const nuevo = (await import("../../index.ts")).default;
+  nuevo.__primeViews({ "lista-tareas": { kind: "inline", js: "", css: "" } });
+  server = nuevo;
+  return nuevo;
+}
+
+afterEach(async () => {
+  await server?.close();
+  server = undefined;
+  vi.unstubAllEnvs();
+  vi.resetModules();
+});
+
+const listar = (s: MCPServer) =>
+  callModern(s, "tools/call", { name: "listar_tareas", arguments: {} }, "listar_tareas");
+const crear = (s: MCPServer, n: number) =>
+  callModern(
+    s,
+    "tools/call",
+    { name: "crear_tarea", arguments: { titulo: `Tarea ${String(n)}`, prioridad: "media" } },
+    "crear_tarea",
+  );
+
+describe("límite general de peticiones por minuto", () => {
+  it("al superarlo responde 429 con un mensaje genérico y Retry-After", async () => {
+    const s = await arrancar({ RATE_LIMIT_PER_MINUTE: "5" });
+    for (let i = 0; i < 5; i += 1) expect((await listar(s)).status).toBe(200);
+
+    const respuesta = await listar(s);
+
+    expect(respuesta.status).toBe(429);
+    expect(respuesta.message).toEqual(DEMASIADAS);
+    expect(Number(respuesta.headers.get("retry-after"))).toBeGreaterThan(0);
+  });
+
+  // Los recursos del widget y del Inspector se piden con GET (decenas por carga en desarrollo): no gastan
+  // cupo. El trabajo del servidor (MCP) llega por POST.
+  it("las peticiones GET de recursos no gastan cupo", async () => {
+    const s = await arrancar({ RATE_LIMIT_PER_MINUTE: "2" });
+    for (let i = 0; i < 5; i += 1) await send(s, { method: "GET", path: "/favicon.ico" });
+
+    expect((await listar(s)).status).toBe(200);
+    expect((await listar(s)).status).toBe(200);
+    expect((await listar(s)).status).toBe(429);
+  });
+
+  // Avisos A3 (verificador) y R1/R4 (revisión) de la PR B: una página web que manda POST ciegos al
+  // servidor local lleva un Origin ajeno; se rechaza antes de contar, así que no puede agotar el cupo.
+  it("las peticiones rechazadas por Origin no gastan cupo", async () => {
+    const s = await arrancar({ RATE_LIMIT_PER_MINUTE: "2" });
+    for (let i = 0; i < 5; i += 1) {
+      const rechazo = await callModern(
+        s,
+        "tools/call",
+        { name: "listar_tareas", arguments: {} },
+        "listar_tareas",
+        { origin: "http://localhost:4000" },
+      );
+      expect(rechazo.status).toBe(403);
+    }
+
+    expect((await listar(s)).status).toBe(200);
+    expect((await listar(s)).status).toBe(200);
+  });
+
+  it("también se aplica escuchando en un socket real", async () => {
+    const s = await arrancar({ RATE_LIMIT_PER_MINUTE: "3" });
+    const { port } = await s.listen(0);
+    for (let i = 0; i < 3; i += 1) {
+      expect(await postOverSocket("127.0.0.1", port)).toMatchObject({ status: 200 });
+    }
+
+    expect(await postOverSocket("127.0.0.1", port)).toMatchObject({ status: 429 });
+  });
+
+  // mcp-use entrega a la aplicación solo el Request, sin el socket, así que no hay dirección fiable del
+  // cliente: el cupo es común a todo el servidor, también desde otra dirección (riesgo residual, L12).
+  it("el cupo es común a todo el servidor, también desde otra dirección", async () => {
+    const externa = externalIPv4();
+    expect(externa).toBeDefined();
+    const s = await arrancar({ RATE_LIMIT_PER_MINUTE: "2", HOST: "0.0.0.0" });
+    const { port } = await s.listen(0);
+    await postOverSocket("127.0.0.1", port);
+    await postOverSocket("127.0.0.1", port);
+
+    const desdeOtra = await postOverSocket(externa ?? "", port, { host: "localhost" });
+
+    expect(desdeOtra).toMatchObject({ status: 429 });
+  });
+});
+
+describe("límite de escrituras por persona", () => {
+  it("devuelve 429 aunque no se haya alcanzado el límite general, y las lecturas siguen", async () => {
+    const s = await arrancar({ RATE_LIMIT_PER_MINUTE: "100", WRITE_LIMIT_PER_MINUTE: "2" });
+    expect((await crear(s, 1)).status).toBe(200);
+    expect((await crear(s, 2)).status).toBe(200);
+
+    const tercera = await crear(s, 3);
+
+    expect(tercera.status).toBe(429);
+    expect(tercera.message).toEqual(DEMASIADAS);
+    expect((await listar(s)).status).toBe(200);
+  });
+
+  it.each(["completar_tarea", "editar_tarea", "borrar_tarea"])(
+    "%s también cuenta como escritura",
+    async (herramienta) => {
+      const s = await arrancar({ WRITE_LIMIT_PER_MINUTE: "1" });
+      await crear(s, 1);
+
+      const respuesta = await callModern(
+        s,
+        "tools/call",
+        { name: herramienta, arguments: { id: "0000aaaa-bbbb-4ccc-8ddd-ffffffffffff" } },
+        herramienta,
+      );
+
+      expect(respuesta.status).toBe(429);
+    },
+  );
+
+  it("tiene además un tope diario", async () => {
+    const s = await arrancar({ WRITE_LIMIT_PER_MINUTE: "100", WRITE_LIMIT_PER_DAY: "3" });
+    for (let i = 1; i <= 3; i += 1) expect((await crear(s, i)).status).toBe(200);
+
+    expect((await crear(s, 4)).status).toBe(429);
+  });
+
+  it("una escritura rechazada por el límite no crea nada", async () => {
+    const s = await arrancar({ WRITE_LIMIT_PER_MINUTE: "1" });
+    await crear(s, 1);
+    await crear(s, 2);
+
+    const lista = await listar(s);
+    const resultado = lista.message.result as { structuredContent: { total: number } };
+
+    expect(resultado.structuredContent.total).toBe(1);
+  });
+});

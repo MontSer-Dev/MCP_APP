@@ -9,6 +9,8 @@ import { borrarTareaEntrada, borrarTareaSalida } from "../contracts.ts";
 import { ToolFailure, toolError } from "../tool-errors.ts";
 import { claimToolName } from "../tool-registry.ts";
 import type { TaskToolDeps } from "./deps.ts";
+import type { z } from "zod";
+import { audited } from "../audited-tool.ts";
 
 export interface DeleteTaskDeps extends TaskToolDeps {
   readonly permits: DeletePermits;
@@ -38,7 +40,7 @@ export function registerDeleteTask(server: MCPServer, deps: DeleteTaskDeps) {
         openWorldHint: false,
       },
     },
-    async (args) => {
+    audited(deps, "borrar", "borrar_tarea", async (args: z.infer<typeof borrarTareaEntrada>) => {
       try {
         const subject = deps.currentSubject();
         if (args.confirmacion === undefined) {
@@ -62,6 +64,6 @@ export function registerDeleteTask(server: MCPServer, deps: DeleteTaskDeps) {
       } catch (error) {
         return toolError(error);
       }
-    },
+    }),
   );
 }

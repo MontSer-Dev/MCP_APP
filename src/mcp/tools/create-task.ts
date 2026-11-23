@@ -8,6 +8,8 @@ import { toolError } from "../tool-errors.ts";
 import { claimToolName } from "../tool-registry.ts";
 import { AVISO_DE_DATOS, describeTask } from "../untrusted-text.ts";
 import type { TaskToolDeps } from "./deps.ts";
+import type { z } from "zod";
+import { audited } from "../audited-tool.ts";
 
 export function registerCreateTask(server: MCPServer, deps: TaskToolDeps) {
   claimToolName(server, "crear_tarea");
@@ -25,7 +27,7 @@ export function registerCreateTask(server: MCPServer, deps: TaskToolDeps) {
         openWorldHint: false,
       },
     },
-    async (args) => {
+    audited(deps, "crear", "crear_tarea", async (args: z.infer<typeof crearTareaEntrada>) => {
       try {
         const tarea = await deps.taskService.createTask(deps.currentSubject(), {
           title: args.titulo,
@@ -46,6 +48,6 @@ export function registerCreateTask(server: MCPServer, deps: TaskToolDeps) {
       } catch (error) {
         return toolError(error);
       }
-    },
+    }),
   );
 }

@@ -14,7 +14,7 @@ LOCAL_OWNER_ID=0000aaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee LOCAL_DEMO_DATA=true npx mcp
 
 | Parte del comando | Para qué sirve |
 | --- | --- |
-| `LOCAL_OWNER_ID=…` | La identidad del usuario local (decisión D-3). Es un UUID inventado. Sin ella, `listar_tareas` responde «El servidor no está configurado.» |
+| `LOCAL_OWNER_ID=…` | La identidad del usuario local (decisión D-3). Es un UUID inventado. Sin ella, `listar_tareas` responde con el error genérico y una referencia («Ha ocurrido un error. Inténtalo de nuevo más tarde. Referencia: …», Parte 6, C8) |
 | `LOCAL_DEMO_DATA=true` | Carga las 7 tareas ficticias al arrancar. Con cualquier otro valor, el servidor empieza vacío |
 | `--host 0.0.0.0` 
 | Por defecto, `mcp-use dev` solo escucha en el loopback **del contenedor**, y el puerto que Docker publica en Windows no le llega. Con `0.0.0.0` escucha en la red del contenedor; hacia fuera, Docker solo lo publica en `127.0.0.1:3000` de Windows |
