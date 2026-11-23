@@ -1,0 +1,57 @@
+# Parte 7: Autenticación y multiusuario (Etapa 3)
+
+Objetivo: cada petición lleva un token emitido por Keycloak y el servidor sabe quién llama sin manejar contraseñas; cada usuario solo accede a lo suyo. Fuente de verdad: `docs/plan/Plan_MCP_App_V5.md` (sección «Parte 7», refuerzos V3 y V4), `docs/auditoria-mcp-use.md` (H3, AUTH-003), `docs/amenazas.md` (AM-01, AM-02, AM-03, AM-07, AM-16, AM-19).
+Rama: `stacked-to-main` en tres PR: A `parte-07/keycloak` (preparación), B `parte-07/servidor-recurso` (C1–C5), C `parte-07/aislamiento-cierre` (C6–C10). Ejecutor de pruebas: Vitest. Paradas al final de cada PR y en las decisiones bloqueantes (L2); la PR A siempre para con el diff (configuración de seguridad).
+Estado: PR A comprobada en el entorno (L6) y entregada; siguiente, PR B.
+
+## Specs
+
+Los requisitos citan el plan literalmente. Precedencia (del plan): «decisiones V5 > Anexo V4 > Anexo V3 > texto base».
+
+- **S1 — Objetivo (literal).** «cada petición llevará un token emitido por un proveedor de identidad, y el servidor sabrá quién llama sin manejar nunca contraseñas.» «[Recomendación] Para aprender, usaremos Keycloak en Docker en tu equipo».
+- **S2 — Preparación (literal, prompt).** «Preparación (detente al terminar): propón un docker-compose con Keycloak para desarrollo, un realm de prueba, dos usuarios ficticios (pepe y luis) y los scopes tareas:leer y tareas:escribir. Secretos solo en variables de entorno, nunca en el repositorio.»
+- **S3 — Pruebas que guiarán el desarrollo (literal, prompt).**
+  1. «Sin token -> 401 con WWW-Authenticate que apunta a los metadatos del recurso protegido.»
+  2. «Documento de metadatos del recurso protegido correcto.»
+  3. «Abuso: tokens con firma inválida, caducados, de otro emisor o para otro destinatario -> 401. Genera claves de prueba solo para los tests.»
+  4. «Abuso: token con solo tareas:leer no puede escribir.»
+  5. «La identidad sale del campo sub del token; los contratos Zod son estrictos y rechazan campos extra.»
+  6. «Abuso (BOLA): con el token de pepe, ninguna herramienta permite leer o modificar tareas de luis.»
+  7. «Los tokens no aparecen en registros y nunca se reenvían a otros servicios.»
+  8. «Explícame cómo hacer la prueba manual con los dos usuarios.» Texto base: «*Manual*: con dos usuarios de prueba en Keycloak, cada uno ve solo sus tareas.»
+- **S4 — Controles (literal).** «OAuth 2.1 según la especificación de autorización de MCP (suplantación), validación completa del token (tokens robados o de otros servicios), scopes (mínimo privilegio), propietario en cada operación (BOLA), sin reenvío de tokens (diputado confundido).» Etapa 4: «la comprobación de propietario de esta parte se escribe ya como una función de autorización centralizada».
+- **S5 — Criterios de aceptación (literal).** «Las ocho pruebas pasan, incluida la manual.» «Las pruebas de propietario de las Partes 3 y 5 siguen pasando, ahora con identidades reales.» «Ningún secreto del proveedor de identidad está en el repositorio.» «Puedes explicar el flujo de inicio de sesión paso a paso, sin mirar la documentación.» «[V5] Se cumplen los criterios de los refuerzos V3 y V4 de esta parte.» Prompt: «Al terminar, explícame el flujo completo de inicio de sesión con mis palabras: quién habla con quién y qué comprueba cada parte.»
+- **S6 — Refuerzo V4 (literal).** «OAuth 2.1 fuera del chat mediante Keycloak/Entra ID; tokens específicos del recurso MCP y validación criptográfica iss/aud/exp/nbf/scope. Resolver identidad por tupla (issuer, subject) exclusivamente en backend.» «Prohibir token passthrough; comprobar revocación/ventana de permisos; MFA o autenticación reforzada para funciones administrativas; nunca pedir contraseñas, MFA ni JWT por chat.»
+- **S7 — Refuerzo V3 (literal).** «Documentar caducidad y revocación de JWT, revalidación de roles y procedimientos para sesiones activas. Un rol eliminado del proveedor no desaparece automáticamente de un token aún válido.» «Verificar audience, issuer, subject, scope, caducidad y vínculo con el recurso protegido. Probar ataques de token cruzado y revocación antes de una operación sensible.» Criterio: «Una pérdida de permisos se refleja dentro de la ventana de revocación definida y comprobada; las escrituras sensibles fallan en ausencia de autorización actual.»
+- **S8 — Requisitos de la matriz V4 (V4.9: «ALIAS-003, ALIAS-008, AUTH-001, AUTH-002, AUTH-003, AUTH-004, AUTH-005, AUTH-006, AUTH-007, AUTH-008»).**
+- **S9 — Decisiones aprobadas en L2 (supuestos de implementación, no requisitos del plan).**
+  - D-1: proveedor genérico de mcp-use (`oauthCustomProvider` + `createJwtVerifier`) apuntado a Keycloak, con `algorithms: ["RS256"]` explícito (H3: el adaptador de Keycloak no permite fijarlos). Sin dependencias nuevas en el código.
+  - D-2: identidad por (emisor, `sub`) traducida al identificador interno; alta automática en el primer acceso; mapa en memoria hasta la Parte 8 con adaptador PostgreSQL de `identity.identities` probado contra la base de pruebas. Desaparece `LOCAL_OWNER_ID`.
+  - D-3: scopes `tareas:leer` y `tareas:escribir` (no `tasks:*` de la prueba H3).
+  - D-4: tokens de acceso de 5 minutos como ventana de revocación.
+  - D-5: pendientes que se cierran aquí: permiso de borrado ligado a la sesión del token (RP-1 de la Parte 5), cupo por persona para todas las peticiones (Parte 6), documento de caducidad y revocación.
+
+## Tasks
+
+| ID | Specs | Ruta | Tarea | Estado | Commit |
+| --- | --- | --- | --- | --- | --- |
+| P0 | S2 | inline | Keycloak en el compose, realm de prueba, secretos en `.env.keycloak`, cortafuegos | hecho (L5, L6) | `fe9ddb3` |
+| C1 | S3.1 | inline | Sin token: 401 con `WWW-Authenticate` hacia los metadatos | pendiente | — |
+| C2 | S3.2 | inline | Metadatos del recurso protegido | pendiente | — |
+| C3 | S3.3, S6, S7 | inline | Tokens inválidos (firma, caducidad, `nbf`, emisor, destinatario, `alg`) → 401 | pendiente | — |
+| C4 | S3.4 | inline | Solo `tareas:leer` no escribe | pendiente | — |
+| C5 | S3.5, S6 | inline | Identidad de (emisor, `sub`); contratos estrictos | pendiente | — |
+| C6 | S3.6 | inline | BOLA en las cinco herramientas | pendiente | — |
+| C7 | S3.7, S6 | inline | Tokens fuera de los registros y sin reenvío | pendiente | — |
+| C8 | S3.8 | inline | Prueba manual con pepe y luis | pendiente | — |
+| C9 | S7, S9 D-5 | inline | Permiso ligado a la sesión, cupo por persona, caducidad y revocación | pendiente | — |
+| C10 | S5, S8 | inline | Cierre: matriz, Snyk, explicación del flujo | pendiente | — |
+
+## Log
+
+- **L1 (2026-11-23, petición original, literal):** «Sí, propón el plan de la Parte 7».
+- **L2 (2026-11-23, plan aprobado, literal):** «Sí, apruebo el plan, sigue». Incluye las paradas al final de cada PR y las decisiones de S9.
+- **L3 (2026-11-23, Snyk tras la Parte 6):** con `main` en `59b89b3` y sesión iniciada por el responsable, `snyk_code_scan` del proyecto: 0 avisos en `src/` e `index.ts`; 3 de gravedad baja en pruebas de la Parte 1, falsos positivos: «Hardcoded Secret» en `test/characterization/mcp-use/h3-oauth.test.ts:142` (la palabra `"none"` del ataque «alg none»), «HTTP en vez de HTTPS» en el mismo fichero (servidor JWKS de prueba en el loopback) y en `test/characterization/mcp-use/harness.ts:111` (petición por socket al servidor local).
+- **L4 (2026-11-23, P0, preparación):** rama `parte-07/keycloak`. Datos comprobados en fuentes oficiales: Keycloak 26.8.2, publicado el 2026-11-05 (GitHub de Keycloak; 18 días de antigüedad), digest `sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3` (`docker buildx imagetools inspect`); la importación al arrancar admite variables de entorno (`${VAR}`) y se salta si el realm ya existe (`keycloak.org/server/importExport`); la guía MCP de Keycloak usa un mapeador de audiencia por scope con la URL del servidor MCP (`keycloak.org/securing-apps/mcp-authz-server`). Cambios propuestos: servicio `keycloak` en `.devcontainer/docker-compose.yml` (modo desarrollo, puerto 8180 solo en el loopback, base de datos `keycloak`, comprobación de salud, `no-new-privileges`), realm `.devcontainer/keycloak/realm-mcp-app-dev.json` (usuarios `pepe` y `luis` con contraseña por variable, scopes con audiencia `http://localhost:3000/mcp`, cliente público con PKCE S256, tokens de 5 minutos), secretos solo en `.env.keycloak` (nuevo `scripts/dev/generar-env-keycloak.sh`, que copia de `.env` las credenciales de la base de Keycloak; plantilla `.devcontainer/keycloak/env.example`), `.env.keycloak` tapado en `dev`, y cortafuegos con salida solo a `keycloak:8180` (el puerto de gestión 9000, bloqueado y comprobado al arrancar). Validado: JSON del realm, sintaxis de los dos scripts y estructura del compose (falta `.env.keycloak`, que crea el responsable). Sin comprobar hasta arrancar: que el realm importe sin errores (en especial el ámbito `basic` con `oidc-sub-mapper`, que pone `sub` en el token) y que el token lleve `aud` y `scope` como espera mcp-use.
+- **L5 (2026-11-23, aprobación del diff de seguridad, literal):** «Sí, apruebo los cambios, haz el commit y sigue».
+- **L6 (2026-11-23, P0 comprobado en el entorno):** el responsable creó `.env.keycloak` con el script (en PowerShell, `bash` apunta al de WSL; hay que usar `C:\Program Files\Git\bin\bash.exe`) y recreó el entorno. Hizo falta `docker compose ... build firewall` y `up -d --force-recreate firewall dev`: el script del cortafuegos va copiado en la imagen y `up -d` sin `--build` conserva la imagen vieja. Resultados observados: Keycloak 26.8.2 sano; registro «Realm 'mcp-app-dev' imported» e «Import finished successfully», sin errores; cortafuegos «self-check passed». Desde `dev`: JWKS en `http://keycloak:8180/realms/mcp-app-dev/protocol/openid-connect/certs` con una clave `RS256/sig`; documento de descubrimiento con `issuer` `http://localhost:8180/realms/mcp-app-dev`, `jwks_uri` por el nombre interno `keycloak`, scopes `tareas:leer` y `tareas:escribir`, PKCE `S256`; puerto de gestión 9000 inalcanzable (`EHOSTUNREACH`). Pendiente: comprobar que un token real lleva `sub`, `aud` `http://localhost:3000/mcp` y `scope`. Necesita iniciar sesión con pepe o luis, cuyas contraseñas solo conoce el responsable; se comprueba en la PR B, cuando el servidor valide tokens reales.
