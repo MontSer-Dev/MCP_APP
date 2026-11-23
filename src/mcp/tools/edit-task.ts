@@ -2,7 +2,7 @@
 // host respeta visibility ["app"] (H2). Ocultarla es obligación del host; aun así, la autorización de
 // servidor se aplica igual que en cualquier otra escritura (CLAUDE.md: la visibilidad no sustituye a la
 // autorización). Cambia título, descripción, prioridad o fecha límite; el estado, con completar_tarea.
-import type { MCPServer } from "mcp-use";
+import { SCOPE_WRITE, type TaskServer } from "../tool-scopes.ts";
 import { editarTareaEntrada, editarTareaSalida } from "../contracts.ts";
 import { toPublicTask } from "../task-projection.ts";
 import { toolError } from "../tool-errors.ts";
@@ -12,11 +12,12 @@ import type { TaskToolDeps } from "./deps.ts";
 import type { z } from "zod";
 import { audited } from "../audited-tool.ts";
 
-export function registerEditTask(server: MCPServer, deps: TaskToolDeps) {
+export function registerEditTask(server: TaskServer, deps: TaskToolDeps) {
   claimToolName(server, "editar_tarea");
   return server.tool(
     {
       name: "editar_tarea",
+      securitySchemes: [{ type: "oauth2", scopes: [SCOPE_WRITE] }],
       description:
         "Cambia el título, la descripción, la prioridad o la fecha límite de una tarea del usuario.",
       inputSchema: editarTareaEntrada,

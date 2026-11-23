@@ -1,5 +1,7 @@
 import { MCPServer } from "mcp-use";
 
+import { createOAuthProvider } from "./src/auth/oauth-provider.js";
+import { loadAuthConfig } from "./src/config/auth-config.js";
 import { seedDemoTasks } from "./src/config/demo-tasks.js";
 import { localSubject } from "./src/config/local-subject.js";
 import { loadServerConfig } from "./src/config/server-config.js";
@@ -24,12 +26,18 @@ import { createDeletePermits } from "./src/security/delete-permits.js";
 // (Part 7) replaces it with the verified token. Repository: in memory until Part 8 (decision D-2).
 // Part 6 (C1): the HTTP configuration is validated at start-up; an invalid value stops the server here.
 const serverConfig = loadServerConfig(process.env);
+// Part 7 (C1–C4): the server is an OAuth protected resource. Without a valid issuer, keys URL and resource
+// URL it does not start.
+const authConfig = loadAuthConfig(process.env);
 
 // Part 6 (C2): the bind host and port are explicit, even when they match the mcp-use defaults (audit H6).
 const server = new MCPServer({
   ...SERVER_INFO,
   host: serverConfig.host,
   port: serverConfig.port,
+  // Part 7: every request needs a Keycloak access token for this resource (RS256, issuer, expiry,
+  // audience); each tool also requires its scope (tareas:leer or tareas:escribir).
+  oauth: createOAuthProvider(authConfig),
   // mcp-use's own check compares host names only (audit H1); it stays on, and the exact-origin guard
   // below closes its gaps (any port of localhost, any scheme).
   allowedOrigins: serverConfig.allowedOrigins.map((origin) => new URL(origin).hostname),

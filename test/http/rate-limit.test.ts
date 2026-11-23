@@ -2,8 +2,9 @@
 // persona, más estricto que el general, con tope diario; «el límite por persona devuelve 429 aunque no se
 // haya alcanzado el general». Valores por defecto (D-2): 120 peticiones por minuto por cliente, 20
 // escrituras por minuto y 200 al día por persona. Aquí se bajan por entorno para probarlos rápido.
-import type { MCPServer } from "mcp-use";
+import type { TaskServer } from "../../src/mcp/tool-scopes.ts";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { conToken, entornoOAuthDePrueba } from "../auth/protected-server.ts";
 import {
   callModern,
   externalIPv4,
@@ -18,13 +19,14 @@ const DEMASIADAS = {
   error: { code: -32000, message: "Demasiadas solicitudes. Inténtalo de nuevo más tarde." },
 };
 
-let server: MCPServer | undefined;
+let server: TaskServer | undefined;
 
-async function arrancar(env: Record<string, string>): Promise<MCPServer> {
+async function arrancar(env: Record<string, string>): Promise<TaskServer> {
   vi.stubEnv("LOCAL_OWNER_ID", DUEÑO);
   vi.stubEnv("HOST", undefined);
   for (const [clave, valor] of Object.entries(env)) vi.stubEnv(clave, valor);
   vi.resetModules();
+  entornoOAuthDePrueba();
   const nuevo = (await import("../../index.ts")).default;
   nuevo.__primeViews({ "lista-tareas": { kind: "inline", js: "", css: "" } });
   server = nuevo;
@@ -38,14 +40,21 @@ afterEach(async () => {
   vi.resetModules();
 });
 
-const listar = (s: MCPServer) =>
-  callModern(s, "tools/call", { name: "listar_tareas", arguments: {} }, "listar_tareas");
-const crear = (s: MCPServer, n: number) =>
+const listar = (s: TaskServer) =>
+  callModern(
+    s,
+    "tools/call",
+    { name: "listar_tareas", arguments: {} },
+    "listar_tareas",
+    conToken(),
+  );
+const crear = (s: TaskServer, n: number) =>
   callModern(
     s,
     "tools/call",
     { name: "crear_tarea", arguments: { titulo: `Tarea ${String(n)}`, prioridad: "media" } },
     "crear_tarea",
+    conToken(),
   );
 
 describe("límite general de peticiones por minuto", () => {
@@ -81,7 +90,7 @@ describe("límite general de peticiones por minuto", () => {
         "tools/call",
         { name: "listar_tareas", arguments: {} },
         "listar_tareas",
-        { origin: "http://localhost:4000" },
+        { origin: "http://localhost:4000", ...conToken() },
       );
       expect(rechazo.status).toBe(403);
     }
@@ -94,10 +103,10 @@ describe("límite general de peticiones por minuto", () => {
     const s = await arrancar({ RATE_LIMIT_PER_MINUTE: "3" });
     const { port } = await s.listen(0);
     for (let i = 0; i < 3; i += 1) {
-      expect(await postOverSocket("127.0.0.1", port)).toMatchObject({ status: 200 });
+      expect(await postOverSocket("127.0.0.1", port, conToken())).toMatchObject({ status: 200 });
     }
 
-    expect(await postOverSocket("127.0.0.1", port)).toMatchObject({ status: 429 });
+    expect(await postOverSocket("127.0.0.1", port, conToken())).toMatchObject({ status: 429 });
   });
 
   // mcp-use entrega a la aplicación solo el Request, sin el socket, así que no hay dirección fiable del
@@ -107,10 +116,13 @@ describe("límite general de peticiones por minuto", () => {
     expect(externa).toBeDefined();
     const s = await arrancar({ RATE_LIMIT_PER_MINUTE: "2", HOST: "0.0.0.0" });
     const { port } = await s.listen(0);
-    await postOverSocket("127.0.0.1", port);
-    await postOverSocket("127.0.0.1", port);
+    await postOverSocket("127.0.0.1", port, conToken());
+    await postOverSocket("127.0.0.1", port, conToken());
 
-    const desdeOtra = await postOverSocket(externa ?? "", port, { host: "localhost" });
+    const desdeOtra = await postOverSocket(externa ?? "", port, {
+      host: "localhost",
+      ...conToken(),
+    });
 
     expect(desdeOtra).toMatchObject({ status: 429 });
   });
@@ -140,6 +152,7 @@ describe("límite de escrituras por persona", () => {
         "tools/call",
         { name: herramienta, arguments: { id: "0000aaaa-bbbb-4ccc-8ddd-ffffffffffff" } },
         herramienta,
+        conToken(),
       );
 
       expect(respuesta.status).toBe(429);

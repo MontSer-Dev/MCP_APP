@@ -2,7 +2,7 @@
 // texto para el modelo y para clientes sin Apps, y datos estructurados con el contrato público.
 // La identidad sale del contexto del servidor (currentSubject), nunca de los argumentos: la entrada es
 // un objeto estricto que rechaza cualquier campo desconocido.
-import type { MCPServer } from "mcp-use";
+import { SCOPE_READ, type TaskServer } from "../tool-scopes.ts";
 import type { TaskService } from "../../domain/task-service.ts";
 import { listarTareasEntrada, listarTareasSalida } from "../contracts.ts";
 import { toListOutput } from "../task-projection.ts";
@@ -48,11 +48,12 @@ function summary({ tareas, total }: Salida): string {
 
 // Devuelve la referencia de la herramienta: index.ts la exporta para que el widget tenga sus tipos
 // (mcp-env.d.ts registra lo que exporta index.ts).
-export function registerListTasks(server: MCPServer, deps: ListTasksDeps) {
+export function registerListTasks(server: TaskServer, deps: ListTasksDeps) {
   claimToolName(server, "listar_tareas");
   return server.tool(
     {
       name: "listar_tareas",
+      securitySchemes: [{ type: "oauth2", scopes: [SCOPE_READ] }],
       description: "Lista las tareas del usuario, con filtros opcionales por estado y prioridad.",
       inputSchema: listarTareasEntrada,
       outputSchema: listarTareasSalida,

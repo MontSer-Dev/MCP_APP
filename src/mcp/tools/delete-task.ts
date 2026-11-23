@@ -3,7 +3,7 @@
 // no borra nada. Segundo paso, con el permiso: lo gasta y el dominio revalida la autorización antes del
 // borrado lógico. El permiso va solo en los datos estructurados, nunca en el texto: si un host mostrara el
 // texto al modelo, no vería el permiso (riesgo residual D-2). La visibilidad no sustituye a la autorización.
-import type { MCPServer } from "mcp-use";
+import { SCOPE_WRITE, type TaskServer } from "../tool-scopes.ts";
 import type { DeletePermits } from "../../security/delete-permits.ts";
 import { borrarTareaEntrada, borrarTareaSalida } from "../contracts.ts";
 import { ToolFailure, toolError } from "../tool-errors.ts";
@@ -23,11 +23,12 @@ const permisoNoValido = (): ToolFailure =>
     "La confirmación ha caducado o no es válida. Vuelve a intentarlo.",
   );
 
-export function registerDeleteTask(server: MCPServer, deps: DeleteTaskDeps) {
+export function registerDeleteTask(server: TaskServer, deps: DeleteTaskDeps) {
   claimToolName(server, "borrar_tarea");
   return server.tool(
     {
       name: "borrar_tarea",
+      securitySchemes: [{ type: "oauth2", scopes: [SCOPE_WRITE] }],
       description:
         "Borra una tarea del usuario en dos pasos: pide un permiso y lo confirma la persona en la App.",
       inputSchema: borrarTareaEntrada,

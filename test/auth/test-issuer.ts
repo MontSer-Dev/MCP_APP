@@ -21,7 +21,10 @@ export interface EmisorDePrueba {
   cerrar(): Promise<void>;
 }
 
-export async function arrancarEmisor(): Promise<EmisorDePrueba> {
+// `unref`: el servidor JWKS no mantiene vivo el proceso de pruebas (para emisores compartidos que nadie cierra).
+export async function arrancarEmisor(
+  options: { readonly unref?: boolean } = {},
+): Promise<EmisorDePrueba> {
   const rsa = generateKeyPairSync("rsa", { modulusLength: 2048 });
   const extraña = generateKeyPairSync("rsa", { modulusLength: 2048 });
   // Clave EC publicada en el mismo JWKS: un token ES256 firmado con ella es auténtico, pero el servidor
@@ -36,6 +39,7 @@ export async function arrancarEmisor(): Promise<EmisorDePrueba> {
     response.end(JSON.stringify({ keys }));
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  if (options.unref === true) server.unref();
   const address = server.address();
   const port = typeof address === "object" && address ? address.port : 0;
   const issuer = `http://localhost:${String(port)}/realms/prueba`;

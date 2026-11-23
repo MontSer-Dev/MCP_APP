@@ -24,7 +24,13 @@
       "ui/resourceUri": "ui://views/lista-tareas.html",
       "ui": {
         "resourceUri": "ui://views/lista-tareas.html"
-      }
+      },
+      "securitySchemes": [
+        {
+          "type": "oauth2",
+          "scopes": ["tareas:leer"]
+        }
+      ]
     },
     "outputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -109,7 +115,13 @@
       },
       "required": ["tareas", "total"],
       "additionalProperties": false
-    }
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": ["tareas:leer"]
+      }
+    ]
   },
   {
     "name": "crear_tarea",
@@ -220,7 +232,21 @@
       },
       "required": ["tarea"],
       "additionalProperties": false
-    }
+    },
+    "_meta": {
+      "securitySchemes": [
+        {
+          "type": "oauth2",
+          "scopes": ["tareas:escribir"]
+        }
+      ]
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": ["tareas:escribir"]
+      }
+    ]
   },
   {
     "name": "completar_tarea",
@@ -322,7 +348,21 @@
       },
       "required": ["tarea"],
       "additionalProperties": false
-    }
+    },
+    "_meta": {
+      "securitySchemes": [
+        {
+          "type": "oauth2",
+          "scopes": ["tareas:escribir"]
+        }
+      ]
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": ["tareas:escribir"]
+      }
+    ]
   },
   {
     "name": "editar_tarea",
@@ -381,7 +421,13 @@
     "_meta": {
       "ui": {
         "visibility": ["app"]
-      }
+      },
+      "securitySchemes": [
+        {
+          "type": "oauth2",
+          "scopes": ["tareas:escribir"]
+        }
+      ]
     },
     "outputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -457,7 +503,13 @@
       },
       "required": ["tarea"],
       "additionalProperties": false
-    }
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": ["tareas:escribir"]
+      }
+    ]
   },
   {
     "name": "borrar_tarea",
@@ -488,7 +540,13 @@
     "_meta": {
       "ui": {
         "visibility": ["app"]
-      }
+      },
+      "securitySchemes": [
+        {
+          "type": "oauth2",
+          "scopes": ["tareas:escribir"]
+        }
+      ]
     },
     "outputSchema": {
       "type": "object",
@@ -531,6 +589,12 @@
           "additionalProperties": false
         }
       ]
-    }
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": ["tareas:escribir"]
+      }
+    ]
   }
 ]

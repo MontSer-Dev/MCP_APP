@@ -1,16 +1,18 @@
 // Parte 6, C5 (S2.5): «CORS restringido a la lista de orígenes permitidos (configurable por entorno).»
 // Refuerzo V3 (S6): «encabezados apropiados de caché». Y la decisión sobre `legacy` (H5, S8): los clientes
 // 2025-11-25 siguen aceptados porque Claude Desktop entra por mcp-remote@0.16.4, que habla esa versión.
-import type { MCPServer } from "mcp-use";
+import type { TaskServer } from "../../src/mcp/tool-scopes.ts";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { LEGACY_INITIALIZE, send } from "../characterization/mcp-use/harness.ts";
+import { conToken, entornoOAuthDePrueba } from "../auth/protected-server.ts";
 
-let server: MCPServer;
+let server: TaskServer;
 
 beforeAll(async () => {
   vi.stubEnv("ALLOWED_ORIGINS", "https://app.example.com,http://localhost:3000");
   vi.stubEnv("ALLOWED_HOSTS", undefined);
   vi.resetModules();
+  entornoOAuthDePrueba();
   server = (await import("../../index.ts")).default;
   server.__primeViews({ "lista-tareas": { kind: "inline", js: "", css: "" } });
 });
@@ -32,7 +34,11 @@ const LISTAR = JSON.stringify({
   },
 });
 
-const MODERNO = { "mcp-protocol-version": "2026-07-28", "mcp-method": "tools/list" };
+const MODERNO = {
+  "mcp-protocol-version": "2026-07-28",
+  "mcp-method": "tools/list",
+  ...conToken(),
+};
 
 describe("CORS restringido a ALLOWED_ORIGINS", () => {
   it("una petición preliminar de un origen permitido recibe ese origen exacto y sin credenciales", async () => {
@@ -112,13 +118,13 @@ describe("cabeceras de seguridad", () => {
 
 describe("clientes 2025-11-25 (legacy)", () => {
   it("siguen aceptados de forma explícita, porque mcp-remote@0.16.4 habla esa versión", async () => {
-    const respuesta = await send(server, { body: LEGACY_INITIALIZE });
+    const respuesta = await send(server, { body: LEGACY_INITIALIZE, headers: conToken() });
 
     expect(respuesta.status).toBe(200);
   });
 
   it("su respuesta en streaming conserva su política y añade no-store", async () => {
-    const respuesta = await send(server, { body: LEGACY_INITIALIZE });
+    const respuesta = await send(server, { body: LEGACY_INITIALIZE, headers: conToken() });
 
     expect(respuesta.headers.get("cache-control")).toBe("no-cache, no-transform, no-store");
   });

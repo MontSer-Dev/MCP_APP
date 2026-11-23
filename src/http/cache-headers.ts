@@ -8,7 +8,7 @@
 // pasan por aquí (aviso A1 del verificador de la PR A).
 import type { MCPServer } from "mcp-use";
 
-export function registerResponseHeaders(server: MCPServer): void {
+export function registerResponseHeaders<TUser>(server: MCPServer<TUser>): void {
   server.use(async (c, next) => {
     await next();
     const actual = c.res.headers.get("cache-control");

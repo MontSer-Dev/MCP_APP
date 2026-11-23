@@ -1,15 +1,17 @@
 // Parte 6, C2 (S2.2): «En local, escucha solo en 127.0.0.1.» El host y el puerto validados (C1) se escriben
 // de forma explícita en la configuración de MCPServer, que es lo que lee `mcp-use start` cuando no recibe
 // --host ni HOST (auditoría H6; precedencia: argumento, HOST, config.host, 127.0.0.1).
-import type { MCPServer } from "mcp-use";
+import type { TaskServer } from "../src/mcp/tool-scopes.ts";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { conToken, entornoOAuthDePrueba } from "./auth/protected-server.ts";
 import { externalIPv4, postOverSocket } from "./characterization/mcp-use/harness.ts";
 
-let server: MCPServer;
+let server: TaskServer;
 
 beforeAll(async () => {
   vi.stubEnv("HOST", undefined);
   vi.stubEnv("PORT", undefined);
+  entornoOAuthDePrueba();
   vi.resetModules();
   server = (await import("../index.ts")).default;
   server.__primeViews({ "lista-tareas": { kind: "inline", js: "", css: "" } });
@@ -32,7 +34,9 @@ describe("interfaz de escucha del servidor de index.ts", () => {
     expect(externa).toBeDefined();
     const { port } = await server.listen(0);
 
-    expect(await postOverSocket("127.0.0.1", port)).toMatchObject({ status: 200 });
-    expect(await postOverSocket(externa ?? "", port)).toEqual({ error: "ECONNREFUSED" });
+    expect(await postOverSocket("127.0.0.1", port, conToken())).toMatchObject({ status: 200 });
+    expect(await postOverSocket(externa ?? "", port, conToken())).toEqual({
+      error: "ECONNREFUSED",
+    });
   });
 });

@@ -29,7 +29,7 @@ export const WRITE_TOOLS: ReadonlySet<string> = new Set([
 
 type Limited = (decision: RateLimitDecision) => Response | undefined;
 
-export function registerServerRateLimit(server: MCPServer, perMinute: number): void {
+export function registerServerRateLimit<TUser>(server: MCPServer<TUser>, perMinute: number): void {
   const limitador = createRateLimiter({ limit: perMinute, windowMs: MINUTE_MS });
   server.use(async (c, next) => {
     if (SAFE_METHODS.has(c.req.method)) {
@@ -42,8 +42,8 @@ export function registerServerRateLimit(server: MCPServer, perMinute: number): v
   });
 }
 
-export function registerWriteRateLimit(
-  server: MCPServer,
+export function registerWriteRateLimit<TUser>(
+  server: MCPServer<TUser>,
   options: {
     readonly perMinute: number;
     readonly perDay: number;

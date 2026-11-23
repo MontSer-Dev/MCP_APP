@@ -1,16 +1,18 @@
 // Parte 6, C6 (S2.6): «Abuso: [...] cuerpo demasiado grande -> 413.» Límite configurable con MAX_BODY_BYTES
 // (por defecto 64 KB, decisión D-2). Se comprueba la cabecera Content-Length y también el cuerpo enviado
 // por trozos sin ella, que es la forma de saltarse una comprobación que solo mire la cabecera (AM-08).
-import type { MCPServer } from "mcp-use";
+import type { TaskServer } from "../../src/mcp/tool-scopes.ts";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { JSON_HEADERS, send } from "../characterization/mcp-use/harness.ts";
+import { conToken, entornoOAuthDePrueba } from "../auth/protected-server.ts";
 
 const LIMITE = 64 * 1024;
-let server: MCPServer;
+let server: TaskServer;
 
 beforeAll(async () => {
   vi.stubEnv("MAX_BODY_BYTES", undefined);
   vi.resetModules();
+  entornoOAuthDePrueba();
   server = (await import("../../index.ts")).default;
   server.__primeViews({ "lista-tareas": { kind: "inline", js: "", css: "" } });
 });
@@ -20,7 +22,11 @@ afterAll(() => {
   vi.resetModules();
 });
 
-const MODERNO = { "mcp-protocol-version": "2026-07-28", "mcp-method": "tools/list" };
+const MODERNO = {
+  "mcp-protocol-version": "2026-07-28",
+  "mcp-method": "tools/list",
+  ...conToken(),
+};
 
 // Una petición tools/list válida rellenada hasta ocupar exactamente `bytes` bytes.
 function listarDeTamaño(bytes: number): string {

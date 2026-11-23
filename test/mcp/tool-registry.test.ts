@@ -5,6 +5,7 @@ import { MCPServer } from "mcp-use";
 import { describe, expect, it } from "vitest";
 import { createTaskService } from "../../src/domain/task-service.ts";
 import { claimToolName } from "../../src/mcp/tool-registry.ts";
+import { servidorProtegido } from "../auth/protected-server.ts";
 import { registerListTasks } from "../../src/mcp/tools/list-tasks.ts";
 import { InMemoryTaskRepository } from "../../src/persistence/in-memory-task-repository.ts";
 import { ownerOnlyPolicy } from "../../src/security/authorization.ts";
@@ -37,7 +38,7 @@ describe("C0: registro de herramientas sin nombres repetidos", () => {
   });
 
   it("registrar listar_tareas dos veces en el mismo servidor falla", () => {
-    const server = new MCPServer(SERVER_INFO);
+    const server = servidorProtegido();
     registerListTasks(server, deps());
 
     expect(() => registerListTasks(server, deps())).toThrow("Herramienta duplicada: listar_tareas");

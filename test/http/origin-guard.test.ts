@@ -2,15 +2,17 @@
 // H1: `allowedOrigins` de mcp-use compara solo el nombre del host y deja pasar siempre localhost en
 // cualquier puerto, así que un middleware propio compara el origen exacto (esquema, host y puerto) con la
 // lista de ALLOWED_ORIGINS (AM-09). La respuesta es genérica y no repite el origen recibido.
-import type { MCPServer } from "mcp-use";
+import type { TaskServer } from "../../src/mcp/tool-scopes.ts";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { send } from "../characterization/mcp-use/harness.ts";
+import { conToken, entornoOAuthDePrueba } from "../auth/protected-server.ts";
 
-let server: MCPServer;
+let server: TaskServer;
 
 beforeAll(async () => {
   vi.stubEnv("ALLOWED_ORIGINS", undefined);
   vi.resetModules();
+  entornoOAuthDePrueba();
   server = (await import("../../index.ts")).default;
   server.__primeViews({ "lista-tareas": { kind: "inline", js: "", css: "" } });
 });
@@ -36,11 +38,32 @@ function pedir(headers: Record<string, string> = {}, method = "POST") {
   return send(server, {
     method,
     body: LISTAR,
-    headers: { "mcp-protocol-version": "2026-07-28", "mcp-method": "tools/list", ...headers },
+    headers: {
+      "mcp-protocol-version": "2026-07-28",
+      "mcp-method": "tools/list",
+      ...conToken(),
+      ...headers,
+    },
   });
 }
 
 describe("validación de la cabecera Origin", () => {
+  // Parte 7 (L8): mcp-use verifica el token antes de los middlewares de server.use. Sin token, un origen
+  // que solo cierra nuestro guardia recibe 401, no 403: la petición se rechaza igual, antes. Si mcp-use
+  // cambiara ese orden, esta prueba lo avisaría.
+  it("sin token, un origen que solo rechaza nuestro guardia recibe antes el 401 de mcp-use", async () => {
+    const respuesta = await send(server, {
+      body: LISTAR,
+      headers: {
+        "mcp-protocol-version": "2026-07-28",
+        "mcp-method": "tools/list",
+        origin: "http://localhost:4000",
+      },
+    });
+
+    expect(respuesta.status).toBe(401);
+  });
+
   it("sin cabecera Origin se acepta (llamadas entre servidores)", async () => {
     expect((await pedir()).status).toBe(200);
   });

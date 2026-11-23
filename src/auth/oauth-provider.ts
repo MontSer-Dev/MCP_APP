@@ -4,10 +4,11 @@
 // emisor, `iss`, `exp`, `nbf`, que existan `exp` y `sub`, y que el token sea para este recurso (`aud`).
 import { createJwtVerifier, oauthCustomProvider } from "mcp-use/oauth";
 import type { AuthConfig } from "../config/auth-config.ts";
+import { SCOPE_READ, SCOPE_WRITE } from "../mcp/tool-scopes.ts";
 import { toCallerIdentity } from "./caller-identity.ts";
 
-// Scopes de mínimo privilegio (D-3): leer tareas y escribirlas.
-export const TASK_SCOPES = ["tareas:leer", "tareas:escribir"] as const;
+// Scopes de mínimo privilegio (D-3): leer tareas y escribirlas. Cada herramienta declara el suyo.
+const TASK_SCOPES = [SCOPE_READ, SCOPE_WRITE];
 
 // Keycloak publica sus extremos OIDC bajo la URL del realm, que es el emisor.
 function keycloakMetadata(issuer: string) {
@@ -23,7 +24,7 @@ function keycloakMetadata(issuer: string) {
 export function createOAuthProvider(config: AuthConfig) {
   return oauthCustomProvider({
     resource: config.resource,
-    scopesSupported: [...TASK_SCOPES],
+    scopesSupported: TASK_SCOPES,
     createTokenVerifier: (resource) =>
       createJwtVerifier({
         issuer: config.issuer,

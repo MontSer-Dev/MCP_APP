@@ -11,7 +11,10 @@ import { jsonRpcErrorBody } from "./json-rpc-error.js";
 
 const SAFE_METHODS = new Set(["GET", "HEAD"]);
 
-export function registerOriginGuard(server: MCPServer, allowedOrigins: readonly string[]): void {
+export function registerOriginGuard<TUser>(
+  server: MCPServer<TUser>,
+  allowedOrigins: readonly string[],
+): void {
   const permitidos = new Set(allowedOrigins);
   server.use(async (c, next) => {
     const origin = c.req.header("origin");
