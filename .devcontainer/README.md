@@ -13,9 +13,22 @@ Motivo: al conectarse («Reopen in Container»), VS Code instala su servidor den
 Desde la raíz del repositorio, en una terminal de Windows:
 
 1. Crear `.env` (una sola vez): `bash scripts/dev/generar-env.sh` en Git Bash, que pone contraseñas aleatorias y no las muestra. También vale copiar `.env.example` y sustituir cada `CHANGE_ME`.
-2. Construir y arrancar: `docker compose -f .devcontainer/docker-compose.yml up -d --build`
+2. Crear `.env.keycloak` (una sola vez, Parte 7): `bash scripts/dev/generar-env-keycloak.sh` en Git Bash. Copia de `.env` las credenciales de la base de datos de Keycloak y crea contraseñas aleatorias para el administrador y para los usuarios de prueba `pepe` y `luis`, sin mostrarlas. Plantilla: `.devcontainer/keycloak/env.example`.
+3. Construir y arrancar: `docker compose -f .devcontainer/docker-compose.yml up -d --build`
 
-3. Iniciar sesión en Claude Code (una sola vez; queda en el volumen `home`): entra en el contenedor, ejecuta `claude`, abre en el navegador de Windows el enlace que muestra e introduce el código que te da la web. Nadie más debe ver ese código.
+4. Iniciar sesión en Claude Code (una sola vez; queda en el volumen `home`): entra en el contenedor, ejecuta `claude`, abre en el navegador de Windows el enlace que muestra e introduce el código que te da la web. Nadie más debe ver ese código.
+
+## Keycloak (Parte 7)
+
+- **Qué es:** el proveedor de identidad de desarrollo, el servicio `keycloak` (Keycloak 26.8.2, fijado por digest), que usa la base de datos `keycloak` de PostgreSQL.
+- **Dónde está:** solo en el loopback de Windows, en `http://localhost:8180`. La consola de administración es `http://localhost:8180/admin`, con el usuario `admin` y la contraseña de `.env.keycloak`.
+- **Realm `mcp-app-dev`:** se importa en el primer arranque desde `.devcontainer/keycloak/realm-mcp-app-dev.json`. Contiene:
+  - los usuarios ficticios `pepe` y `luis`, con contraseña en `.env.keycloak`;
+  - los scopes `tareas:leer` y `tareas:escribir`, con un mapeador de audiencia `http://localhost:3000/mcp`;
+  - el cliente público `mcp-app-dev-cliente`, que exige PKCE S256;
+  - tokens de acceso de 5 minutos.
+- **Si cambias el fichero del realm:** la importación se salta si el realm ya existe. Hay que borrarlo en la consola, o recrear la base de datos `keycloak`, y reiniciar el servicio.
+- **Cortafuegos:** el contenedor `dev` solo puede abrir `keycloak:8180`, para leer las claves públicas. El puerto de gestión (9000) queda bloqueado. Dentro de `dev`, `.env.keycloak` aparece vacío, como `.env`.
 
 ## Uso diario
 

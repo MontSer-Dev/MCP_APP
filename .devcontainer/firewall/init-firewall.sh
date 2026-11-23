@@ -6,6 +6,7 @@
 # Policy:
 # - Outbound HTTPS only to the approved domains below (IPs kept in the "allowed-domains" ipset).
 # - Outbound TCP 5432 only to the "db" service.
+# - Outbound TCP 8180 only to the "keycloak" service (Part 7): the MCP server reads its signing keys.
 # - DNS: every query is redirected to a local dnsmasq that only answers the approved domains and "db".
 #   Only dnsmasq may reach Docker's embedded DNS, which closes DNS exfiltration to arbitrary domains.
 # - Inbound: only TCP 3000 (mcp-use dev server, published on the host loopback only).
@@ -25,6 +26,8 @@ DNSMASQ_CONF=/etc/dnsmasq-firewall.conf
 DNSMASQ_PID=/run/dnsmasq.pid
 DB_HOST=db
 DB_PORT=5432
+KEYCLOAK_HOST=keycloak
+KEYCLOAK_PORT=8180
 DEV_SERVER_PORT=3000
 READY_FILE=/run/firewall-ready
 
@@ -38,6 +41,8 @@ rm -f "$READY_FILE"
 # 1. Resolve names while Docker's embedded DNS is still reachable.
 db_ip=$(resolve_ipv4 "$DB_HOST" | head -n 1)
 [ -n "$db_ip" ] || fail "cannot resolve $DB_HOST"
+keycloak_ip=$(resolve_ipv4 "$KEYCLOAK_HOST" | head -n 1)
+[ -n "$keycloak_ip" ] || fail "cannot resolve $KEYCLOAK_HOST"
 
 ipset create allowed-domains hash:ip -exist
 ipset flush allowed-domains
@@ -63,6 +68,7 @@ dnsmasq_uid=$(id -u dnsmasq)
   echo "no-hosts"
   echo "no-poll"
   echo "host-record=$DB_HOST,$db_ip"
+  echo "host-record=$KEYCLOAK_HOST,$keycloak_ip"
   for domain in "${ALLOWED_DOMAINS[@]}"; do
     echo "server=/$domain/$DOCKER_DNS"
     echo "ipset=/$domain/allowed-domains"
@@ -97,6 +103,7 @@ iptables -A OUTPUT -d "$DOCKER_DNS" -j REJECT
 iptables -A OUTPUT -o lo -j ACCEPT
 iptables -A OUTPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
 iptables -A OUTPUT -p tcp -d "$db_ip" --dport "$DB_PORT" -j ACCEPT
+iptables -A OUTPUT -p tcp -d "$keycloak_ip" --dport "$KEYCLOAK_PORT" -j ACCEPT
 iptables -A OUTPUT -p tcp --dport 443 -m set --match-set allowed-domains dst -j ACCEPT
 iptables -A OUTPUT -j REJECT --reject-with icmp-admin-prohibited
 
@@ -118,6 +125,8 @@ dnsmasq --conf-file="$DNSMASQ_CONF" || fail "dnsmasq did not start"
 # 7. Self-check. Any failure stops the container, and "dev" never starts.
 can_connect registry.npmjs.org 443 || fail "registry.npmjs.org should be reachable"
 can_connect "$DB_HOST" "$DB_PORT" || fail "$DB_HOST:$DB_PORT should be reachable"
+can_connect "$KEYCLOAK_HOST" "$KEYCLOAK_PORT" || fail "$KEYCLOAK_HOST:$KEYCLOAK_PORT should be reachable"
+if can_connect "$KEYCLOAK_HOST" 9000; then fail "$KEYCLOAK_HOST:9000 (management) should be blocked"; fi
 if getent hosts example.com >/dev/null; then fail "example.com should not resolve"; fi
 if can_connect 1.1.1.1 443; then fail "1.1.1.1:443 should be blocked"; fi
 log "self-check passed"

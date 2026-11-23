@@ -26,7 +26,11 @@ services:
       retries: 3
       start_period: 30s
     depends_on:
-      - db
+      db:
+        condition: service_started
+      # Part 7: the firewall resolves "keycloak" at start-up and its self-check connects to it.
+      keycloak:
+        condition: service_healthy
 
   dev:
     build:
@@ -60,6 +64,8 @@ services:
       - repo-git:/workspace/.git
       # .env is hidden behind an empty file: the agent cannot read the database passwords.
       - ./empty-env:/workspace/.env:ro
+      # Same for the Keycloak secrets (Part 7): admin and test user passwords.
+      - ./empty-env:/workspace/.env.keycloak:ro
       # Home of the node user: Claude Code session, Gentle-AI configuration and Engram memory.
       - home:/home/node
       # Deliberately NOT mounted: /var/run/docker.sock, ~/.ssh, host credentials.
@@ -81,6 +87,48 @@ services:
       # PostgreSQL 18 images keep data under /var/lib/postgresql/18/docker.
       - pgdata:/var/lib/postgresql
       - ./postgres/init:/docker-entrypoint-initdb.d:ro
+
+  keycloak:
+    # Development identity provider (Plan V5, Part 7). Keycloak 26.8.2 (released 2026-11-05),
+    # pinned by digest. Dev mode over plain HTTP, reachable only on the host loopback.
+    image: quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3
+    command:
+      - start-dev
+      # Imports .devcontainer/keycloak/*.json on the first start; skipped once the realm exists.
+      - --import-realm
+      - --http-port=8180
+      # Tokens are issued for the browser-facing URL (the issuer the MCP server checks); the MCP
+      # server fetches the signing keys through the internal name "keycloak".
+      - --hostname=http://localhost:8180
+      - --hostname-backchannel-dynamic=true
+      - --health-enabled=true
+    # Only the Keycloak secrets (scripts/dev/generar-env-keycloak.sh), never the other database
+    # passwords; the realm import reads PEPE_PASSWORD and LUIS_PASSWORD from here.
+    env_file:
+      - ../.env.keycloak
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://db:5432/keycloak
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      # Login page and admin console, published only on the host loopback interface.
+      - "127.0.0.1:8180:8180"
+    volumes:
+      - ./keycloak:/opt/keycloak/data/import:ro
+    healthcheck:
+      # Readiness endpoint on the management port; the image has bash but no curl.
+      test:
+        - CMD
+        - bash
+        - -c
+        - "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+    depends_on:
+      - db
 
 volumes:
   home:
