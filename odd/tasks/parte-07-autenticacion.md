@@ -41,8 +41,8 @@ Los requisitos citan el plan literalmente. Precedencia (del plan): «decisiones 
 | C3 | S3.3, S6, S7 | inline | Tokens inválidos (firma, caducidad, `nbf`, emisor, destinatario, `alg`) → 401 | hecho | `a2cb978` |
 | C4 | S3.4 | inline | Solo `tareas:leer` no escribe | hecho | `eb578b0` |
 | C5 | S3.5, S6 | inline | Identidad de (emisor, `sub`); contratos estrictos | hecho | `541d187` |
-| C6 | S3.6 | inline | BOLA en las cinco herramientas | hecho (L14) | este commit |
-| C7 | S3.7, S6 | inline | Tokens fuera de los registros y sin reenvío | pendiente | — |
+| C6 | S3.6 | inline | BOLA en las cinco herramientas | hecho (L14) | `14fde90` |
+| C7 | S3.7, S6 | inline | Tokens fuera de los registros y sin reenvío | hecho (L15) | este commit |
 | C8 | S3.8 | inline | Prueba manual con pepe y luis | pendiente | — |
 | C9 | S7, S9 D-5 | inline | Permiso ligado a la sesión, cupo por persona, caducidad y revocación | pendiente | — |
 | C10 | S5, S8 | inline | Cierre: matriz, Snyk, explicación del flujo | pendiente | — |
@@ -126,3 +126,13 @@ Los requisitos citan el plan literalmente. Precedencia (del plan): «decisiones 
     - Si el permiso no comprueba el usuario, falla la del permiso robado.
   - **Defecto de la propia prueba, detectado por el control negativo:** a `completar_tarea` le faltaba `estado`, y fallaba por validación en lugar de por autorización. Corregido; cada caso lleva ahora un control positivo (la misma llamada vale para su dueño).
   - **Resultado.** Suite: 728 pruebas; lint y tipos sin errores.
+- **L15 (2026-11-23, C7):**
+  - **Hallazgo en mcp-use 2.12.3.** Con `MCP_USE_OAUTH_DEBUG`, cada token rechazado por credenciales se escribe decodificado en la consola (`header=` y `payload=`: emisor, `aud`, `sub`, scopes; con Keycloak, también nombre de usuario y correo). No escribe la firma. mcp-use activa la depuración con cualquier valor no vacío, incluido `"0"`. Comprobado con una sonda descartable que llamaba al verificador.
+  - **Negativa a arrancar** (RED → GREEN): `loadAuthConfig` solo admite `MCP_USE_OAUTH_DEBUG` ausente o vacía; si no, «El servidor no está configurado: MCP_USE_OAUTH_DEBUG.».
+  - **Prueba de extremo a extremo** `test/auth/token-secrecy.test.ts` contra `index.ts`. Hace cinco llamadas: lectura, escritura, error de herramienta, escritura con solo `tareas:leer` (403) y token con firma ajena (401). Durante ellas captura la consola (incluidos `stdout` y `stderr`), los eventos de auditoría, las respuestas con sus cabeceras y las peticiones de salida (`fetch`). Ni los tokens, ni su contenido, ni su firma, ni el `sub` aparecen. La única salida es la descarga de las claves públicas, sin `Authorization`. La prueba comprueba también que cada canal capturó algo.
+  - **Controles negativos:**
+    - Una herramienta escribe `ctx.auth.accessToken` en la consola: falla.
+    - Sin la negativa y con la depuración activada: falla por el `sub`. La primera versión de la prueba solo buscaba el token y pasaba; este control lo descubrió y la prueba se reforzó.
+    - Una herramienta hace un `fetch` con `Authorization`: falla.
+  - **Incidencia de la sesión.** Un `git restore` en un control negativo deshizo el cambio aún sin commit de `auth-config.ts`. Se rehízo, y los controles posteriores usan copias de seguridad.
+  - **Resultado.** Suite: 733 pruebas; lint y tipos sin errores.

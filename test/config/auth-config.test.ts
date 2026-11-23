@@ -41,4 +41,16 @@ describe("configuración de la autenticación", () => {
     expect(intento).toThrow(`El servidor no está configurado: ${variable}.`);
     expect(intento).not.toThrow(valor);
   });
+
+  // Parte 7, C7 (S3.7): con MCP_USE_OAUTH_DEBUG, mcp-use escribe en la consola el contenido decodificado de
+  // cada token rechazado. mcp-use la activa con cualquier valor no vacío, incluso "0".
+  it.each(["1", "true", "0"])("con MCP_USE_OAUTH_DEBUG=%s no arranca", (valor) => {
+    expect(() => loadAuthConfig({ ...VALIDA, MCP_USE_OAUTH_DEBUG: valor })).toThrow(
+      "El servidor no está configurado: MCP_USE_OAUTH_DEBUG.",
+    );
+  });
+
+  it("con MCP_USE_OAUTH_DEBUG vacía arranca, porque mcp-use no la activa", () => {
+    expect(loadAuthConfig({ ...VALIDA, MCP_USE_OAUTH_DEBUG: "" }).issuer).toBe(VALIDA.OAUTH_ISSUER);
+  });
 });
