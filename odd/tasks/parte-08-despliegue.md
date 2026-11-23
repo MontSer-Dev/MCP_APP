@@ -42,8 +42,8 @@ Los requisitos citan el plan literalmente. Precedencia (del plan): «decisiones 
 | A5 | S8 | inline | Mensajes genéricos en los 401 y 403 | hecho (L7) | `39de424` |
 | A6 | S7, S8 | inline | Cierre de la PR A: matriz, Snyk, verificador, revisión, entrega | hecho (L8–L10) | `b3f704f`, `0bf2314`, este commit |
 | B1 | S2.1, S2.2, S3.1, S4 | inline | Dockerfile multietapa y `.dockerignore` (imagen base: aprobación) | hecho (L11, L12) | `090c746` |
-| B2 | S8 | inline | CSP de producción, `frame-ancestors` y `Content-Disposition` con la imagen real | hecho (L13) | este commit |
-| B3 | S2.3, S3.2, S4 | inline | Trivy en la CI (toca CI: aprobación) | pendiente | — |
+| B2 | S8 | inline | CSP de producción, `frame-ancestors` y `Content-Disposition` con la imagen real | hecho (L13) | `864b42f` |
+| B3 | S2.3, S3.2, S4 | inline | Trivy en la CI (toca CI: aprobación) | hecho (L14) | este commit |
 | B4 | S4 | inline | Cierre de la PR B | pendiente | — |
 | C1 | S2.4, S3.3, S4 | inline | docker-compose de producción con Caddy; HTTP → HTTPS | pendiente | — |
 | C2 | S2.5, S2.6, S3.4 | inline | Configuración de producción validada al arrancar | pendiente | — |
@@ -138,3 +138,15 @@ Previsión: unas 1.800 líneas en total, por encima de 400, así que se entrega 
   - Con la imagen reconstruida, el JS del widget sigue saliendo (200) con la CSP nueva y sin `Content-Disposition`.
   - ASVS (`docs/seguridad/asvs-parte-06.md`): 14.4.2 parcial, 14.4.3 parcial (ampliado), 14.4.7 cumple.
   - Suite: 836 pruebas; lint y tipos sin errores.
+- **L14 (2026-11-23, B3: Trivy en la CI):**
+  - **Análisis previo en local** con Trivy 0.76.2 (imagen del 2026-11-05, 18 días; etiqueta = digest `sha256:8f6bb94…`):
+    - dependencias de Node: 0;
+    - sistema (Debian 13.8): 2 altas en `libssl3t64` 3.5.9 (CVE-2026-107494 y CVE-2026-124709, DoS en QUIC), «affected», sin versión corregida.
+  - **Alcance real:** Node no enlaza la libssl de Debian (`ldd` en la imagen de compilación; el binario de distroless no menciona `libssl.so`), lleva su propio OpenSSL 3.5.9, y el servidor no usa QUIC.
+  - **Decisión del responsable, literal:** «Excepciones con caducidad (Recomendado)». La opción decía: «Apruebas el job de CI. Las 2 CVE van a .trivyignore.yaml con su justificación y fecha de caducidad (30 días), como las excepciones de npm audit: cualquier otra alta o crítica falla, y al caducar la excepción vuelve a fallar si siguen sin parche.»
+  - **RED → GREEN:**
+    - job `image` en `.github/workflows/ci.yml`: construye la imagen, la guarda con `docker save` y la analiza con la imagen oficial de Trivy fijada por digest, sin action de terceros ni socket de Docker, con `--severity HIGH,CRITICAL --exit-code 1 --ignorefile` y sin `--ignore-unfixed`;
+    - `.trivyignore.yaml` con las 2 CVE, justificación y caducidad 2026-12-23;
+    - `test/deploy/trivy-ci.test.ts` fija todo lo anterior;
+    - documentado en `docs/seguridad/excepciones-auditoria.md`.
+  - **Pasos del job reproducidos en local:** con las excepciones, exit 0; sin ellas (control), exit 1 con «Total: 2 (HIGH: 2)».

@@ -105,6 +105,38 @@ jobs:
           .on('connect', () => process.exit(0))
           .on('error', () => process.exit(1))"
 
+  # Part 8 (B3, decision L14): build the production image and scan it with Trivy. Fails on high or
+  # critical vulnerabilities; the only exceptions are the dated ones in .trivyignore.yaml. Trivy runs from
+  # its official image pinned by digest (no third-party action) and reads the image from a file, so it
+  # never gets the Docker socket.
+  image:
+    name: image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build the production image
+        run: docker build --tag mcp-app:ci .
+
+      - name: Save the image to a file
+        run: |
+          mkdir -p "$RUNNER_TEMP/scan"
+          docker save --output "$RUNNER_TEMP/image.tar" mcp-app:ci
+          mv "$RUNNER_TEMP/image.tar" "$RUNNER_TEMP/scan/image.tar"
+          cp .trivyignore.yaml "$RUNNER_TEMP/scan/.trivyignore.yaml"
+
+      - name: Scan the image (Trivy, high and critical)
+        run: >-
+          docker run --rm --network bridge
+          --volume "$RUNNER_TEMP/scan:/scan:ro"
+          aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
+          image --quiet --scanners vuln --severity HIGH,CRITICAL --exit-code 1
+          --ignorefile /scan/.trivyignore.yaml --input /scan/image.tar
+
   semgrep:
     name: semgrep
     runs-on: ubuntu-24.04

@@ -28,3 +28,18 @@ Ninguna.
 1. Comprobar si existe ya una versión corregida (`npm view <paquete> versions`).
 2. Si existe: actualizar la dependencia que la arrastra, con versión exacta y permiso del responsable, y borrar la excepción.
 3. Si no existe: el responsable decide si la renueva por otros 30 días, con su entrada en el log.
+
+## Excepciones del análisis de la imagen con Trivy (Parte 8, B3)
+
+La CI construye la imagen de producción y la analiza con Trivy (job `image`): falla con cualquier vulnerabilidad alta o crítica. Las únicas excepciones están en `.trivyignore.yaml`, con las mismas reglas que las de `npm audit`:
+
+- solo vulnerabilidades sin parche publicado, revisadas a mano;
+- cada una con su justificación (`statement`) y su fecha de caducidad (`expired_at`); al caducar, la CI vuelve a fallar si la vulnerabilidad sigue ahí;
+- añadir, prorrogar o quitar una excepción es un cambio de la CI y requiere la revisión del responsable.
+
+| CVE | Paquete | Por qué se acepta | Caduca |
+|---|---|---|---|
+| CVE-2026-107494 | `libssl3t64` 3.5.9 (Debian 13) | DoS en QUIC, sin parche. Node no enlaza esta libssl (lleva su propio OpenSSL) y el servidor no usa QUIC | 2026-12-23 |
+| CVE-2026-124709 | `libssl3t64` 3.5.9 (Debian 13) | Ídem | 2026-12-23 |
+
+Cuando Debian publique el parche: reconstruir la imagen (la imagen base distroless se actualiza fijando su nuevo digest en el `Dockerfile`), comprobar que Trivy ya no las detecta y quitar las excepciones.
