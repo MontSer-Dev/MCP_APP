@@ -33,14 +33,19 @@ Variables de la Parte 6, todas opcionales. Su validación está en `src/config/s
 
 ## 2. Controles desde Windows (PowerShell)
 
+El cuerpo de la petición va en un fichero. Windows PowerShell 5.1 quita las comillas dobles de un texto al pasárselo a `curl.exe`, y con `-d $cuerpo` el servidor recibe un JSON roto: responde `400 Invalid JSON` a todo, antes de revisar el Origin.
+
 ```
 $cuerpo = '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"prueba","version":"0"}}}'
+$fichero = Join-Path $env:TEMP "cuerpo-prueba-p6.json"
+[IO.File]::WriteAllText($fichero, $cuerpo)
 $cabeceras = @("-H", "Content-Type: application/json", "-H", "Accept: application/json, text/event-stream")
-curl.exe -s -o NUL -w "sin Origin: %{http_code}`n" @cabeceras -d $cuerpo http://127.0.0.1:3000/mcp
-curl.exe -s -o NUL -w "Origin ajeno: %{http_code}`n" @cabeceras -H "Origin: https://evil.example" -d $cuerpo http://127.0.0.1:3000/mcp
-curl.exe -s -o NUL -w "localhost en otro puerto: %{http_code}`n" @cabeceras -H "Origin: http://localhost:4000" -d $cuerpo http://127.0.0.1:3000/mcp
-curl.exe -s -o NUL -w "Host ajeno: %{http_code}`n" @cabeceras -H "Host: evil.example" -d $cuerpo http://127.0.0.1:3000/mcp
-curl.exe -s -D - -o NUL @cabeceras -d $cuerpo http://127.0.0.1:3000/mcp | Select-String "cache-control|nosniff|referrer"
+curl.exe -s -o NUL -w "sin Origin: %{http_code}`n" @cabeceras --data-binary "@$fichero" http://127.0.0.1:3000/mcp
+curl.exe -s -o NUL -w "Origin ajeno: %{http_code}`n" @cabeceras -H "Origin: https://evil.example" --data-binary "@$fichero" http://127.0.0.1:3000/mcp
+curl.exe -s -o NUL -w "localhost en otro puerto: %{http_code}`n" @cabeceras -H "Origin: http://localhost:4000" --data-binary "@$fichero" http://127.0.0.1:3000/mcp
+curl.exe -s -o NUL -w "Host ajeno: %{http_code}`n" @cabeceras -H "Host: evil.example" --data-binary "@$fichero" http://127.0.0.1:3000/mcp
+curl.exe -s -D - -o NUL @cabeceras --data-binary "@$fichero" http://127.0.0.1:3000/mcp | Select-String "cache-control|nosniff|referrer"
+Remove-Item $fichero
 ```
 
 Qué debería pasar:

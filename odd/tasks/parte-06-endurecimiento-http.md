@@ -105,3 +105,9 @@ Los requisitos citan el plan literalmente. Precedencia (del plan): «decisiones 
     - R3-delete-permit-step-audited-as-deletion: el primer paso de borrar, que solo emite el permiso, queda como acción «borrar» igual que el segundo; distinguirlos queda para la Parte 8.
     - R2-correlation-parsed-from-message, R2-duplicated-tool-name-literal, R2-response-headers-module-name, R3-denied-classification-untested y R3-purge-future-test-clock-skew: sugerencias.
   - Entrega de la PR C: `.bundles/parte-06-c.bundle` (rama `parte-06/auditoria-cierre`, apilada sobre la PR B). Falta del cierre (C11): la prueba manual (`docs/ux/prueba-manual-parte-06.md`), la revisión de la lista ASVS por el responsable y Snyk.
+- **L20 (2026-11-23, prueba manual del responsable):**
+  - **Primer intento:** los cuatro casos daban 400, salvo «Host ajeno: 403».
+  - **Causa, reproducida:** Windows PowerShell 5.1 quita las comillas dobles del cuerpo al pasarlo a `curl.exe` con `-d $cuerpo`, y el servidor respondía «Invalid JSON». Hallazgo de paso: mcp-use lee y valida el JSON antes de revisar el Origin, así que con un cuerpo roto contesta 400 incluso con Origin ajeno (no deja pasar nada).
+  - **Guía corregida:** el cuerpo va en un fichero temporal sin BOM, enviado con `--data-binary "@fichero"`.
+  - **Segundo intento** (literal del resultado pegado): «sin Origin: 200», «Origin ajeno: 403», «localhost en otro puerto: 403», «Host ajeno: 403». Cabeceras: `cache-control: no-cache, no-transform, no-store`, `referrer-policy: no-referrer`, `x-content-type-options: nosniff`.
+  - **Claude Desktop** (literal): «Funciona en Claude Desktop: se ven las tareas y puedo crear».
