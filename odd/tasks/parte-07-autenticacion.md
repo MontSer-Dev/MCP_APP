@@ -215,3 +215,11 @@ Los requisitos citan el plan literalmente. Precedencia (del plan): «decisiones 
   - **A1, corregido:** frases de la matriz que exageraban. Los controles negativos de ALIAS-003 y AUTH-008 se comprobaron a mano (L14, L15); el de ALIAS-008 usa un token sintético caducado; en AUTH-006 el bloqueo pasada la ventana no se observó a mano.
   - **Avisos aceptados:** A2, un `sid` inválido ahora da 401 (intencionado, L23); A3, los tokens sin `sid` comparten permisos (documentado; Keycloak siempre trae `sid`, L22); A4, las pruebas de C7 no usan tokens con `sid`. Solo se vigila el `fetch` global, no `node:http` directo.
   - Sondas del verificador en `/tmp/tmp.coe9DCPZd9` del contenedor y en el scratchpad de la sesión; se borran al terminar.
+- **L26 (2026-11-23, C10, S5: el responsable explica el flujo de inicio de sesión):** guiado con preguntas, sin documentación. Respuestas literales:
+  - «Los usuarios deben logarse y solo verán sus tareas. Cada usuario debe logarse y tendrá un tokens diferente al de otros usuarios.»
+  - «Claude Desktop me manda a Keycloak para logarme». Precisado: lo hace `mcp-remote`, que descubre Keycloak por el 401 y los metadatos del recurso protegido.
+  - «La contraseña solo la ve Keycloak, no el servidor»
+  - «mcp-remote escucha en el 3335 y recibe un código». Completado: canje del código con el verificador PKCE por el token de acceso.
+  - «El token de acceso de Keycloak»
+  - «Comprueba firma, emisor, aud, scope y caducidad; identidad del sub»
+  - Criterio de S5 cumplido: quién habla con quién y qué comprueba cada parte.
