@@ -100,3 +100,30 @@ describe("datos ficticios", () => {
     expect(message.result?.content[0]?.text).toBe("Tienes 0 tareas.");
   });
 });
+
+// Parte 8, A3 (L3): PERSISTENCE es obligatoria; los datos de ejemplo solo existen con la memoria, para no
+// sembrar tareas ficticias en una base real ni ignorar la opción en silencio. Valores sintéticos.
+describe("A3: dónde guarda los datos el servidor", () => {
+  const POSTGRES = {
+    PERSISTENCE: "postgres",
+    DB_HOST: "db",
+    DB_PORT: "5432",
+    DB_NAME: "mcp_app_test",
+    APP_DB_USER: "test_app",
+    APP_DB_PASSWORD: "clave-sintetica",
+    IDENTITY_DB_USER: "test_identity",
+    IDENTITY_DB_PASSWORD: "clave-sintetica",
+  };
+
+  it("sin PERSISTENCE no arranca", async () => {
+    await expect(arrancar({ PERSISTENCE: undefined })).rejects.toThrow(
+      "El servidor no está configurado: PERSISTENCE.",
+    );
+  });
+
+  it("con PostgreSQL no admite los datos de ejemplo", async () => {
+    await expect(arrancar({ ...POSTGRES, LOCAL_DEMO_DATA: "true" })).rejects.toThrow(
+      "El servidor no está configurado: LOCAL_DEMO_DATA.",
+    );
+  });
+});

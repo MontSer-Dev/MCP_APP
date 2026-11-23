@@ -1,0 +1,107 @@
+# Parte 8: Contenedores y despliegue
+
+Objetivo: el servidor usa PostgreSQL de verdad, se empaqueta en una imagen mínima y sin privilegios y se publica detrás de un proxy con HTTPS en el equipo local, con copias cifradas y restauración probada. Fuente de verdad: `docs/plan/Plan_MCP_App_V5.md` (sección «Parte 8», refuerzos V3 y V4; bloque D de la instalación).
+Rama: `stacked-to-main` en tres PR: A `parte-08/postgres` (A1–A6), B `parte-08/imagen` (B1–B4), C `parte-08/produccion-local` (C1–C4). La PR D (servidor remoto) queda fuera de esta parte (L2). Ejecutor de pruebas: Vitest. Paradas al final de cada PR y en las decisiones bloqueantes (L2).
+Estado: plan aprobado (L2); PR A lista para entregar en `parte-08/postgres` (L10).
+
+## Specs
+
+Los requisitos citan el plan literalmente. Precedencia (del plan): «decisiones V5 > Anexo V4 > Anexo V3 > texto base».
+
+- **S1 — Objetivo (literal).** «El servidor se empaqueta en una imagen Docker mínima y sin privilegios, y se publica detrás de un proxy con HTTPS, primero en tu equipo y después en un servidor remoto.»
+- **S2 — Tareas y comprobaciones (literal).**
+  1. «Dockerfile multietapa con imagen base de versión fijada, usuario sin privilegios y sistema de ficheros de solo lectura salvo el volumen de datos.»
+  2. «.dockerignore que excluya .env, pruebas, node_modules locales y Git.»
+  3. «Análisis de la imagen con Trivy en CI: falla con vulnerabilidades altas o críticas.»
+  4. «docker-compose de producción: proxy con HTTPS como único puerto expuesto; la aplicación solo accesible desde el proxy.»
+  5. «Secretos por variables de entorno o gestor de secretos, nunca dentro de la imagen.»
+  6. «Configuración de producción: orígenes permitidos, dominio público del servidor y el dominio que Claude calcula para el widget a partir de la URL del servidor.»
+  7. «Copia de seguridad diaria de la base de datos y prueba de restauración.»
+  8. «Servidor remoto: cortafuegos con solo SSH, 80 (únicamente para redirigir a HTTPS y renovar certificados) y 443 abiertos, acceso SSH solo con clave, actualizaciones automáticas de seguridad. Referencia: CIS Benchmarks de Docker y del sistema operativo.» **Fuera de esta parte (L2).**
+- **S3 — Pasos del prompt (literal).** «Pasos (detente al final de cada uno y explícame qué protege): 1. Dockerfile multietapa: imagen base con versión fijada, npm ci, usuario sin privilegios, sistema de ficheros de solo lectura salvo el volumen de datos, healthcheck. Crea .dockerignore. 2. Añade a la CI el análisis de la imagen con Trivy, fallando con vulnerabilidades altas o críticas. 3. docker-compose de producción con Caddy como proxy HTTPS; la aplicación solo accesible desde el proxy. 4. Configuración de producción por variables de entorno: orígenes permitidos, URL pública y lo que requiera Claude para el dominio del widget. Valídala al arrancar. 5. Script de copia de seguridad de PostgreSQL (pg_dump, copias cifradas) y procedimiento de restauración. Demuéstrame que funciona. 6. Lista de comprobación para preparar el servidor remoto (cortafuegos, SSH con clave, actualizaciones automáticas) basada en los CIS Benchmarks, explicada paso a paso.» «No incluyas secretos en ningún fichero. Antes de usar una imagen base, dime cuál y por qué.» El paso 6 queda fuera de esta parte (L2).
+- **S4 — Criterios de aceptación (literal).** «El contenedor se ejecuta como usuario sin privilegios (comprobado con docker inspect).» «Trivy no reporta vulnerabilidades altas ni críticas.» «Solo el proxy es accesible desde fuera; HTTP redirige a HTTPS.» «Has restaurado una copia de seguridad con éxito.» «El servidor remoto responde a Claude web como conector personalizado.» (fuera de esta parte, L2) «[V5] Se cumplen los criterios de los refuerzos V3 y V4 de esta parte.»
+- **S5 — Refuerzo V4 (literal).** «La relación alias-identidad reside en almacén restringido. [V5] Se usa PostgreSQL con roles separados (D6): el rol de base de datos de la aplicación no puede leer la tabla de correspondencias de identidad.» «Cifrado, copias y recuperación mantienen unicidad, no reutilización e integridad de alias; documentar proveedores de host/modelo, regiones y transferencias antes de producción.»
+- **S6 — Refuerzo V3 (literal).** «Crear inventario de procesadores, subprocesadores, rutas de datos al proveedor de IA y almacenamiento/cachés del host; alojar en UE no basta por sí mismo para demostrar ausencia de transferencias internacionales.» «Separar entornos, identidades, claves, backups y telemetría de producción y pruebas. Cifrar datos y copias según riesgo y probar recuperación y borrado.» «No desplegar con datos reales sin revisión de los flujos externos y contratos que correspondan.»
+- **S7 — Requisitos de la matriz V4 (V4.9: «ALIAS-004, ALIAS-007, PRIV-002»).** ALIAS-004 «Tabla de correspondencias restringida — Intentar acceso con credencial operativa y token MCP — 0 lecturas/escrituras indebidas»; ALIAS-007 «Restauración consistente — Restaurar backup y comparar enlaces/alias — 0 reasignaciones; integridad mantenida»; PRIV-002 «Supresión y copias — Ejercicio con datos sintéticos, backups y caché — Resultado según retención publicada» (partes 8/9).
+- **S8 — Pendientes de partes anteriores que se cierran aquí** (supuestos de implementación registrados en sus partes, no requisitos nuevos del plan):
+  - Conectar PostgreSQL: repositorio, traductor de identidad y auditoría en memoria «hasta la Parte 8» (Parte 4 D-2, Parte 6 L17, Parte 7 D-2).
+  - Auditoría (Parte 6, L17 y aviso A2): retirar al rol de la aplicación `DELETE` sobre `app.audit_events` y `EXECUTE` sobre `app.purge_audit_events`.
+  - Mensajes genéricos en los 401 y 403 de mcp-use (Parte 7, aviso 2 del verificador de la PR B).
+  - CSP real con `mcp-use build`/`start`, `frame-ancestors` y `Content-Disposition` (Parte 4 RP-1; ASVS 14.4.2, 14.4.3 y 14.4.7 de la Parte 6); nunca `mcp-use dev` ni `--with-inspector` en producción (Parte 1).
+  - Revisar `trust` de la base de pruebas: no debe existir fuera de desarrollo (Parte 3, RP-1).
+  - Proveedor de alojamiento en la matriz de proveedores: «A decidir en la Parte 8»; con la PR D fuera, se registra como pendiente.
+
+## Tasks
+
+| ID | Specs | Ruta | Tarea | Estado | Commit |
+| --- | --- | --- | --- | --- | --- |
+| A1 | S8 | inline | Configuración de la base por variables de entorno, validada con Zod (un usuario por rol) | hecho (L3) | `d0f7ee8` |
+| A2 | S5, S8 | inline | Comando de migraciones con el rol de migraciones y el de identidad (L4) | hecho (L4) | `8f0b1f7` |
+| A3 | S5, S7 ALIAS-004, S8 | inline | `index.ts` con los adaptadores PostgreSQL de tareas, identidades y auditoría | hecho (L6) | `ff17ab4` |
+| A4 | S8 | inline | Auditoría: sin `DELETE` ni purga para el rol de la aplicación | hecho (L5) | `7153bb5` |
+| A5 | S8 | inline | Mensajes genéricos en los 401 y 403 | hecho (L7) | `39de424` |
+| A6 | S7, S8 | inline | Cierre de la PR A: matriz, Snyk, verificador, revisión, entrega | hecho (L8–L10) | `b3f704f`, `0bf2314`, este commit |
+| B1 | S2.1, S2.2, S3.1, S4 | inline | Dockerfile multietapa y `.dockerignore` (imagen base: aprobación) | pendiente | — |
+| B2 | S8 | inline | CSP de producción, `frame-ancestors` y `Content-Disposition` con la imagen real | pendiente | — |
+| B3 | S2.3, S3.2, S4 | inline | Trivy en la CI (toca CI: aprobación) | pendiente | — |
+| B4 | S4 | inline | Cierre de la PR B | pendiente | — |
+| C1 | S2.4, S3.3, S4 | inline | docker-compose de producción con Caddy; HTTP → HTTPS | pendiente | — |
+| C2 | S2.5, S2.6, S3.4 | inline | Configuración de producción validada al arrancar | pendiente | — |
+| C3 | S2.7, S3.5, S4, S5, S7 ALIAS-007 y PRIV-002 | inline | Copias cifradas y restauración demostrada (herramienta de cifrado: aprobación) | pendiente | — |
+| C4 | S6, S8 | inline | Separación de entornos, inventario de proveedores y cierre de la PR C | pendiente | — |
+
+Previsión: unas 1.800 líneas en total, por encima de 400, así que se entrega en tres PR encadenadas a `main`, como la Parte 7 (L2).
+
+## Log
+
+- **L1 (2026-11-23, petición del responsable, literal):** «Hecho, empieza con el plan de la Parte 8».
+- **L2 (2026-11-23, plan aprobado, literal):** «Apruebo sin la PR D». La pregunta era: «¿Apruebas el plan de la Parte 8 (PR A: PostgreSQL real; PR B: imagen y Trivy; PR C: producción local con Caddy y copias cifradas; PR D: servidor remoto)? La duda principal es la PR D: necesita que contrates un VPS en la UE y un dominio.» La opción decía: «Se hacen A, B y C. El servidor remoto y el criterio de Claude web quedan registrados como pendientes para más adelante (por ejemplo, junto a la Parte 9).»
+  - Antes del plan, un explorador de solo lectura mapeó el plan, las decisiones V5, el prompt maestro V4.10 y los pendientes de las Partes 1 a 7. Comprobación propia: `index.ts` usa todavía los adaptadores en memoria.
+  - Corrección propia: un mensaje anterior llamó a la Parte 8 «PostgreSQL de verdad»; según el plan es «Contenedores y despliegue», y conectar PostgreSQL es un pendiente de partes anteriores (S8).
+  - Paradas: al final de cada PR y en las decisiones bloqueantes. La Parte 8 no está en la lista de paradas por ciclo de CLAUDE.md.
+  - Aprobaciones previstas: `.devcontainer/` (A2), imagen base (B1), CI (B3), herramienta de cifrado (C3). Docker y `docker inspect` los ejecuta el responsable en Windows: el contenedor de desarrollo no tiene acceso a Docker.
+- **L3 (2026-11-23, decisión del responsable, literal):** «Variable explícita (Recomendado)». La opción decía: «PERSISTENCE=postgres|memory, obligatoria y validada con Zod, sin valor por defecto. postgres exige las variables de la base; memory solo para pruebas y demos, y la configuración de producción (C2) la rechaza. Las 14 pruebas siguen rápidas y aisladas; los adaptadores PostgreSQL ya tienen sus pruebas de integración, y se añade una de extremo a extremo con PostgreSQL.»
+  - **A1** (RED → GREEN): `src/config/database-config.ts`, con `loadPersistenceConfig`. `PERSISTENCE` es obligatoria (`memory` o `postgres`). Con `postgres` exige `DB_HOST`, `DB_PORT`, `DB_NAME`, `APP_DB_USER`, `APP_DB_PASSWORD`, `IDENTITY_DB_USER` e `IDENTITY_DB_PASSWORD`, sin valores por defecto, y da una conexión por rol. Valida el nombre de máquina, el puerto (1–65535), los identificadores de PostgreSQL y la longitud de las contraseñas. Los dos usuarios tienen que ser distintos (D6). El error nombra la variable y nunca repite el valor.
+  - 26 pruebas. Control negativo: sin la regla de los usuarios distintos, falla la prueba de D6.
+  - Todavía no lo usa `index.ts` (A3).
+- **L4 (2026-11-23, decisión del responsable sobre A2 y A4, literal):** «Apruebo (Recomendado)». La pregunta era: «¿Apruebas el diseño de A2/A4: sin credenciales de base en el contenedor de desarrollo (PostgreSQL real solo en el compose de producción de la PR C), comando de migraciones aparte, migración 004 que retira DELETE y la ejecución de la purga al rol de la aplicación, y el cambio de una línea en .devcontainer/postgres/init/02-test-database.sql (quitar DELETE de los privilegios por defecto de test_app)?» La opción decía: «Se mantiene el control de la Parte 0 (el agente no tiene credenciales de la base) y la aplicación queda con solo SELECT, INSERT y UPDATE. El cambio de .devcontainer es solo esa línea.»
+  - Hallazgos previos: nadie usa la base de desarrollo `mcp_app`; el borrado de tareas es lógico (`UPDATE`), así que la aplicación no necesita `DELETE`; PostgreSQL da `EXECUTE` sobre las funciones a `PUBLIC` por defecto.
+  - **A2** (RED → GREEN):
+    - `loadMigrationConfig` pide `MIGRATOR_DB_*` e `IDENTITY_DB_*`, que tienen que ser usuarios distintos, y no pide las credenciales de la aplicación.
+    - `migrateAll` aplica `migrations/app` con el rol de migraciones y `migrations/identity` con el de identidad; la segunda ejecución no aplica nada.
+    - `migrate-cli.ts` (`npm run migrate`) muestra qué aplicó. Ante un error da un mensaje genérico con, como mucho, el código de PostgreSQL.
+  - Pruebas: configuración (12 más), integración de `migrateAll` (2) y del comando como proceso (4). Control negativo: si el comando vuelca el mensaje de PostgreSQL, falla la prueba del rol inexistente. Antes, una versión más floja solo probaba «la base no responde», cuyo mensaje no tiene datos; se reforzó.
+- **L5 (2026-11-23, A4: el rol de la aplicación no borra ni purga):** RED → GREEN.
+  - Pruebas nuevas: la aplicación recibe `42501` (permiso denegado) al borrar auditoría, tareas o usuarios y al ejecutar la purga. Una tabla nueva del rol de migraciones no le da `DELETE`. El dueño sigue frenado por el trigger al borrar usuarios (`P0001`). La purga por retención la hace el dueño del esquema.
+  - Migración `migrations/app/004-restrict-app-role.sql`, ejecutada por el dueño del esquema y sin depender del nombre de los roles: retira `DELETE` a todo rol que no sea el dueño, en las tablas existentes y en los privilegios por defecto, y retira a `PUBLIC` el `EXECUTE` de `app.purge_audit_events`.
+  - `.devcontainer/postgres/init/02-test-database.sql`: la línea aprobada en L4 (los privilegios por defecto de `test_app` sin `DELETE`), para las bases nuevas y la CI. Diff mostrado antes del commit.
+  - Suite: 803 pruebas; lint y tipos sin errores.
+- **L6 (2026-11-23, A3: el servidor con PostgreSQL):** RED → GREEN.
+  - `src/persistence/create-persistence.ts`. Con `memory`, los adaptadores en memoria. Con `postgres`, un pool por rol: tareas y auditoría con el de la aplicación, identidades con el de identidad. Los errores de un pool van al registro interno con el rol y el código, nunca el mensaje. Tiempo máximo de conexión: 10 s.
+  - `index.ts` usa `loadPersistenceConfig` y `createPersistence`. Las migraciones no las ejecuta el servidor (`npm run migrate`).
+  - `LOCAL_DEMO_DATA=true` con `postgres` impide arrancar («El servidor no está configurado: LOCAL_DEMO_DATA.»), para no sembrar tareas ficticias en una base real ni ignorar la opción en silencio.
+  - Las pruebas que arrancan `index.ts` reciben `PERSISTENCE=memory` en `entornoOAuthDePrueba`.
+  - Prueba nueva de extremo a extremo (`test/persistence/server-postgres.integration.test.ts`): con PostgreSQL, crear una tarea deja la identidad en `identity.identities`, la tarea en `app.tasks` con ese propietario y la auditoría en `app.audit_events`; otra persona no la ve. Control negativo: con el repositorio en memoria, falla.
+  - Suite: 808 pruebas; lint y tipos sin errores.
+- **L7 (2026-11-23, A5: mensajes genéricos en los 401):** RED → GREEN.
+  - Hallazgo en mcp-use 2.12.3: el 401 y el 403 copian el mensaje del error del verificador en `error_description` y en `WWW-Authenticate`. Los fallos de jose ya salen como «JWT verification failed», con el motivo real en `cause`, pero otros salían concretos («Token audience does not include the protected resource», «Missing or expired exp claim»…).
+  - `createAccessTokenVerifier` envuelve `verifyAccessToken`: un error con código OAuth sale con el texto fijo «Invalid access token» (en ASCII, porque mcp-use sustituye en la cabecera lo que no lo es), en el mismo objeto de error. El motivo concreto va al registro interno (`token_rechazado`, código y motivo, nunca el token). Sin dependencias nuevas.
+  - Pruebas: los 13 tokens inválidos de C3 responden igual en el cuerpo y en la cabecera; el registro interno lleva el motivo («unexpected "iss" claim value») y no el token. La prueba encontró que, sin leer `cause`, el registro solo decía «JWT verification failed»; corregido.
+  - **Residuo aceptado:** lo que mcp-use rechaza después del verificador responde con sus propios textos fijos, sin datos: un `sub` vacío da «Token identity mapping failed» (`mapAuthInfo`), y también «Missing Authorization header» e «Insufficient scope» (403). Unificarlos exigiría importar su clase de error (`@modelcontextprotocol/server`, dependencia indirecta). Queda documentado en una prueba propia y en `docs/caducidad-y-revocacion.md`.
+  - Suite: 809 pruebas; lint y tipos sin errores.
+- **L8 (2026-11-23, A6: cierre de la PR A, primera parte):**
+  - `docs/configuracion.md` (nuevo): todas las variables del servidor, de la persistencia y de las migraciones. La guía de la Parte 7 arranca con `PERSISTENCE=memory`; las de las Partes 4 y 6 ya eran históricas (`LOCAL_OWNER_ID`).
+  - Matriz: ALIAS-004 «Parcial (Parte 8)», con el servidor real contra la base de pruebas; la base de producción local llega en la PR C. ALIAS-006 «Parcial (Partes 6 y 8)», con la auditoría en PostgreSQL y sin borrado para la aplicación.
+  - Snyk Code: 0 hallazgos en `src/`. Cuatro nuevos de severidad baja («contraseñas fijas» sintéticas en `test/config/database-config.test.ts`), corregidos generándolas en cada ejecución; nuevo análisis de `test/config`: 0. Siguen los cuatro de pruebas anteriores, ya aceptados en la Parte 7.
+- **L9 (2026-11-23, A6: verificador independiente de la PR A):** revisó `main..b3f704f` con sondas sobre la base de pruebas (dentro de transacciones deshechas). **Sin bloqueos**: puntos 1, 2, 4, 5, 7 y 8 cumplidos; 3 y 6, con avisos. Confirmó que el rol de la aplicación no tiene `DELETE`, `TRUNCATE` ni la purga, y reprodujo el control negativo de L6.
+  - **Corregidos en una sola tanda** (RED → GREEN):
+    - **ADV-3** (anterior a la PR, pero en el centro de A4): el rol de la aplicación podía insertar y actualizar en `app.schema_migrations`, y con eso marcar como aplicada una migración futura y saltársela. Migración `005-restrict-app-role-more.sql`: solo el dueño escribe en esa tabla.
+    - **ADV-2:** la 005 también retira `TRUNCATE` y limpia los privilegios por defecto concedidos a `PUBLIC`, que la 004 se saltaba.
+    - **ADV-1:** la CI crea la base ya limpia, así que la limpieza de la 004 no se ejercitaba nunca. Prueba nueva: ensucia los permisos dentro de una transacción que se deshace, ejecuta la 004 y la 005 y comprueba que no queda nada. Control negativo: si la 005 vuelve a saltarse `PUBLIC`, falla.
+    - **ADV-6:** el comando de migraciones atiende los errores de sus pools con un mensaje genérico.
+    - **Docs:** `LOCAL_DEMO_DATA` no se valida con Zod (se aclara en `docs/configuracion.md`), y faltaba un punto en la fila ALIAS-006.
+    - **Precisión sobre L7:** de los textos fijos residuales de mcp-use, solo el del `sub` vacío lo fija una prueba; «Missing Authorization header» e «Insufficient scope» se citan por lectura del código.
+  - **Aceptados:** ADV-4, `LOCAL_DEMO_DATA=1` se ignora con PostgreSQL, igual que ya pasaba con memoria; ADV-5, un token rechazado puede dejar hasta tres líneas `token_rechazado` por petición, con el volumen limitado por los cupos.
+- **L10 (2026-11-23, A6: revisión de Gentle-AI y entrega de la PR A):** evaluación de riesgo alto (25 ficheros, 1127 líneas; autenticación en `src/auth/oauth-provider.ts`). El responsable eligió «Revisar este cambio». Lineage `review-b39569b3d0ae9ca5`, lentes risk, resilience y reliability, después de las correcciones de L9 → `approved` → `acknowledge-approved` → `acknowledged`.
+  - La revisión dejó avisos no bloqueantes («advisory findings»). Error propio: la salida se recortó al mostrarla y no se conservaron enteros; Gentle-AI no ofrece un comando para volver a leerlos. No impiden la aprobación.
+  - Entrega: bundle `.bundles/parte-08-a.bundle` (`main..parte-08/postgres`). El push y la PR los hace el responsable.

@@ -2,7 +2,7 @@
 // y señala sus metadatos; los metadatos nombran al emisor; y cualquier token que no sea auténtico, vigente,
 // del emisor configurado, para este recurso y firmado con RS256 recibe 401. Claves y datos, sintéticos.
 import { MCPServer } from "mcp-use";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createOAuthProvider } from "../../src/auth/oauth-provider.ts";
 import { callModern, send, SERVER_INFO } from "../characterization/mcp-use/harness.ts";
 import { arrancarEmisor, type EmisorDePrueba, METADATOS, RECURSO } from "./test-issuer.ts";
@@ -96,12 +96,59 @@ describe("C3: validación completa del token", () => {
     ["HS256 con la clave pública", () => emisor.firmar(emisor.datos(), "hs256-con-clave-publica")],
     ["ES256 auténtico (algoritmo no permitido)", () => emisor.firmar(emisor.datos(), "es256")],
     ["sin sub", () => emisor.firmar(emisor.datos({ sub: undefined }))],
-    ["con sub vacío", () => emisor.firmar(emisor.datos({ sub: "" }))],
     ["que no es un JWT", () => "no-es-un-token"],
   ])("rechaza un token %s con 401", async (_caso, token) => {
     const respuesta = await llamarPing(token());
 
     expect(respuesta.status).toBe(401);
-    expect(respuesta.message).toMatchObject({ error: "invalid_token" });
+    // Parte 8, A5 (aviso 2 del verificador de la PR B): el mismo mensaje genérico para todos los motivos,
+    // en el cuerpo y en WWW-Authenticate. El motivo concreto queda solo en el registro interno.
+    expect(respuesta.message).toEqual({
+      error: "invalid_token",
+      error_description: "Invalid access token",
+    });
+    expect(respuesta.headers.get("www-authenticate")).toContain(
+      'error="invalid_token", error_description="Invalid access token"',
+    );
+  });
+
+  // Residuo conocido (Parte 8, A5): un sub vacío pasa el verificador (jose solo exige que exista) y lo
+  // rechaza después mcp-use al traducir la identidad (mapAuthInfo, validación Zod de C5), con su propio
+  // mensaje fijo. Unificarlo exigiría importar su clase de error (dependencia indirecta). El mensaje es
+  // constante y no contiene datos del token.
+  it("rechaza un token con sub vacío con 401 y un mensaje fijo, sin datos del token", async () => {
+    const token = emisor.firmar(emisor.datos({ sub: "" }));
+
+    const respuesta = await llamarPing(token);
+
+    expect(respuesta.status).toBe(401);
+    expect(respuesta.message).toEqual({
+      error: "invalid_token",
+      error_description: "Token identity mapping failed",
+    });
+  });
+});
+
+// Parte 8, A5: el motivo concreto del rechazo va al registro interno (salida de errores), sin el token.
+describe("A5: motivo del rechazo en el registro interno", () => {
+  it("registra el motivo de un token de otro emisor y nunca el token", async () => {
+    const escrito: string[] = [];
+    const espia = vi.spyOn(process.stderr, "write").mockImplementation((trozo) => {
+      escrito.push(String(trozo));
+      return true;
+    });
+    const token = emisor.firmar(emisor.datos({ iss: "http://localhost:1/realms/x" }));
+    try {
+      await llamarPing(token);
+    } finally {
+      espia.mockRestore();
+    }
+
+    const registro = escrito.join("");
+    expect(registro).toContain('"evento":"token_rechazado"');
+    expect(registro).toContain('"codigo":"invalid_token"');
+    expect(registro).toContain('"motivo":"unexpected \\"iss\\" claim value"');
+    expect(registro).not.toContain(token);
+    expect(registro).not.toContain(token.split(".")[1]);
   });
 });
