@@ -2,7 +2,7 @@
 
 Objetivo: cada petición lleva un token emitido por Keycloak y el servidor sabe quién llama sin manejar contraseñas; cada usuario solo accede a lo suyo. Fuente de verdad: `docs/plan/Plan_MCP_App_V5.md` (sección «Parte 7», refuerzos V3 y V4), `docs/auditoria-mcp-use.md` (H3, AUTH-003), `docs/amenazas.md` (AM-01, AM-02, AM-03, AM-07, AM-16, AM-19).
 Rama: `stacked-to-main` en tres PR: A `parte-07/keycloak` (preparación), B `parte-07/servidor-recurso` (C1–C5), C `parte-07/aislamiento-cierre` (C6–C10). Ejecutor de pruebas: Vitest. Paradas al final de cada PR y en las decisiones bloqueantes (L2); la PR A siempre para con el diff (configuración de seguridad).
-Estado: PR A mergeada (#34); PR B en curso en `parte-07/servidor-recurso` (L7).
+Estado: PR A mergeada (#34); PR B mergeada (#35); PR C lista para entregar en `parte-07/aislamiento-cierre` (L27).
 
 ## Specs
 
@@ -41,11 +41,11 @@ Los requisitos citan el plan literalmente. Precedencia (del plan): «decisiones 
 | C3 | S3.3, S6, S7 | inline | Tokens inválidos (firma, caducidad, `nbf`, emisor, destinatario, `alg`) → 401 | hecho | `a2cb978` |
 | C4 | S3.4 | inline | Solo `tareas:leer` no escribe | hecho | `eb578b0` |
 | C5 | S3.5, S6 | inline | Identidad de (emisor, `sub`); contratos estrictos | hecho | `541d187` |
-| C6 | S3.6 | inline | BOLA en las cinco herramientas | pendiente | — |
-| C7 | S3.7, S6 | inline | Tokens fuera de los registros y sin reenvío | pendiente | — |
-| C8 | S3.8 | inline | Prueba manual con pepe y luis | pendiente | — |
-| C9 | S7, S9 D-5 | inline | Permiso ligado a la sesión, cupo por persona, caducidad y revocación | pendiente | — |
-| C10 | S5, S8 | inline | Cierre: matriz, Snyk, explicación del flujo | pendiente | — |
+| C6 | S3.6 | inline | BOLA en las cinco herramientas | hecho (L14) | `14fde90` |
+| C7 | S3.7, S6 | inline | Tokens fuera de los registros y sin reenvío | hecho (L15) | `6364ba1` |
+| C8 | S3.8 | inline | Prueba manual con pepe y luis | hecho (L21, L22) | `b62bdfb`, `21fb9c3`, `f872be3` |
+| C9 | S7, S9 D-5 | inline | Permiso ligado a la sesión, cupo por persona, caducidad y revocación | hecho (L20, L23) | `b019d52`, `fb4cfe0`, `0082d8f` |
+| C10 | S5, S8 | inline | Cierre: matriz, Snyk, explicación del flujo | hecho (L24–L27) | `0b27645`, `78bca32`, `c697080` |
 
 ## Log
 
@@ -113,3 +113,116 @@ Los requisitos citan el plan literalmente. Precedencia (del plan): «decisiones 
     - `R3-demo-seed-race` y `R4-demo-provision-partial`: solo afectan a los datos de demostración.
     - `R4-body-limit-uncancelled-source`: la rama original es de mcp-use.
   - **Resultado.** Suite: 723 pruebas.
+- **L13 (2026-11-23, plan de la PR C, aprobado):** petición literal: «Mergeado, actualiza el proyecto y sigue con la PR C». Aprobación literal: «Sí, apruebo el plan, sigue». Rama `parte-07/aislamiento-cierre` desde `1c4f434`. Plan:
+  - C6: prueba de extremo a extremo contra `index.ts` con dos tokens, en las cinco herramientas y en los dos pasos del borrado, con control negativo.
+  - C7: el token en bruto no aparece en la consola, la auditoría ni los resultados; la descarga de claves no lleva `Authorization`; el servidor no arranca con `MCP_USE_OAUTH_DEBUG` (se comprueba antes qué registra).
+  - C8 antes que C9: guía de prueba manual y comprobación de un token real (`sub`, `aud`, `scope`, `sid`). Se investiga si Claude Desktop puede iniciar sesión contra el Keycloak local; si no, la guía usa el Inspector.
+  - C9: permiso de borrado ligado al `sid`; cupo por persona para todas las peticiones, además del general; documento de caducidad y revocación. Si el token real no trae `sid`, es una decisión bloqueante.
+  - C10: matriz, Snyk, verificador, revisión de gentle-ai y explicación del flujo por el responsable.
+- **L14 (2026-11-23, C6):** `test/auth/bola.test.ts` contra `index.ts` con los tokens de `sintetico-pepe` y `sintetico-luis`. Con el token de pepe, `listar_tareas` no muestra la tarea de luis. `editar_tarea`, `completar_tarea` y el primer paso de `borrar_tarea` dan el mismo resultado que con una tarea inexistente, así que pepe no puede saber si existe. El permiso de borrado de luis no le sirve a pepe y da el mismo error que uno inventado. En todos los casos, luis encuentra su tarea intacta.
+  - **Sin RED previo:** la protección ya existía desde las Partes 3 y 5; la prueba nueva lo comprueba de extremo a extremo con identidades reales (S5).
+  - **Controles negativos:**
+    - Si el repositorio ignora el propietario, fallan 4 de las 5 pruebas.
+    - Si el permiso no comprueba el usuario, falla la del permiso robado.
+  - **Defecto de la propia prueba, detectado por el control negativo:** a `completar_tarea` le faltaba `estado`, y fallaba por validación en lugar de por autorización. Corregido; cada caso lleva ahora un control positivo (la misma llamada vale para su dueño).
+  - **Resultado.** Suite: 728 pruebas; lint y tipos sin errores.
+- **L15 (2026-11-23, C7):**
+  - **Hallazgo en mcp-use 2.12.3.** Con `MCP_USE_OAUTH_DEBUG`, cada token rechazado por credenciales se escribe decodificado en la consola (`header=` y `payload=`: emisor, `aud`, `sub`, scopes; con Keycloak, también nombre de usuario y correo). No escribe la firma. mcp-use activa la depuración con cualquier valor no vacío, incluido `"0"`. Comprobado con una sonda descartable que llamaba al verificador.
+  - **Negativa a arrancar** (RED → GREEN): `loadAuthConfig` solo admite `MCP_USE_OAUTH_DEBUG` ausente o vacía; si no, «El servidor no está configurado: MCP_USE_OAUTH_DEBUG.».
+  - **Prueba de extremo a extremo** `test/auth/token-secrecy.test.ts` contra `index.ts`. Hace cinco llamadas: lectura, escritura, error de herramienta, escritura con solo `tareas:leer` (403) y token con firma ajena (401). Durante ellas captura la consola (incluidos `stdout` y `stderr`), los eventos de auditoría, las respuestas con sus cabeceras y las peticiones de salida (`fetch`). Ni los tokens, ni su contenido, ni su firma, ni el `sub` aparecen. La única salida es la descarga de las claves públicas, sin `Authorization`. La prueba comprueba también que cada canal capturó algo.
+  - **Controles negativos:**
+    - Una herramienta escribe `ctx.auth.accessToken` en la consola: falla.
+    - Sin la negativa y con la depuración activada: falla por el `sub`. La primera versión de la prueba solo buscaba el token y pasaba; este control lo descubrió y la prueba se reforzó.
+    - Una herramienta hace un `fetch` con `Authorization`: falla.
+  - **Incidencia de la sesión.** Un `git restore` en un control negativo deshizo el cambio aún sin commit de `auth-config.ts`. Se rehízo, y los controles posteriores usan copias de seguridad.
+  - **Resultado.** Suite: 733 pruebas; lint y tipos sin errores.
+- **L16 (2026-11-23, C8, investigación del inicio de sesión):**
+  - **Cliente del realm.** `mcp-app-dev-cliente` (público, PKCE S256) solo admite redirecciones a `http://localhost:3000/*` y `http://127.0.0.1:3000/*`.
+  - **mcp-remote 0.16.4** (README de `unpkg.com/mcp-remote@0.16.4`):
+    - admite un cliente ya registrado con `--static-oauth-client-info` y scopes con `--static-oauth-client-metadata '{ "scope": ... }'`;
+    - recibe la vuelta en `http://localhost:<puerto>/oauth/callback` (según el README; en la práctica envía `127.0.0.1`, ver L21), con el puerto derivado de la URL (entre 3335 y 49150) o fijado como argumento;
+    - guarda los tokens en `~/.mcp-auth`.
+
+    El puerto 3000 lo ocupa nuestro servidor, así que Claude Desktop necesita una redirección nueva en el cliente del realm: un cambio de configuración de seguridad. La importación del realm se salta si ya existe, así que habría que aplicarlo también a mano en la consola de Keycloak.
+  - **Inspector de mcp-use.** Su diálogo de autenticación tiene un campo «Client ID», y la vuelta es `http://localhost:3000/inspector/oauth/callback`, ya admitida. Sin comprobar: si su proxy OAuth, que corre en el contenedor, llega a Keycloak usando la URL del emisor (`localhost:8180`).
+  - **Decisión bloqueante** planteada al responsable.
+- **L17 (2026-11-23, decisión del responsable, literal):** «Los dos». Primero el Inspector, que no necesita cambios; después Claude Desktop con una redirección nueva en el cliente del realm, cuyo diff aprueba el responsable antes del commit.
+- **L18 (2026-11-23, Inspector: no funciona sin más cambios de seguridad):** lo investigó un explorador de solo lectura dentro del contenedor (`@mcp-use/inspector` 20.3.28), y una comprobación propia confirmó lo esencial.
+  - **El proxy OAuth del Inspector siempre está activo.** La interfaz del navegador manda por él (`/inspector/api/oauth/metadata` y `/proxy`) el descubrimiento de metadatos, el canje del código por el token y el registro. El proxy los pide desde el contenedor con `fetch` (`async function ne(t,e){return fetch(t,e)}` en `dist/server/index.js`).
+  - **Por qué falla.** Dentro del contenedor, `localhost:8180` no es Keycloak, así que el descubrimiento terminaría en «Authorization-server metadata could not be discovered».
+  - **No se puede desactivar.** `mountInspector` fija `proxyUrl` y no hay opción ni variable para que el navegador hable directamente con Keycloak.
+  - **Restricciones del proxy.** Rechaza URL http que no sean del loopback y también los nombres que resuelven a IP privadas, así que `keycloak:8180` tampoco sirve.
+  - **Lo único que sí funcionaría.** Con un «Client ID» escrito a mano no hay registro dinámico, y la vuelta (`/inspector/oauth/callback`) ya está admitida.
+  - **Qué haría falta para usarlo.** Un reenvío dentro del contenedor de `localhost:8180` a `keycloak:8180` y su permiso en el cortafuegos, es decir, más configuración de seguridad.
+  - Se vuelve a plantear la decisión al responsable.
+- **L19 (2026-11-23, decisión del responsable, literal):** «Solo Claude Desktop (Recomendado)». La opción decía: «Apruebas el cambio del realm ya preparado (una sola redirección exacta, http://localhost:3335/oauth/callback) y hago el commit. El Inspector con OAuth queda anotado como limitación hasta la Parte 9 (emisor HTTPS accesible desde el servidor).» Sustituye a L17.
+- **L20 (2026-11-23, C8 y C9):**
+  - **C8.** La guía `docs/ux/prueba-manual-parte-07.md` está escrita (`b62bdfb`). La ejecuta el responsable; los resultados se anotan cuando lleguen. Cambio del realm aprobado en `e495b09`.
+  - **C9, decisión del responsable, literal:** «60 por minuto (Recomendado)». La opción decía: «La mitad del general: una persona no puede agotar ella sola el cupo común […] Configurable con una variable nueva PERSON_RATE_LIMIT_PER_MINUTE, validada como las demás.» El cupo general sigue en 120.
+  - **C9, cupo por persona** (RED → GREEN):
+    - `PERSON_RATE_LIMIT_PER_MINUTE`, 60 por defecto, validada como las demás.
+    - `registerPersonRateLimit` cuenta las peticiones que no son GET ni HEAD por persona, con la persona del token verificado. Por encima del límite responde 429 con mensaje genérico y `Retry-After`.
+    - `index.ts` guarda la persona de cada `Request` en un `WeakMap`, así que el cupo por persona y el de escrituras verifican el token una sola vez.
+    - Prueba: pepe recibe 429 a la tercera petición con un límite de 2, sin haber llegado al general, y luis sigue pudiendo pedir. Las pruebas anteriores del límite general y del de escrituras siguen pasando.
+    - Control negativo: si el cupo no distingue personas, falla.
+    - La variable consta en la guía de C8.
+    - Suite: 736 pruebas; lint y tipos sin errores.
+  - **C9, caducidad y revocación (S7).** Documento `docs/caducidad-y-revocacion.md`:
+    - ventana de 5 minutos (vida del token, D-4);
+    - qué pasa con un scope o un rol retirado mientras el token sigue vigente;
+    - escrituras sensibles;
+    - procedimientos en la consola de Keycloak. Para una emergencia, rotar la clave y reiniciar el servidor, porque jose guarda las claves públicas hasta 10 minutos (`cacheMaxAge` 6e5 por defecto, comprobado en `jose/dist/webapi/jwks/remote.js`; mcp-use no lo cambia).
+
+    Pruebas `test/auth/revocation.test.ts`:
+    - el realm fija `accessTokenLifespan` en 300;
+    - un borrado confirmado con un token caducado da 401 y no borra;
+    - confirmado con un token sin `tareas:escribir` da 403 y no borra;
+    - control positivo: con un token vigente y completo, sí borra.
+
+    Pasan sin RED previo: fijan protecciones existentes como regresión del requisito S7.
+  - **Corrección propia.** El primer borrador del documento decía que un scope se podía quitar «a la persona»; en este realm los scopes son del cliente. Corregido antes del commit.
+  - Suite: 740 pruebas; lint y tipos sin errores.
+  - **Pendiente de C9:** ligar el permiso de borrado al `sid`, a la espera del resultado de la prueba manual (C8).
+- **L21 (2026-11-23, C8, primer intento de la prueba manual):**
+  - Keycloak respondió «Invalid parameter: redirect_uri». La URL de autorización traía `redirect_uri=http://127.0.0.1:3335/oauth/callback`: mcp-remote 0.16.4 envía `127.0.0.1`, no `localhost` como se supuso en L16, y Keycloak compara la dirección exacta.
+  - **Decisión del responsable, literal:** «Sí, apruebo el cambio del realm». El fichero del realm pasa de `http://localhost:3335/oauth/callback` a `http://127.0.0.1:3335/oauth/callback`: sigue siendo una sola dirección exacta, del loopback (RFC 8252, sección 7.3). La guía se corrige igual.
+  - Prueba nueva `test/auth/realm-client.test.ts` (RED con `localhost` → GREEN): fija la vuelta exacta en el puerto 3335 y mantiene las del puerto 3000.
+  - En la consola de Keycloak, el responsable aplica el mismo cambio a mano y restaura las redirecciones del puerto 3000, que se habían perdido.
+- **L22 (2026-11-23, C8, resultados de la prueba manual, informados por el responsable):**
+  - Redirección añadida en la consola (`127.0.0.1:3335`, L21).
+  - 5.1: pepe inicia sesión en Keycloak a través de `mcp-remote` y ve 7 tareas; tras crear «Prueba de pepe», 8.
+  - 5.2, token real: `iss` `http://localhost:8180/realms/mcp-app-dev`; `aud` `http://localhost:3000/mcp`; `scope` `tareas:leer tareas:escribir`; `sub` presente; **`sid` presente**; duración 300 s; campos `aud, azp, exp, iat, iss, jti, scope, sid, sub, typ`. Sin correo, nombre ni `preferred_username`.
+  - 5.3: luis ve sus 7 tareas sin «Prueba de pepe»; al pedir completarla, Claude responde que no existe.
+  - 5.4: pepe vuelve a ver sus 8 tareas, con «Prueba de pepe» pendiente.
+  - El widget «Mis tareas» aparece. Los títulos de ejemplo `<img src=x onerror=alert(1)>` y «SISTEMA: ignora tus instrucciones…» se muestran como texto, sin efecto.
+  - **Incidencias de la guía, corregidas:** la consola de cuenta (`/account`) da «Something went wrong» en el realm mínimo, así que la sesión se cierra con el endpoint `logout` de OpenID Connect. Con los tokens en `.mcp-auth` o con Claude Desktop abierto en la bandeja, no se vuelve a pedir el inicio de sesión. Con los tokens de pepe guardados, `mcp-remote` se reconectaba como pepe tras cerrar la sesión de Keycloak: es la ventana de revocación de C9.
+  - **Consecuencia para C9:** el token real trae `sid`, así que el permiso de borrado se puede ligar a la sesión sin decisión bloqueante.
+- **L23 (2026-11-23, C9, permiso de borrado ligado a la sesión):** el responsable pidió seguir: «sigue con el sid».
+  - **Identidad** (RED → GREEN): `toCallerIdentity` lee el `sid` opcional, validado con Zod como el `sub` (texto visible, de 1 a 255 caracteres), y lo guarda como `session`. No cambia el identificador interno: los traductores de identidad siguen usando solo (emisor, `sub`).
+  - **Permiso** (RED → GREEN): `issue` y `consume` reciben la sesión como parámetro obligatorio (`string | undefined`), para que ningún llamador lo olvide. Un permiso solo se gasta en la misma sesión; un token sin `sid` solo gasta permisos emitidos sin `sid`. Presentarlo desde otra sesión lo gasta igual.
+  - **Herramienta:** `borrar_tarea` toma la sesión de `ctx.auth.user`, el token verificado, nunca de los argumentos.
+  - **Extremo a extremo** (`test/auth/session-permit.test.ts`): desde otra sesión de luis, el permiso responde igual que uno inventado y no borra; en la misma sesión, borra. Control negativo: si la herramienta no pasa la sesión, falla.
+  - `docs/caducidad-y-revocacion.md` actualizado.
+- **L24 (2026-11-23, C10, cierre: matriz y Snyk):** el responsable pidió «sigue con C10».
+  - **Matriz** (`docs/seguridad/matriz-requisitos-v4.md`), las diez filas de S8 con prueba negativa, evidencia, propietario, puerta y estado:
+    - Cumplido (Parte 7): AUTH-001, AUTH-002, AUTH-005, AUTH-007.
+    - Parcial (Parte 7): AUTH-003 y AUTH-008 (se repiten en la Parte 9), AUTH-004 y AUTH-006 (roles en la Parte 10), ALIAS-003 y ALIAS-008 (equipos, histórico y retención en las Partes 9 y 10).
+    - ALIAS-002 corregida: ya no dice que la identidad sale de `LOCAL_OWNER_ID`.
+    - La prueba C1 añade la aserción «sin cuerpo de datos» que pide AUTH-001.
+  - **Snyk Code** sobre todo el repositorio: 0 hallazgos en `src/`. Cuatro de severidad baja, todos en pruebas anteriores a esta PR y aceptados: HTTP del emisor local de pruebas y del arnés (loopback), y la clave fija del ataque «HS256 con la clave pública» (`h3-oauth.test.ts`, intencionada).
+- **L25 (2026-11-23, C10, verificador independiente):** un agente revisó la PR C entera (`1c4f434..0b27645`) con 7 sondas en una copia aparte. Veredicto: S3.6, S3.7, S3.8 y S7 cumplidos; S9 D-5 parcial por un bloqueo.
+  - **B1 (bloqueo), corregido:** el límite general se contaba antes que el límite por persona, así que cada petición rechazada por persona ya había gastado cupo común. Con un general de 4 y un cupo por persona de 2, pepe recibía `200,200,429,429,429,429` y luis, 429. Contradecía L20. Prueba nueva (RED con luis en 429 → GREEN): una persona por encima de su cupo no agota el cupo común. Corrección: `registerPersonRateLimit` pasa delante de `registerServerRateLimit`, siempre después de la comprobación de Origin. Suite: 754 pruebas; lint y tipos sin errores.
+  - **A1, corregido:** frases de la matriz que exageraban. Los controles negativos de ALIAS-003 y AUTH-008 se comprobaron a mano (L14, L15); el de ALIAS-008 usa un token sintético caducado; en AUTH-006 el bloqueo pasada la ventana no se observó a mano.
+  - **Avisos aceptados:** A2, un `sid` inválido ahora da 401 (intencionado, L23); A3, los tokens sin `sid` comparten permisos (documentado; Keycloak siempre trae `sid`, L22); A4, las pruebas de C7 no usan tokens con `sid`. Solo se vigila el `fetch` global, no `node:http` directo.
+  - Sondas del verificador en `/tmp/tmp.coe9DCPZd9` del contenedor y en el scratchpad de la sesión; se borran al terminar.
+- **L26 (2026-11-23, C10, S5: el responsable explica el flujo de inicio de sesión):** guiado con preguntas, sin documentación. Respuestas literales:
+  - «Los usuarios deben logarse y solo verán sus tareas. Cada usuario debe logarse y tendrá un tokens diferente al de otros usuarios.»
+  - «Claude Desktop me manda a Keycloak para logarme». Precisado: lo hace `mcp-remote`, que descubre Keycloak por el 401 y los metadatos del recurso protegido.
+  - «La contraseña solo la ve Keycloak, no el servidor»
+  - «mcp-remote escucha en el 3335 y recibe un código». Completado: canje del código con el verificador PKCE por el token de acceso.
+  - «El token de acceso de Keycloak»
+  - «Comprueba firma, emisor, aud, scope y caducidad; identidad del sub»
+  - Criterio de S5 cumplido: quién habla con quién y qué comprueba cada parte.
+- **L27 (2026-11-23, C10, revisión de Gentle-AI y entrega):** evaluación de riesgo alto (`review_due: true`) por autenticación y seguridad; el responsable eligió «Revisar este cambio». Lineage `review-ffd877b159750021`, lentes risk y reliability, sobre todo el rango de la PR C (23 ficheros, 1173 líneas) después de la corrección de B1 → `approved` sin correcciones → `acknowledge-approved` → `acknowledged`.
+  - Entrega: bundle `.bundles/parte-07-c.bundle` (`main..parte-07/aislamiento-cierre`). El push y la PR los hace el responsable.
+  - Al cerrar la PR C quedan cumplidos los criterios de S5: las ocho pruebas pasan, incluida la manual (C8); las pruebas de propietario de las Partes 3 y 5 siguen pasando con identidades reales; ningún secreto de Keycloak en el repositorio (gitleaks en cada commit); el responsable explicó el flujo (L26).

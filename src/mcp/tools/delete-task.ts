@@ -48,9 +48,11 @@ export function registerDeleteTask(server: TaskServer, deps: DeleteTaskDeps) {
       async (args: z.infer<typeof borrarTareaEntrada>, ctx) => {
         try {
           const subject = await deps.currentSubject(ctx);
+          // Sesión de Keycloak del token verificado (C9, D-5); nunca de los argumentos.
+          const session = ctx.auth?.user.session;
           if (args.confirmacion === undefined) {
             await deps.taskService.checkDelete(subject, args.id);
-            const permiso = deps.permits.issue(subject, args.id);
+            const permiso = deps.permits.issue(subject, args.id, session);
             return {
               content: [{ type: "text", text: "Confirma el borrado en la App." }],
               structuredContent: borrarTareaSalida.parse({
@@ -60,7 +62,9 @@ export function registerDeleteTask(server: TaskServer, deps: DeleteTaskDeps) {
               }),
             };
           }
-          if (!deps.permits.consume(subject, args.id, args.confirmacion)) throw permisoNoValido();
+          if (!deps.permits.consume(subject, args.id, args.confirmacion, session)) {
+            throw permisoNoValido();
+          }
           await deps.taskService.deleteTask(subject, args.id);
           return {
             content: [{ type: "text", text: "Tarea borrada." }],

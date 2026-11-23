@@ -2,8 +2,11 @@
 // - General: peticiones por minuto comunes a todo el servidor. No se puede contar por dirección del
 //   cliente: mcp-use entrega a la aplicación solo el Request, sin el socket (`toNodeHandler` en
 //   `dist/index-node.js`), y una cabecera como X-Forwarded-For la puede inventar el cliente. Riesgo
-//   residual: un cliente abusivo puede agotar el cupo común; con la identidad por petición (Parte 7) se
-//   podrá limitar por persona, y en el despliegue, en el borde (Parte 9).
+//   residual: un cliente abusivo puede agotar el cupo común; lo reduce el límite por persona, y en el
+//   despliegue se limitará también en el borde (Parte 9).
+// - Por persona (Parte 7, C9): peticiones por minuto de cada persona, menor que el general para que una
+//   sola no agote el cupo común. Se registra antes que el general (index.ts): lo que rechaza no gasta
+//   cupo común. La persona sale del token ya verificado (`subjectOf`).
 // - Escrituras por persona: por minuto y al día, sobre las cuatro herramientas que cambian datos, aunque
 //   no se haya llegado al límite general. La persona sale del token ya verificado (`subjectOf`, Parte 7),
 //   nunca de los argumentos ni de una cabecera sin verificar; el widget y el modelo pasan por el mismo
@@ -43,13 +46,32 @@ export function registerServerRateLimit<TUser>(server: MCPServer<TUser>, perMinu
   });
 }
 
+/** Identificador interno de quien hace la petición, o undefined si no se puede verificar. */
+export type SubjectOf = (request: Request) => Promise<string | undefined>;
+
+export function registerPersonRateLimit<TUser>(
+  server: MCPServer<TUser>,
+  options: { readonly perMinute: number; readonly subjectOf: SubjectOf },
+): void {
+  const limitador = createRateLimiter({ limit: options.perMinute, windowMs: MINUTE_MS });
+  server.use(async (c, next) => {
+    // Sin identidad verificable no se cuenta aquí (el límite general sí la cuenta): en el endpoint MCP,
+    // mcp-use ya ha rechazado esa petición con 401.
+    const persona = SAFE_METHODS.has(c.req.method) ? undefined : await options.subjectOf(c.req.raw);
+    if (persona !== undefined) {
+      const decision = limitador.hit(persona);
+      if (!decision.allowed) return tooMany(c.json(TOO_MANY, 429), decision);
+    }
+    await next();
+  });
+}
+
 export function registerWriteRateLimit<TUser>(
   server: MCPServer<TUser>,
   options: {
     readonly perMinute: number;
     readonly perDay: number;
-    /** Identificador interno de quien hace la petición, o undefined si no se puede verificar. */
-    readonly subjectOf: (request: Request) => Promise<string | undefined>;
+    readonly subjectOf: SubjectOf;
   },
 ): void {
   const porMinuto = createRateLimiter({ limit: options.perMinute, windowMs: MINUTE_MS });

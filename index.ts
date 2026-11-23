@@ -10,7 +10,11 @@ import { createTaskService } from "./src/domain/task-service.js";
 import { registerBodyLimit } from "./src/http/body-limit.js";
 import { registerResponseHeaders } from "./src/http/cache-headers.js";
 import { registerOriginGuard } from "./src/http/origin-guard.js";
-import { registerServerRateLimit, registerWriteRateLimit } from "./src/http/rate-limit.js";
+import {
+  registerPersonRateLimit,
+  registerServerRateLimit,
+  registerWriteRateLimit,
+} from "./src/http/rate-limit.js";
 import { registerCompleteTask } from "./src/mcp/tools/complete-task.js";
 import { registerCreateTask } from "./src/mcp/tools/create-task.js";
 import { registerDeleteTask } from "./src/mcp/tools/delete-task.js";
@@ -73,12 +77,6 @@ const server = new MCPServer({
 registerResponseHeaders(server);
 // Part 6 (C3): exact Origin check (scheme, host and port); foreign origins get a generic 403.
 registerOriginGuard(server, serverConfig.allowedOrigins);
-// Part 6 (C7): requests per minute for the whole server (mcp-use does not hand the client address to
-// the app). Counted after the Origin check, so a web page sending blind cross-origin POSTs to the local
-// server cannot spend the shared quota (PR B verifier A3, review R1/R4).
-registerServerRateLimit(server, serverConfig.rateLimitPerMinute);
-// Part 6 (C6): bodies above MAX_BODY_BYTES get a generic 413, also when sent in chunks.
-registerBodyLimit(server, serverConfig.maxBodyBytes);
 
 const taskService = createTaskService({
   authorizer: ownerOnlyPolicy,
@@ -100,16 +98,35 @@ const currentSubject = (ctx: ToolAuthContext): Promise<string> => {
   return identities.resolve(ctx.auth.user);
 };
 
-// Part 6 (C7, AM-14): writes per person per minute and per day, stricter than the general limit. Middleware
-// gets no ctx.auth, so it verifies the same token again with the shared verifier (Part 7, C5).
+// Per-person limits. Middleware gets no ctx.auth, so it verifies the same token again with the shared
+// verifier (Part 7, C5); the result is kept per Request so both limits verify it only once.
 const identityOf = identityFromRequest(tokenVerifier);
+const personByRequest = new WeakMap<Request, Promise<string | undefined>>();
+const subjectOf = (request: Request): Promise<string | undefined> => {
+  let person = personByRequest.get(request);
+  if (person === undefined) {
+    person = identityOf(request).then((identity) =>
+      identity === undefined ? undefined : identities.resolve(identity),
+    );
+    personByRequest.set(request, person);
+  }
+  return person;
+};
+// Part 7 (C9, L20): requests per person per minute, below the general limit. Counted before the general
+// limit, so requests it rejects do not spend the shared quota (PR C verifier B1): one person over their
+// quota cannot leave the others without service. Only the bearer token is read here, not the body.
+registerPersonRateLimit(server, { perMinute: serverConfig.personRateLimitPerMinute, subjectOf });
+// Part 6 (C7): requests per minute for the whole server (mcp-use does not hand the client address to
+// the app). Counted after the Origin check, so a web page sending blind cross-origin POSTs to the local
+// server cannot spend the shared quota (PR B verifier A3, review R1/R4).
+registerServerRateLimit(server, serverConfig.rateLimitPerMinute);
+// Part 6 (C6): bodies above MAX_BODY_BYTES get a generic 413, also when sent in chunks.
+registerBodyLimit(server, serverConfig.maxBodyBytes);
+// Part 6 (C7, AM-14): writes per person per minute and per day, stricter than the general limit.
 registerWriteRateLimit(server, {
   perMinute: serverConfig.writeLimitPerMinute,
   perDay: serverConfig.writeLimitPerDay,
-  subjectOf: async (request) => {
-    const identity = await identityOf(request);
-    return identity === undefined ? undefined : identities.resolve(identity);
-  },
+  subjectOf,
 });
 
 // Part 6 (C9): every write is audited. In memory until Part 8 connects PostgreSQL (decision L17 of the

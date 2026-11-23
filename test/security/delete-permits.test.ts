@@ -8,6 +8,8 @@ const ANA = "0000aaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
 const OTRO = "1111aaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
 const TAREA = "3f8b5a2e-6c1d-4e9a-8b7f-2d4c6e8a0b1c";
 const OTRA_TAREA = "4a9c6b3f-7d2e-4fab-9c8a-3e5d7f9b1c2d";
+const SESION = "sesion-1";
+const OTRA_SESION = "sesion-2";
 const INICIO = new Date("2026-11-22T10:00:00.000Z");
 
 function conReloj() {
@@ -25,7 +27,7 @@ describe("C5: permisos de borrado", () => {
   it("emite un permiso opaco de 43 caracteres base64url que caduca a los 2 minutos", () => {
     const { permisos } = conReloj();
 
-    const { token, expiresAt } = permisos.issue(ANA, TAREA);
+    const { token, expiresAt } = permisos.issue(ANA, TAREA, SESION);
 
     expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(expiresAt.toISOString()).toBe("2026-11-22T10:02:00.000Z");
@@ -34,26 +36,28 @@ describe("C5: permisos de borrado", () => {
   it("dos permisos seguidos son distintos", () => {
     const { permisos } = conReloj();
 
-    expect(permisos.issue(ANA, TAREA).token).not.toBe(permisos.issue(ANA, TAREA).token);
+    expect(permisos.issue(ANA, TAREA, SESION).token).not.toBe(
+      permisos.issue(ANA, TAREA, SESION).token,
+    );
   });
 
   it("un permiso válido se acepta una sola vez", () => {
     const { permisos } = conReloj();
-    const { token } = permisos.issue(ANA, TAREA);
+    const { token } = permisos.issue(ANA, TAREA, SESION);
 
-    expect(permisos.consume(ANA, TAREA, token)).toBe(true);
-    expect(permisos.consume(ANA, TAREA, token)).toBe(false);
+    expect(permisos.consume(ANA, TAREA, token, SESION)).toBe(true);
+    expect(permisos.consume(ANA, TAREA, token, SESION)).toBe(false);
   });
 
   it("vale justo hasta el instante de caducidad, y después no", () => {
     const { permisos, avanzar } = conReloj();
-    const a = permisos.issue(ANA, TAREA).token;
-    const b = permisos.issue(ANA, OTRA_TAREA).token;
+    const a = permisos.issue(ANA, TAREA, SESION).token;
+    const b = permisos.issue(ANA, OTRA_TAREA, SESION).token;
 
     avanzar(120_000);
-    expect(permisos.consume(ANA, TAREA, a)).toBe(true);
+    expect(permisos.consume(ANA, TAREA, a, SESION)).toBe(true);
     avanzar(1);
-    expect(permisos.consume(ANA, OTRA_TAREA, b)).toBe(false);
+    expect(permisos.consume(ANA, OTRA_TAREA, b, SESION)).toBe(false);
   });
 
   it.each([
@@ -61,17 +65,17 @@ describe("C5: permisos de borrado", () => {
     ["otro usuario", OTRO, TAREA],
   ])("se deniega con %s, y queda gastado", (_caso, sujeto, tarea) => {
     const { permisos } = conReloj();
-    const { token } = permisos.issue(ANA, TAREA);
+    const { token } = permisos.issue(ANA, TAREA, SESION);
 
-    expect(permisos.consume(sujeto, tarea, token)).toBe(false);
-    expect(permisos.consume(ANA, TAREA, token)).toBe(false);
+    expect(permisos.consume(sujeto, tarea, token, SESION)).toBe(false);
+    expect(permisos.consume(ANA, TAREA, token, SESION)).toBe(false);
   });
 
   it("un permiso inventado se deniega", () => {
     const { permisos } = conReloj();
-    permisos.issue(ANA, TAREA);
+    permisos.issue(ANA, TAREA, SESION);
 
-    expect(permisos.consume(ANA, TAREA, "A".repeat(43))).toBe(false);
+    expect(permisos.consume(ANA, TAREA, "A".repeat(43), SESION)).toBe(false);
   });
 });
 
@@ -80,26 +84,54 @@ describe("C5: permisos de borrado", () => {
 describe("C5: un permiso vivo por usuario y tarea", () => {
   it("emitir otro permiso para la misma tarea anula el anterior", () => {
     const { permisos } = conReloj();
-    const viejo = permisos.issue(ANA, TAREA).token;
-    const nuevo = permisos.issue(ANA, TAREA).token;
+    const viejo = permisos.issue(ANA, TAREA, SESION).token;
+    const nuevo = permisos.issue(ANA, TAREA, SESION).token;
 
-    expect(permisos.consume(ANA, TAREA, viejo)).toBe(false);
-    expect(permisos.consume(ANA, TAREA, nuevo)).toBe(true);
+    expect(permisos.consume(ANA, TAREA, viejo, SESION)).toBe(false);
+    expect(permisos.consume(ANA, TAREA, nuevo, SESION)).toBe(true);
   });
 
   it("los permisos de tareas distintas conviven", () => {
     const { permisos } = conReloj();
-    const a = permisos.issue(ANA, TAREA).token;
-    const b = permisos.issue(ANA, OTRA_TAREA).token;
+    const a = permisos.issue(ANA, TAREA, SESION).token;
+    const b = permisos.issue(ANA, OTRA_TAREA, SESION).token;
 
-    expect(permisos.consume(ANA, TAREA, a)).toBe(true);
-    expect(permisos.consume(ANA, OTRA_TAREA, b)).toBe(true);
+    expect(permisos.consume(ANA, TAREA, a, SESION)).toBe(true);
+    expect(permisos.consume(ANA, OTRA_TAREA, b, SESION)).toBe(true);
   });
 
   it("mil peticiones para la misma tarea dejan un solo permiso vivo", () => {
     const { permisos } = conReloj();
-    for (let i = 0; i < 1000; i++) permisos.issue(ANA, TAREA);
+    for (let i = 0; i < 1000; i++) permisos.issue(ANA, TAREA, SESION);
 
     expect(permisos.outstanding()).toBe(1);
+  });
+});
+
+// Parte 7, C9 (D-5): el permiso queda ligado también a la sesión de Keycloak (`sid`) que lo pidió. Robado
+// o reenviado desde otra sesión de la misma persona, no sirve, y queda gastado.
+describe("C9: permiso ligado a la sesión", () => {
+  it("no se puede gastar desde otra sesión de la misma persona, y queda gastado", () => {
+    const { permisos } = conReloj();
+    const { token } = permisos.issue(ANA, TAREA, SESION);
+
+    expect(permisos.consume(ANA, TAREA, token, OTRA_SESION)).toBe(false);
+    expect(permisos.consume(ANA, TAREA, token, SESION)).toBe(false);
+  });
+
+  it("emitido en una sesión, no se puede gastar con un token sin sesión, ni al revés", () => {
+    const { permisos } = conReloj();
+    const conSesion = permisos.issue(ANA, TAREA, SESION).token;
+    const sinSesion = permisos.issue(ANA, OTRA_TAREA, undefined).token;
+
+    expect(permisos.consume(ANA, TAREA, conSesion, undefined)).toBe(false);
+    expect(permisos.consume(ANA, OTRA_TAREA, sinSesion, SESION)).toBe(false);
+  });
+
+  it("control positivo: en la misma sesión, se gasta", () => {
+    const { permisos } = conReloj();
+    const { token } = permisos.issue(ANA, TAREA, SESION);
+
+    expect(permisos.consume(ANA, TAREA, token, SESION)).toBe(true);
   });
 });

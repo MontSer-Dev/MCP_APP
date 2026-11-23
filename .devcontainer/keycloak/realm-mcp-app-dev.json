@@ -100,7 +100,11 @@
       "serviceAccountsEnabled": false,
       "consentRequired": false,
       "fullScopeAllowed": false,
-      "redirectUris": ["http://localhost:3000/*", "http://127.0.0.1:3000/*"],
+      "redirectUris": [
+        "http://localhost:3000/*",
+        "http://127.0.0.1:3000/*",
+        "http://127.0.0.1:3335/oauth/callback"
+      ],
       "webOrigins": ["http://localhost:3000", "http://127.0.0.1:3000"],
       "attributes": {
         "pkce.code.challenge.method": "S256",
