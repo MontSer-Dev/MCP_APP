@@ -1,0 +1,20 @@
+# Excepciones del análisis de la imagen con Trivy (Parte 8, B3; decisión L14 del responsable). Cada una lleva
+# justificación y fecha de caducidad: al caducar, la CI vuelve a fallar si la vulnerabilidad sigue ahí. Solo
+# vulnerabilidades sin parche publicado, revisadas a mano y limitadas a su paquete (purls). Cualquier otra
+# alta o crítica hace fallar la CI.
+vulnerabilities:
+  - id: CVE-2026-107494
+    statement: >-
+      OpenSSL (libssl3t64 3.5.9-1~deb13u1 de Debian 13), DoS por colas QUIC sin límite. Sin parche en Debian a
+      2026-11-23. Node no enlaza esta libssl (lleva su propio OpenSSL dentro del binario: comprobado con ldd y en
+      el binario de distroless) y el servidor no usa QUIC (HTTP/1.1 detrás del proxy).
+    purls:
+      - "pkg:deb/debian/libssl3t64"
+    expired_at: 2026-12-23
+  - id: CVE-2026-124709
+    statement: >-
+      OpenSSL (libssl3t64 3.5.9-1~deb13u1 de Debian 13), DoS por fuga de memoria en flujos QUIC. Sin parche en
+      Debian a 2026-11-23. Misma justificación: Node no enlaza esta libssl y el servidor no usa QUIC.
+    purls:
+      - "pkg:deb/debian/libssl3t64"
+    expired_at: 2026-12-23

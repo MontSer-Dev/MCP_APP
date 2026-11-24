@@ -64,3 +64,25 @@ Usa `DB_HOST`, `DB_PORT` y `DB_NAME` y estos dos roles, que tienen que ser usuar
 | `IDENTITY_DB_USER`, `IDENTITY_DB_PASSWORD` | Rol de identidad: dueño del esquema `identity` |
 
 Nunca usa el rol de la aplicación. Muestra qué ficheros aplicó; si falla, da un mensaje genérico con, como mucho, el código de error de PostgreSQL.
+
+## Imagen de producción (Parte 8, B1)
+
+`Dockerfile` en la raíz, en tres etapas: compilación en `node:26.13.1-trixie-slim` y ejecución en `gcr.io/distroless/nodejs26-debian13:nonroot` (Node 26.13.1), las dos fijadas por digest (decisión L11 de la Parte 8). La imagen final no tiene shell ni gestor de paquetes. Corre con el usuario 65532, no puede modificar sus propios ficheros y arranca con `mcp-use start` sin el Inspector, en producción y sin telemetría.
+
+```
+docker build -t mcp-app .
+```
+
+Las variables de entorno de este documento llegan al arrancar, nunca dentro de la imagen. Se ha comprobado que arranca sana con el sistema de ficheros de solo lectura:
+
+```
+docker run --read-only --cap-drop ALL --security-opt no-new-privileges -e HOST=0.0.0.0 -e PERSISTENCE=... mcp-app
+```
+
+Las migraciones se aplican con la misma imagen, como paso aparte y con las variables de la sección «Migraciones»:
+
+```
+docker run --rm -e DB_HOST=... mcp-app src/persistence/migrate-cli.ts
+```
+
+El healthcheck (`src/healthcheck.ts`) pide `GET /mcp`: el servidor está sano si contesta con un estado menor que 500.

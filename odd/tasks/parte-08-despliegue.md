@@ -2,7 +2,7 @@
 
 Objetivo: el servidor usa PostgreSQL de verdad, se empaqueta en una imagen mínima y sin privilegios y se publica detrás de un proxy con HTTPS en el equipo local, con copias cifradas y restauración probada. Fuente de verdad: `docs/plan/Plan_MCP_App_V5.md` (sección «Parte 8», refuerzos V3 y V4; bloque D de la instalación).
 Rama: `stacked-to-main` en tres PR: A `parte-08/postgres` (A1–A6), B `parte-08/imagen` (B1–B4), C `parte-08/produccion-local` (C1–C4). La PR D (servidor remoto) queda fuera de esta parte (L2). Ejecutor de pruebas: Vitest. Paradas al final de cada PR y en las decisiones bloqueantes (L2).
-Estado: plan aprobado (L2); PR A lista para entregar en `parte-08/postgres` (L10).
+Estado: plan aprobado (L2); PR A mergeada (#37); PR B lista para entregar en `parte-08/imagen` (L16).
 
 ## Specs
 
@@ -41,10 +41,10 @@ Los requisitos citan el plan literalmente. Precedencia (del plan): «decisiones 
 | A4 | S8 | inline | Auditoría: sin `DELETE` ni purga para el rol de la aplicación | hecho (L5) | `7153bb5` |
 | A5 | S8 | inline | Mensajes genéricos en los 401 y 403 | hecho (L7) | `39de424` |
 | A6 | S7, S8 | inline | Cierre de la PR A: matriz, Snyk, verificador, revisión, entrega | hecho (L8–L10) | `b3f704f`, `0bf2314`, este commit |
-| B1 | S2.1, S2.2, S3.1, S4 | inline | Dockerfile multietapa y `.dockerignore` (imagen base: aprobación) | pendiente | — |
-| B2 | S8 | inline | CSP de producción, `frame-ancestors` y `Content-Disposition` con la imagen real | pendiente | — |
-| B3 | S2.3, S3.2, S4 | inline | Trivy en la CI (toca CI: aprobación) | pendiente | — |
-| B4 | S4 | inline | Cierre de la PR B | pendiente | — |
+| B1 | S2.1, S2.2, S3.1, S4 | inline | Dockerfile multietapa y `.dockerignore` (imagen base: aprobación) | hecho (L11, L12) | `090c746` |
+| B2 | S8 | inline | CSP de producción, `frame-ancestors` y `Content-Disposition` con la imagen real | hecho (L13) | `864b42f` |
+| B3 | S2.3, S3.2, S4 | inline | Trivy en la CI (toca CI: aprobación) | hecho (L14) | `31222c9` |
+| B4 | S4 | inline | Cierre de la PR B | hecho (L15, L16) | `2b0fd56`, este commit |
 | C1 | S2.4, S3.3, S4 | inline | docker-compose de producción con Caddy; HTTP → HTTPS | pendiente | — |
 | C2 | S2.5, S2.6, S3.4 | inline | Configuración de producción validada al arrancar | pendiente | — |
 | C3 | S2.7, S3.5, S4, S5, S7 ALIAS-007 y PRIV-002 | inline | Copias cifradas y restauración demostrada (herramienta de cifrado: aprobación) | pendiente | — |
@@ -105,3 +105,77 @@ Previsión: unas 1.800 líneas en total, por encima de 400, así que se entrega 
 - **L10 (2026-11-23, A6: revisión de Gentle-AI y entrega de la PR A):** evaluación de riesgo alto (25 ficheros, 1127 líneas; autenticación en `src/auth/oauth-provider.ts`). El responsable eligió «Revisar este cambio». Lineage `review-b39569b3d0ae9ca5`, lentes risk, resilience y reliability, después de las correcciones de L9 → `approved` → `acknowledge-approved` → `acknowledged`.
   - La revisión dejó avisos no bloqueantes («advisory findings»). Error propio: la salida se recortó al mostrarla y no se conservaron enteros; Gentle-AI no ofrece un comando para volver a leerlos. No impiden la aprobación.
   - Entrega: bundle `.bundles/parte-08-a.bundle` (`main..parte-08/postgres`). El push y la PR los hace el responsable.
+- **L11 (2026-11-23, PR B, decisión del responsable sobre la imagen base, literal):** «Distroless nonroot (Recomendado)». La opción decía: «gcr.io/distroless/nodejs26-debian13:nonroot fijada por digest. Sin shell ni gestor de paquetes, usuario sin privilegios por defecto, menos vulnerabilidades para Trivy. Healthcheck con un script de Node; la versión exacta de Node se comprueba con un comando que ejecutas tú.»
+  - Antes, un explorador de solo lectura mapeó `mcp-use build` y `mcp-use start`:
+    - el paquete compilado deja fuera `mcp-use`, `zod` y `pg`, así que hacen falta las dependencias de producción;
+    - `@mcp-use/inspector` y `@mcp-use/cli` vienen siempre, porque son dependencias de mcp-use; el Inspector solo se monta con `--with-inspector`;
+    - `start` carga `.env` si existe (comprobado en `chunk-YIDA3FUN.js`);
+    - en ejecución solo escribe en disco por la telemetría, que se apaga con `MCP_USE_ANONYMIZED_TELEMETRY=false`.
+  - Digests leídos con `docker buildx imagetools inspect`: `node:26.13.1-trixie-slim` es `sha256:e6bedef…`, el mismo del contenedor de desarrollo; `nodejs26-debian13:nonroot` es `sha256:ffa8a75…`. Ejecutada, la distroless trae Node v26.13.1 (igual que `.nvmrc`) y el usuario 65532.
+- **L12 (2026-11-23, B1: Dockerfile, `.dockerignore` y healthcheck):** RED → GREEN.
+  - `Dockerfile` en tres etapas (build, deps y runtime). Valores sintéticos y no secretos solo para que `mcp-use build` compile. `npm ci` y `npm ci --omit=dev`. Usuario `65532:65532` explícito. `NODE_ENV=production` y telemetría apagada. `HEALTHCHECK` en forma exec. `CMD` con `mcp-use start`, sin `--with-inspector`. Incluye `src/` y `migrations/` para migrar con la misma imagen.
+  - `.dockerignore`: `.env`, `.env.*`, pruebas, `node_modules`, `.git`, `.mcp-use`, `.devcontainer`, `.bundles` y documentación.
+  - `src/healthcheck.ts`: sano si `GET /mcp` contesta con menos de 500.
+  - Pruebas: `test/deploy/docker-image.test.ts` (estructura del Dockerfile y `.dockerignore`) y `test/deploy/healthcheck.test.ts` (200, 401 y 403 sanos; 500 y sin servidor, no).
+  - **Comprobado con la imagen construida** (en Windows):
+    - `docker inspect` da `User=65532:65532`, el `CMD` sin Inspector y el `ENV` de producción;
+    - dentro no hay `.env`, `test`, `.git` ni herramientas de desarrollo;
+    - con `--read-only --cap-drop ALL --security-opt no-new-privileges` y valores sintéticos, arranca y queda `healthy`.
+  - **Fallo encontrado en la sonda y corregido:** el proceso podía escribir en `/app`, porque la imagen nonroot ya entra como 65532 y `WORKDIR` creaba la carpeta a su nombre. Ahora se crea como root (`USER 0:0`) y el usuario sin privilegios llega al final; una prueba fija el orden. Reconstruida, ya no escribe ni en `/app`, ni en `src`, ni en `node_modules`, ni en el build (`EACCES`).
+  - Tamaño: 363 MB, casi todo `node_modules` (incluidos react y el Inspector, que mcp-use declara como dependencias).
+- **L13 (2026-11-23, B2: cabeceras y CSP con la imagen real):**
+  - **Sondeo de la imagen** (en Windows, puerto `127.0.0.1:3999`):
+    - `/` da 404 en texto: el servidor no sirve páginas HTML;
+    - `/mcp` sin token da 401;
+    - los recursos del widget están en `/mcp/_mcp-use/views/lista-tareas/assets/…` (`application/javascript`, `nosniff`, sin caché);
+    - los metadatos OAuth y el 401, que genera mcp-use antes de nuestro middleware, no llevan nuestras cabeceras (aviso A1 de la PR A de la Parte 6).
+  - **Hallazgo para C2:** el HTML del widget carga su JS con `<script type="module">` desde el origen del servidor. Con un `Origin` ajeno (sintético, imitando al del host), el JS se sirve (200) pero sin `Access-Control-Allow-Origin`, y un módulo cargado desde otro origen necesita CORS. Se resuelve con «el dominio que Claude calcula para el widget» (S2.6, C2); la comprobación completa necesita un host real por HTTPS (PR D o Parte 9).
+  - **RP-1 de la Parte 4:** `'unsafe-eval'` y `ws://` solo los añade mcp-use con la recarga en caliente de `mcp-use dev` (`hmrWs`, en `index-node.js`). Un control que intentaba demostrarlo dentro del proceso con `NODE_ENV=development` no funcionó (hace falta el servidor de desarrollo del CLI), así que se retiró en lugar de afirmar algo falso.
+  - **RED → GREEN** (`test/http/deploy-headers.test.ts`):
+    - nuestras respuestas llevan `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`;
+    - las JSON llevan además `Content-Disposition: attachment; filename="api.json"`; el streaming y las respuestas que no son JSON, no;
+    - en producción, la CSP del widget no lleva `'unsafe-eval'` ni `ws://`.
+  - Con la imagen reconstruida, el JS del widget sigue saliendo (200) con la CSP nueva y sin `Content-Disposition`.
+  - ASVS (`docs/seguridad/asvs-parte-06.md`): 14.4.2 parcial, 14.4.3 parcial (ampliado), 14.4.7 cumple.
+  - Suite: 836 pruebas; lint y tipos sin errores.
+- **L14 (2026-11-23, B3: Trivy en la CI):**
+  - **Análisis previo en local** con Trivy 0.76.2 (imagen del 2026-11-05, 18 días; etiqueta = digest `sha256:8f6bb94…`):
+    - dependencias de Node: 0;
+    - sistema (Debian 13.8): 2 altas en `libssl3t64` 3.5.9 (CVE-2026-107494 y CVE-2026-124709, DoS en QUIC), «affected», sin versión corregida.
+  - **Alcance real:** Node no enlaza la libssl de Debian (`ldd` en la imagen de compilación; el binario de distroless no menciona `libssl.so`), lleva su propio OpenSSL 3.5.9, y el servidor no usa QUIC.
+  - **Decisión del responsable, literal:** «Excepciones con caducidad (Recomendado)». La opción decía: «Apruebas el job de CI. Las 2 CVE van a .trivyignore.yaml con su justificación y fecha de caducidad (30 días), como las excepciones de npm audit: cualquier otra alta o crítica falla, y al caducar la excepción vuelve a fallar si siguen sin parche.»
+  - **RED → GREEN:**
+    - job `image` en `.github/workflows/ci.yml`: construye la imagen, la guarda con `docker save` y la analiza con la imagen oficial de Trivy fijada por digest, sin action de terceros ni socket de Docker, con `--severity HIGH,CRITICAL --exit-code 1 --ignorefile` y sin `--ignore-unfixed`;
+    - `.trivyignore.yaml` con las 2 CVE, justificación y caducidad 2026-12-23;
+    - `test/deploy/trivy-ci.test.ts` fija todo lo anterior;
+    - documentado en `docs/seguridad/excepciones-auditoria.md`.
+  - **Pasos del job reproducidos en local:** con las excepciones, exit 0; sin ellas (control), exit 1 con «Total: 2 (HIGH: 2)».
+- **L15 (2026-11-24, B4: verificador independiente de la PR B):** un primer intento quedó a medias porque se cortó la sesión; se relanzó desde cero. Revisó `main..31222c9` construyendo y ejecutando la imagen y con un análisis diferencial en el proceso de las cabeceras de 8 rutas, `main` frente a HEAD. **Sin bloqueos**, y los 7 puntos cumplidos.
+  - **Lo que confirmó:**
+    - los valores sintéticos de la compilación no quedan en la imagen (`docker history`);
+    - la imagen no escribe en sus ficheros (`EACCES`, y `EROFS` con `--read-only`);
+    - `/mcp/inspector` da 404;
+    - el comando de migraciones funciona desde la imagen;
+    - el JS y el CSS del widget se sirven igual con la CSP nueva;
+    - el diferencial solo muestra las cabeceras pedidas;
+    - Trivy aplica `expired_at` (con una fecha pasada vuelve a fallar);
+    - el Node de distroless no carga la `libssl` de Debian (`/proc/self/maps`).
+  - **Corregidos en una sola tanda** (RED → GREEN):
+    - **ADV-B3b:** las excepciones de Trivy quedan limitadas a su paquete (`purls: pkg:deb/debian/libssl3t64`). Con la imagen guardada, Trivy pasa; en el control, con la `purl` de otro paquete, falla.
+    - **ADV-B3c:** la prueba del job `image` ya no lee el job siguiente.
+    - **`.dockerignore`:** también `**/.env` y `**/.env.*`.
+    - **Healthcheck:** prueba contra un servidor que nunca contesta (sale con error en menos de 5 s).
+    - **ADV-D1:** listas del resumen ASVS actualizadas (14.4.7 cumple, 14.4.2 parcial).
+    - **ADV-B3a, documentado:** Trivy no ve el binario de Node de distroless ni su OpenSSL propio; se vigila a mano (`docs/seguridad/excepciones-auditoria.md`).
+  - **Aceptado:** una línea `GET /mcp 401` en el registro cada 30 s por el healthcheck.
+- **L16 (2026-11-24, B4: revisión de Gentle-AI y entrega de la PR B):**
+  - Snyk Code: 0 hallazgos en `src/`. Uno nuevo de severidad baja (HTTP en el loopback en `test/deploy/healthcheck.test.ts`), aceptado como los anteriores de pruebas.
+  - Evaluación de riesgo alto (14 ficheros, 618 líneas; scripts de shell en la CI). El responsable eligió «Revisar este cambio». Lineage `review-6751c226c85bbce1`, lentes risk, resilience y reliability, después de las correcciones de L15 → `approved` → `acknowledge-approved` → `acknowledged`.
+  - Esta vez se guardaron enteros los avisos. Son 7, no bloqueantes y sin corrección abierta; se tratan como trabajo posterior:
+    - `R3-ci-yaml-lf-only` (sugerencia): la prueba de la CI asume finales de línea LF.
+    - `R3-healthcheck-port-fallback-untested` (sugerencia): falta probar que un `PORT` no válido usa 3000.
+    - `R3-healthcheck-timing-margin` (advertencia): el margen de 5 s de la prueba del servidor mudo puede ser justo en una CI lenta.
+    - `R3-trivy-db-network-flake` y `R4-trivy-db-download-no-cache` (advertencias): el job descarga la base de vulnerabilidades de Trivy en cada ejecución, sin caché; un fallo de red tumba la CI. Para la Parte 9 (mantenimiento de la CI).
+    - `R3-widget-csp-no-control` (sugerencia): la prueba de la CSP del widget en producción no tiene control positivo (L13 lo explica).
+    - `R4-healthcheck-liveness-only` (sugerencia): el healthcheck solo mira si el proceso contesta, no si llega a la base. Se valora en la PR C, con PostgreSQL.
+  - Entrega: bundle `.bundles/parte-08-b.bundle` (`main..parte-08/imagen`). El push y la PR los hace el responsable.

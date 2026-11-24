@@ -18,5 +18,15 @@ export function registerResponseHeaders<TUser>(server: MCPServer<TUser>): void {
     }
     c.header("X-Content-Type-Options", "nosniff");
     c.header("Referrer-Policy", "no-referrer");
+    // Parte 8, B2 (ASVS 14.4.3 y 14.4.7): el servidor no sirve páginas HTML (el widget lo pinta el host en
+    // su iframe). Nada de lo que responde se puede ejecutar ni incrustar como página. En la respuesta de un
+    // script (los recursos del widget) la CSP no se aplica, así que no los afecta.
+    c.header("Content-Security-Policy", API_CSP);
+    // ASVS 14.4.2: una respuesta JSON de la API se descarga, nunca se muestra como página.
+    if (/^application\/json\b/i.test(c.res.headers.get("content-type") ?? "")) {
+      c.header("Content-Disposition", 'attachment; filename="api.json"');
+    }
   });
 }
+
+const API_CSP = "default-src 'none'; frame-ancestors 'none'";
