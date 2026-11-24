@@ -2,7 +2,7 @@
 
 Objetivo: el servidor usa PostgreSQL de verdad, se empaqueta en una imagen mínima y sin privilegios y se publica detrás de un proxy con HTTPS en el equipo local, con copias cifradas y restauración probada. Fuente de verdad: `docs/plan/Plan_MCP_App_V5.md` (sección «Parte 8», refuerzos V3 y V4; bloque D de la instalación).
 Rama: `stacked-to-main` en tres PR: A `parte-08/postgres` (A1–A6), B `parte-08/imagen` (B1–B4), C `parte-08/produccion-local` (C1–C4). La PR D (servidor remoto) queda fuera de esta parte (L2). Ejecutor de pruebas: Vitest. Paradas al final de cada PR y en las decisiones bloqueantes (L2).
-Estado: plan aprobado (L2); PR A mergeada (#37); PR B en curso en `parte-08/imagen`.
+Estado: plan aprobado (L2); PR A mergeada (#37); PR B lista para entregar en `parte-08/imagen` (L16).
 
 ## Specs
 
@@ -44,7 +44,7 @@ Los requisitos citan el plan literalmente. Precedencia (del plan): «decisiones 
 | B1 | S2.1, S2.2, S3.1, S4 | inline | Dockerfile multietapa y `.dockerignore` (imagen base: aprobación) | hecho (L11, L12) | `090c746` |
 | B2 | S8 | inline | CSP de producción, `frame-ancestors` y `Content-Disposition` con la imagen real | hecho (L13) | `864b42f` |
 | B3 | S2.3, S3.2, S4 | inline | Trivy en la CI (toca CI: aprobación) | hecho (L14) | `31222c9` |
-| B4 | S4 | inline | Cierre de la PR B | pendiente | — |
+| B4 | S4 | inline | Cierre de la PR B | hecho (L15, L16) | `2b0fd56`, este commit |
 | C1 | S2.4, S3.3, S4 | inline | docker-compose de producción con Caddy; HTTP → HTTPS | pendiente | — |
 | C2 | S2.5, S2.6, S3.4 | inline | Configuración de producción validada al arrancar | pendiente | — |
 | C3 | S2.7, S3.5, S4, S5, S7 ALIAS-007 y PRIV-002 | inline | Copias cifradas y restauración demostrada (herramienta de cifrado: aprobación) | pendiente | — |
@@ -168,3 +168,14 @@ Previsión: unas 1.800 líneas en total, por encima de 400, así que se entrega 
     - **ADV-D1:** listas del resumen ASVS actualizadas (14.4.7 cumple, 14.4.2 parcial).
     - **ADV-B3a, documentado:** Trivy no ve el binario de Node de distroless ni su OpenSSL propio; se vigila a mano (`docs/seguridad/excepciones-auditoria.md`).
   - **Aceptado:** una línea `GET /mcp 401` en el registro cada 30 s por el healthcheck.
+- **L16 (2026-11-24, B4: revisión de Gentle-AI y entrega de la PR B):**
+  - Snyk Code: 0 hallazgos en `src/`. Uno nuevo de severidad baja (HTTP en el loopback en `test/deploy/healthcheck.test.ts`), aceptado como los anteriores de pruebas.
+  - Evaluación de riesgo alto (14 ficheros, 618 líneas; scripts de shell en la CI). El responsable eligió «Revisar este cambio». Lineage `review-6751c226c85bbce1`, lentes risk, resilience y reliability, después de las correcciones de L15 → `approved` → `acknowledge-approved` → `acknowledged`.
+  - Esta vez se guardaron enteros los avisos. Son 7, no bloqueantes y sin corrección abierta; se tratan como trabajo posterior:
+    - `R3-ci-yaml-lf-only` (sugerencia): la prueba de la CI asume finales de línea LF.
+    - `R3-healthcheck-port-fallback-untested` (sugerencia): falta probar que un `PORT` no válido usa 3000.
+    - `R3-healthcheck-timing-margin` (advertencia): el margen de 5 s de la prueba del servidor mudo puede ser justo en una CI lenta.
+    - `R3-trivy-db-network-flake` y `R4-trivy-db-download-no-cache` (advertencias): el job descarga la base de vulnerabilidades de Trivy en cada ejecución, sin caché; un fallo de red tumba la CI. Para la Parte 9 (mantenimiento de la CI).
+    - `R3-widget-csp-no-control` (sugerencia): la prueba de la CSP del widget en producción no tiene control positivo (L13 lo explica).
+    - `R4-healthcheck-liveness-only` (sugerencia): el healthcheck solo mira si el proceso contesta, no si llega a la base. Se valora en la PR C, con PostgreSQL.
+  - Entrega: bundle `.bundles/parte-08-b.bundle` (`main..parte-08/imagen`). El push y la PR los hace el responsable.
