@@ -60,4 +60,21 @@ describe("B1: healthcheck", () => {
 
     expect(await comprobar(puerto)).toBe(1);
   });
+
+  // Aviso del verificador de la PR B: un servidor que acepta la conexión pero nunca contesta no está sano,
+  // y el script se rinde a los 3 segundos, antes del límite de 5 del HEALTHCHECK.
+  it("si el servidor nunca contesta, no está sano y se rinde antes de 5 segundos", async () => {
+    const mudo = createServer(() => {
+      // No contesta nunca.
+    });
+    servidor = mudo;
+    await new Promise<void>((listo) => mudo.listen(0, "127.0.0.1", listo));
+    const inicio = Date.now();
+    try {
+      expect(await comprobar((mudo.address() as AddressInfo).port)).toBe(1);
+      expect(Date.now() - inicio).toBeLessThan(5000);
+    } finally {
+      mudo.closeAllConnections();
+    }
+  });
 });

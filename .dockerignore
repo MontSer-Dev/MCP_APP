@@ -2,6 +2,8 @@
 # Secretos: mcp-use start carga .env automáticamente si lo encuentra.
 .env
 .env.*
+**/.env
+**/.env.*
 !.env.example
 # Pruebas, dependencias locales y Git.
 test

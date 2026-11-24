@@ -80,6 +80,8 @@ describe("B1: .dockerignore", () => {
   it.each([
     ".env",
     ".env.*",
+    "**/.env",
+    "**/.env.*",
     "test",
     "node_modules",
     ".git",

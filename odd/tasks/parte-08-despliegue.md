@@ -43,7 +43,7 @@ Los requisitos citan el plan literalmente. Precedencia (del plan): «decisiones 
 | A6 | S7, S8 | inline | Cierre de la PR A: matriz, Snyk, verificador, revisión, entrega | hecho (L8–L10) | `b3f704f`, `0bf2314`, este commit |
 | B1 | S2.1, S2.2, S3.1, S4 | inline | Dockerfile multietapa y `.dockerignore` (imagen base: aprobación) | hecho (L11, L12) | `090c746` |
 | B2 | S8 | inline | CSP de producción, `frame-ancestors` y `Content-Disposition` con la imagen real | hecho (L13) | `864b42f` |
-| B3 | S2.3, S3.2, S4 | inline | Trivy en la CI (toca CI: aprobación) | hecho (L14) | este commit |
+| B3 | S2.3, S3.2, S4 | inline | Trivy en la CI (toca CI: aprobación) | hecho (L14) | `31222c9` |
 | B4 | S4 | inline | Cierre de la PR B | pendiente | — |
 | C1 | S2.4, S3.3, S4 | inline | docker-compose de producción con Caddy; HTTP → HTTPS | pendiente | — |
 | C2 | S2.5, S2.6, S3.4 | inline | Configuración de producción validada al arrancar | pendiente | — |
@@ -150,3 +150,21 @@ Previsión: unas 1.800 líneas en total, por encima de 400, así que se entrega 
     - `test/deploy/trivy-ci.test.ts` fija todo lo anterior;
     - documentado en `docs/seguridad/excepciones-auditoria.md`.
   - **Pasos del job reproducidos en local:** con las excepciones, exit 0; sin ellas (control), exit 1 con «Total: 2 (HIGH: 2)».
+- **L15 (2026-11-24, B4: verificador independiente de la PR B):** un primer intento quedó a medias porque se cortó la sesión; se relanzó desde cero. Revisó `main..31222c9` construyendo y ejecutando la imagen y con un análisis diferencial en el proceso de las cabeceras de 8 rutas, `main` frente a HEAD. **Sin bloqueos**, y los 7 puntos cumplidos.
+  - **Lo que confirmó:**
+    - los valores sintéticos de la compilación no quedan en la imagen (`docker history`);
+    - la imagen no escribe en sus ficheros (`EACCES`, y `EROFS` con `--read-only`);
+    - `/mcp/inspector` da 404;
+    - el comando de migraciones funciona desde la imagen;
+    - el JS y el CSS del widget se sirven igual con la CSP nueva;
+    - el diferencial solo muestra las cabeceras pedidas;
+    - Trivy aplica `expired_at` (con una fecha pasada vuelve a fallar);
+    - el Node de distroless no carga la `libssl` de Debian (`/proc/self/maps`).
+  - **Corregidos en una sola tanda** (RED → GREEN):
+    - **ADV-B3b:** las excepciones de Trivy quedan limitadas a su paquete (`purls: pkg:deb/debian/libssl3t64`). Con la imagen guardada, Trivy pasa; en el control, con la `purl` de otro paquete, falla.
+    - **ADV-B3c:** la prueba del job `image` ya no lee el job siguiente.
+    - **`.dockerignore`:** también `**/.env` y `**/.env.*`.
+    - **Healthcheck:** prueba contra un servidor que nunca contesta (sale con error en menos de 5 s).
+    - **ADV-D1:** listas del resumen ASVS actualizadas (14.4.7 cumple, 14.4.2 parcial).
+    - **ADV-B3a, documentado:** Trivy no ve el binario de Node de distroless ni su OpenSSL propio; se vigila a mano (`docs/seguridad/excepciones-auditoria.md`).
+  - **Aceptado:** una línea `GET /mcp 401` en el registro cada 30 s por el healthcheck.
