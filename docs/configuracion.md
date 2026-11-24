@@ -54,6 +54,7 @@ Con `NODE_ENV=production`, que la imagen fija siempre, el servidor no arranca co
 
 - `PERSISTENCE` tiene que ser `postgres`;
 - `OAUTH_ISSUER` y `MCP_RESOURCE_URL` tienen que ser `https`;
+- `MCP_URL`, la URL pública del servidor, se fija a mano y es `https`. mcp-use la usa para servir las vistas, y Claude calcula a partir de ella el dominio del widget;
 - `ALLOWED_ORIGINS` se fija a mano, y todos sus orígenes son `https` (los de por defecto, `http://localhost`, son de desarrollo).
 
 `OAUTH_JWKS_URL` puede ser `http` en una red interna (el servidor descarga las claves de Keycloak sin salir de ella).
@@ -117,6 +118,7 @@ Todos los servicios corren con el sistema de ficheros de solo lectura, sin ningu
    ```
    bash scripts/deploy/generar-env-produccion.sh /c/mcp-app-produccion/.env.produccion
    ```
+   Se niega a escribir dentro del repositorio, aunque la ruta lleve otras mayúsculas, y a sobrescribir. En Linux deja el fichero con permisos 600. En Windows (NTFS), `chmod` no tiene efecto: el fichero hereda los permisos de su carpeta, así que en un equipo con más cuentas conviene restringirla.
 2. Arrancar, desde la raíz del repositorio:
    ```
    docker compose --env-file C:\mcp-app-produccion\.env.produccion -f deploy/docker-compose.yml up -d --build

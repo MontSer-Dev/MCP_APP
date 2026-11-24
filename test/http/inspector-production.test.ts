@@ -32,6 +32,7 @@ const PRODUCCION_SINTETICA = {
   OAUTH_ISSUER: "https://issuer.invalid/realms/x",
   OAUTH_JWKS_URL: "https://issuer.invalid/realms/x/certs",
   MCP_RESOURCE_URL: "https://server.invalid/mcp",
+  MCP_URL: "https://server.invalid",
   ALLOWED_ORIGINS: "https://server.invalid",
 };
 

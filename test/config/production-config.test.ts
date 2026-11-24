@@ -10,6 +10,7 @@ const PRODUCCION = {
   PERSISTENCE: "postgres",
   OAUTH_ISSUER: "https://localhost/auth/realms/mcp-app",
   MCP_RESOURCE_URL: "https://localhost/mcp",
+  MCP_URL: "https://localhost",
   ALLOWED_ORIGINS: "https://localhost",
 };
 
@@ -24,6 +25,9 @@ describe("C2: configuración de producción", () => {
     ["PERSISTENCE", "memory"],
     ["OAUTH_ISSUER", "http://localhost:8180/realms/mcp-app-dev"],
     ["MCP_RESOURCE_URL", "http://localhost:3000/mcp"],
+    // MCP_URL es la URL pública que mcp-use usa para las vistas y de la que Claude calcula el dominio del widget.
+    ["MCP_URL", "http://localhost:3000"],
+    ["MCP_URL", undefined],
     ["ALLOWED_ORIGINS", "https://localhost,http://localhost:3000"],
     ["ALLOWED_ORIGINS", undefined],
   ] as const)("en producción rechaza %s = %s", (variable, valor) => {
