@@ -2,7 +2,7 @@
 
 Objetivo: el servidor usa PostgreSQL de verdad, se empaqueta en una imagen mínima y sin privilegios y se publica detrás de un proxy con HTTPS en el equipo local, con copias cifradas y restauración probada. Fuente de verdad: `docs/plan/Plan_MCP_App_V5.md` (sección «Parte 8», refuerzos V3 y V4; bloque D de la instalación).
 Rama: `stacked-to-main` en tres PR: A `parte-08/postgres` (A1–A6), B `parte-08/imagen` (B1–B4), C `parte-08/produccion-local` (C1–C4). La PR D (servidor remoto) queda fuera de esta parte (L2). Ejecutor de pruebas: Vitest. Paradas al final de cada PR y en las decisiones bloqueantes (L2).
-Estado: plan aprobado (L2); PR A mergeada (#37); PR B mergeada (#38); PR C en curso en `parte-08/produccion-local` (L17).
+Estado: plan aprobado (L2); PR A mergeada (#37); PR B mergeada (#38); PR C cerrada en `parte-08/produccion-local`, pendiente de push y merge (L25).
 
 ## Specs
 
@@ -309,3 +309,25 @@ Previsión: unas 1.800 líneas en total, por encima de 400, así que se entrega 
     - Probado en una base desechable con la misma imagen y contraseñas sintéticas: el script se ejecuta, cada rol entra con su contraseña y una incorrecta se rechaza. Confirma además que `--auth-local=scram-sha-256` no rompe la inicialización.
   - Cada arreglo tuvo su RED antes del GREEN.
   - **Aviso del verificador que se deja como está (A4):** la base conserva en su entorno las contraseñas de los roles, aunque solo las usa al inicializar.
+- **L25 (2026-11-24, cierre de la PR C):**
+  - **Revisión de gentle-ai** sobre el rango confirmado `main..parte-08/produccion-local`, de riesgo alto y con escalado del punto 2.
+    - El responsable eligió «Revisar este cambio».
+    - Las cuatro lentes trabajaron en paralelo: riesgo, resiliencia, legibilidad y fiabilidad.
+    - Resultado `approved`, aprobación registrada con `acknowledge-approved` (linaje `review-2e4fa2304e7e9724`, autoridad consumida). Ningún bloqueante.
+  - **11 avisos informativos**, como seguimiento para la PR D o la Parte 9:
+    - R1-001: `production-config.ts:21`.
+    - R2:
+      - `COPIAS_CONSERVAR` no se valida (`copia.sh:18`);
+      - el comentario de `index.ts:43-44` no nombra `MCP_URL`;
+      - una etiqueta de desarrollo en el cliente del realm (`realm-mcp-app.json:92-93`).
+    - R3:
+      - las pruebas de los scripts de copia solo leen el texto;
+      - `generar-claves.sh` puede dejar un estado parcial;
+      - no se verifica la copia de Keycloak;
+      - la restauración compara con la base en uso, no con la copia misma.
+    - R4:
+      - la copia de Keycloak no se verifica;
+      - pueden quedar ficheros parciales huérfanos (`copia.sh:35-40`);
+      - la comprobación de la restauración depende de la base en uso.
+  - Snyk: 0 problemas de severidad media o alta; los 5 de severidad baja son de pruebas anteriores a la PR C.
+  - **Entrega:** bundle `.bundles/parte-08-c.bundle`, PR contra `main`.
