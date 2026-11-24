@@ -288,3 +288,24 @@ Previsión: unas 1.800 líneas en total, por encima de 400, así que se entrega 
     - `docs/privacidad/telemetria.md`: la producción local.
     - `docs/seguridad/matriz-requisitos-v4.md`: ALIAS-004 cumplido, ALIAS-007 cumplido en la producción local, PRIV-002 parcial (falta el borrado físico a los 30 días y la caché del host, Parte 9).
     - Guía de la prueba manual: cómo retirar la entrada `tareas-local` y el formato de la fecha.
+- **L24 (2026-11-24, C4: verificador independiente y correcciones):**
+  - **Verificador:** sin bloqueantes.
+    - 899 pruebas, lint y tipos en verde.
+    - En vivo: 17 variantes de ruta para llegar a la consola de administración o al realm master dan 403; usuarios, sistema de ficheros de solo lectura y capacidades de los 5 servicios correctos; ninguna regla `trust`; privilegios de los roles correctos.
+  - **Decisión del responsable:** «A1, A2, A3 y A4 (Recomendado)». A5 (probar la restauración de la copia de Keycloak) y A7 (post-logout con comodín, sin HSTS) quedan para la PR D.
+  - **A1, reproducido por el verificador.** El generador de secretos comparaba las rutas distinguiendo mayúsculas, y NTFS no las distingue: con `C:\DEV_SPEC\…` escribía dentro del repositorio.
+    - Arreglo: compara en minúsculas.
+    - Probado en Windows con `/C/DEV_SPEC/MCP_APP/tmp-a1/.env.produccion`: se niega y no crea nada.
+    - En NTFS, `chmod 600` no tiene efecto, así que lo que decían L20 y el script sobre los permisos 600 solo vale en Linux. Corregido en el script y en `docs/configuracion.md`.
+  - **A2.** El generador creaba la carpeta destino antes de negarse.
+    - Arreglo: todas las comprobaciones van antes de crear nada (`realpath -m`).
+    - También se niega con un enlace simbólico roto.
+    - La prueba de «se niega» comprueba ahora el mensaje y que el contenido no cambia.
+  - **A3.** `MCP_URL`, la URL pública del servidor (S2.6), no se validaba.
+    - Arreglo: en producción tiene que estar fijada y ser `https`.
+    - Documentado en «Reglas de producción».
+  - **A4.** `01-roles.sh` pasaba las contraseñas de los roles por la línea de comandos de `psql`, donde se ven con `ps`.
+    - Arreglo: `psql` las lee del entorno con `\getenv`.
+    - Probado en una base desechable con la misma imagen y contraseñas sintéticas: el script se ejecuta, cada rol entra con su contraseña y una incorrecta se rechaza. Confirma además que `--auth-local=scram-sha-256` no rompe la inicialización.
+  - Cada arreglo tuvo su RED antes del GREEN.
+  - **Aviso del verificador que se deja como está (A4):** la base conserva en su entorno las contraseñas de los roles, aunque solo las usa al inicializar.
