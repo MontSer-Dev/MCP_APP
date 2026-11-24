@@ -196,3 +196,11 @@ Previsión: unas 1.800 líneas en total, por encima de 400, así que se entrega 
     - red interna con solo Caddy publicado;
     - validación de producción al arrancar;
     - `.env.produccion` generado por script y nunca leído por el agente.
+- **L18 (2026-11-24, C2, primera parte: reglas de producción):** RED → GREEN.
+  - `src/config/production-config.ts` (`assertProductionReady`). Con `NODE_ENV=production`: `PERSISTENCE=postgres`; `OAUTH_ISSUER` y `MCP_RESOURCE_URL` en `https`; `ALLOWED_ORIGINS` fijada a mano y toda en `https`. El error nombra la variable sin repetir el valor; fuera de producción no exige nada. `index.ts` la aplica después de validar el formato de cada variable.
+  - Pruebas: unitarias (`test/config/production-config.test.ts`) y de composición (en producción y con memoria, `index.ts` no arranca).
+  - **Dos pruebas anteriores dejaron de arrancar**, porque usaban `NODE_ENV=production` con configuración de desarrollo:
+    - `inspector-production` pasa a una configuración de producción sintética (PostgreSQL y `https` con dominios `.invalid`; no toca la base ni verifica tokens);
+    - la de la CSP del widget deja de fijar `NODE_ENV`, que dentro del proceso no decide esa CSP (L13), y su título dice lo que de verdad comprueba.
+  - `docs/configuracion.md`: sección «Reglas de producción».
+  - Suite: 857 pruebas; lint y tipos sin errores.

@@ -4,6 +4,7 @@ import { createAccessTokenVerifier, createOAuthProvider } from "./src/auth/oauth
 import { identityFromRequest } from "./src/auth/request-identity.js";
 import { loadAuthConfig } from "./src/config/auth-config.js";
 import { loadPersistenceConfig } from "./src/config/database-config.js";
+import { assertProductionReady } from "./src/config/production-config.js";
 import { seedDemoTasks } from "./src/config/demo-tasks.js";
 import { loadServerConfig } from "./src/config/server-config.js";
 import { SERVER_INFO } from "./src/config/server-info.js";
@@ -38,7 +39,11 @@ const tokenVerifier = createAccessTokenVerifier(authConfig);
 // Part 8 (A1, A3; decision L3): PERSISTENCE=postgres|memory, required. With PostgreSQL, tasks and audit use
 // the application role and identity mappings the identity role (D6); migrations run separately
 // (npm run migrate), never from the server.
-const persistence = createPersistence(loadPersistenceConfig(process.env));
+const persistenceConfig = loadPersistenceConfig(process.env);
+// Part 8 (C2, decision L17): with NODE_ENV=production (always set by the image), development settings stop
+// the server here: in-memory data, a non-https issuer, resource or origin, or the default origins.
+assertProductionReady(process.env);
+const persistence = createPersistence(persistenceConfig);
 
 // Part 6 (C2): the bind host and port are explicit, even when they match the mcp-use defaults (audit H6).
 const server = new MCPServer({

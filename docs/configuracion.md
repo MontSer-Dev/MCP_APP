@@ -48,6 +48,16 @@ Con `postgres` son obligatorias también estas, sin valor por defecto:
 
 `LOCAL_DEMO_DATA=true` (tareas de ejemplo para cada persona nueva) solo se admite con `memory`: con `postgres` el servidor no arranca, para no sembrar tareas ficticias en una base real.
 
+## Reglas de producción (Parte 8, C2)
+
+Con `NODE_ENV=production`, que la imagen fija siempre, el servidor no arranca con una configuración de desarrollo (decisión L17 de la Parte 8):
+
+- `PERSISTENCE` tiene que ser `postgres`;
+- `OAUTH_ISSUER` y `MCP_RESOURCE_URL` tienen que ser `https`;
+- `ALLOWED_ORIGINS` se fija a mano, y todos sus orígenes son `https` (los de por defecto, `http://localhost`, son de desarrollo).
+
+`OAUTH_JWKS_URL` puede ser `http` en una red interna (el servidor descarga las claves de Keycloak sin salir de ella).
+
 ## Migraciones (Parte 8, A2)
 
 Las migraciones no las aplica el servidor. Se aplican antes, con un paso aparte:

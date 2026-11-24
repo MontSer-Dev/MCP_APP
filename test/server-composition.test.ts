@@ -127,3 +127,12 @@ describe("A3: dónde guarda los datos el servidor", () => {
     );
   });
 });
+
+// Parte 8, C2 (L17): en producción, index.ts aplica la validación de producción al arrancar.
+describe("C2: el servidor en producción", () => {
+  it("con NODE_ENV=production y memoria no arranca", async () => {
+    await expect(arrancar({ NODE_ENV: "production" })).rejects.toThrow(
+      "El servidor no está configurado: PERSISTENCE.",
+    );
+  });
+});
