@@ -5,7 +5,7 @@
 //   sin poder ganar privilegios; imágenes fijadas por digest.
 // - Los secretos llegan por variables desde un fichero fuera del repositorio, que genera un script.
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -94,6 +94,7 @@ describe("C1: compose de producción local", () => {
     expect(app).toContain("PERSISTENCE: postgres");
     expect(app).toContain("OAUTH_ISSUER: https://localhost/auth/realms/mcp-app");
     expect(app).toContain("MCP_RESOURCE_URL: https://localhost/mcp");
+    expect(app).toContain("MCP_URL: https://localhost\n");
     expect(app).toContain("ALLOWED_ORIGINS: https://localhost");
   });
 
@@ -184,6 +185,15 @@ describe("C1: roles de la base de producción (ADR-002)", () => {
     );
     expect(roles).not.toMatch(/GRANT[^;]*DELETE[^;]*app_user/);
   });
+
+  it("las contraseñas no van en la línea de comandos de psql (se verían con ps): las lee con \\getenv", () => {
+    for (const rol of ["app", "identity", "migrator", "keycloak"]) {
+      const variable = `${rol.toUpperCase()}_DB_PASSWORD`;
+      expect(roles).not.toMatch(new RegExp(`-v \\w+="\\$${variable}"`));
+      expect(roles).toContain(`\\getenv ${rol}_password ${variable}`);
+      expect(roles).toContain(`PASSWORD :'${rol}_password'`);
+    }
+  });
 });
 
 describe("C1: generador de secretos de producción", () => {
@@ -223,10 +233,46 @@ describe("C1: generador de secretos de producción", () => {
     const destino = join(carpeta, ".env.produccion");
     execFileSync("bash", [SCRIPT, destino]);
 
-    expect(spawnSync("bash", [SCRIPT, destino]).status).not.toBe(0);
-    const dentro = spawnSync("bash", [SCRIPT, "deploy/.env.produccion"]);
+    const antes = readFileSync(destino, "utf8");
+    const otraVez = spawnSync("bash", [SCRIPT, destino], { encoding: "utf8" });
+    expect(otraVez.status).not.toBe(0);
+    expect(otraVez.stderr).toContain("Me niego a sobrescribir");
+    expect(readFileSync(destino, "utf8")).toBe(antes);
+
+    const dentro = spawnSync("bash", [SCRIPT, "deploy/.env.produccion"], { encoding: "utf8" });
     expect(dentro.status).not.toBe(0);
+    expect(dentro.stderr).toContain("Me niego a escribir secretos dentro del repositorio");
     expect(existsSync("deploy/.env.produccion")).toBe(false);
+  });
+
+  it("al negarse no deja carpetas creadas dentro del repositorio", () => {
+    const resultado = spawnSync("bash", [SCRIPT, "deploy/carpeta-nueva/.env.produccion"], {
+      encoding: "utf8",
+    });
+    expect(resultado.status).not.toBe(0);
+    expect(resultado.stderr).toContain("Me niego a escribir secretos dentro del repositorio");
+    expect(existsSync("deploy/carpeta-nueva")).toBe(false);
+  });
+
+  it("reconoce el repositorio aunque la ruta cambie las mayúsculas (Windows no las distingue)", () => {
+    // En NTFS, C:\DEV_SPEC\... es la misma carpeta que C:\dev_spec\...: la comparación no puede distinguirlas.
+    const raiz = execFileSync("pwd", ["-P"], { encoding: "utf8" }).trim();
+    const otraCaja = raiz.replace(/[a-z]/g, (letra) => letra.toUpperCase());
+    const resultado = spawnSync("bash", [SCRIPT, `${otraCaja}/carpeta-nueva/.env.produccion`], {
+      encoding: "utf8",
+    });
+    expect(resultado.status).not.toBe(0);
+    expect(resultado.stderr).toContain("Me niego a escribir secretos dentro del repositorio");
+  });
+
+  it("se niega a escribir a través de un enlace simbólico, aunque apunte a un fichero que no existe", () => {
+    carpeta = mkdtempSync(join(tmpdir(), "env-produccion-"));
+    const enlace = join(carpeta, ".env.produccion");
+    symlinkSync(join(carpeta, "no-existe"), enlace);
+    const resultado = spawnSync("bash", [SCRIPT, enlace], { encoding: "utf8" });
+    expect(resultado.status).not.toBe(0);
+    expect(resultado.stderr).toContain("Me niego a sobrescribir");
+    expect(existsSync(join(carpeta, "no-existe"))).toBe(false);
   });
 });
 

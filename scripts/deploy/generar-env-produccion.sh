@@ -4,7 +4,8 @@
 # - El fichero va FUERA del repositorio: la carpeta del repositorio se comparte con el contenedor de
 #   desarrollo, y así el agente nunca lo ve. Se niega a escribir dentro del repositorio.
 # - Nunca muestra los valores y se niega a sobrescribir un fichero existente.
-# - Permisos 600.
+# - Permisos 600 donde el sistema de ficheros los admite (Linux). En Windows (NTFS), chmod no tiene efecto:
+#   el fichero queda con los permisos heredados de su carpeta (ver docs/configuracion.md).
 # Uso (Git Bash en Windows, desde la raíz del repositorio):
 #   bash scripts/deploy/generar-env-produccion.sh /c/mcp-app-produccion/.env.produccion
 set -euo pipefail
@@ -15,18 +16,22 @@ if [ "$#" -ne 1 ]; then
 fi
 target="$1"
 repo_root=$(cd "$(dirname "$0")/../.." && pwd -P)
-target_dir=$(mkdir -p "$(dirname "$target")" && cd "$(dirname "$target")" && pwd -P)
+# Todas las comprobaciones van ANTES de crear nada. realpath -m resuelve la carpeta aunque todavía no exista.
+target_dir=$(realpath -m -- "$(dirname "$target")")
 
-case "$target_dir/" in
-  "$repo_root"/*)
+# En minúsculas: Windows (NTFS) no distingue C:\DEV_SPEC de C:\dev_spec.
+case "${target_dir,,}/" in
+  "${repo_root,,}"/*)
     echo "Me niego a escribir secretos dentro del repositorio: elige una carpeta fuera." >&2
     exit 1
     ;;
 esac
-if [ -e "$target" ]; then
+# -L también detecta un enlace simbólico que apunta a un fichero que no existe.
+if [ -e "$target" ] || [ -L "$target" ]; then
   echo "Me niego a sobrescribir $target. Bórralo a mano si de verdad quieres regenerarlo." >&2
   exit 1
 fi
+mkdir -p -- "$target_dir"
 
 random_secret() {
   openssl rand -hex 24
