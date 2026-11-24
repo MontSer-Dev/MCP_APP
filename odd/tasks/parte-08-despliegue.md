@@ -2,7 +2,7 @@
 
 Objetivo: el servidor usa PostgreSQL de verdad, se empaqueta en una imagen mínima y sin privilegios y se publica detrás de un proxy con HTTPS en el equipo local, con copias cifradas y restauración probada. Fuente de verdad: `docs/plan/Plan_MCP_App_V5.md` (sección «Parte 8», refuerzos V3 y V4; bloque D de la instalación).
 Rama: `stacked-to-main` en tres PR: A `parte-08/postgres` (A1–A6), B `parte-08/imagen` (B1–B4), C `parte-08/produccion-local` (C1–C4). La PR D (servidor remoto) queda fuera de esta parte (L2). Ejecutor de pruebas: Vitest. Paradas al final de cada PR y en las decisiones bloqueantes (L2).
-Estado: plan aprobado (L2); PR A mergeada (#37); PR B lista para entregar en `parte-08/imagen` (L16).
+Estado: plan aprobado (L2); PR A mergeada (#37); PR B mergeada (#38); PR C en curso en `parte-08/produccion-local` (L17).
 
 ## Specs
 
@@ -45,10 +45,10 @@ Los requisitos citan el plan literalmente. Precedencia (del plan): «decisiones 
 | B2 | S8 | inline | CSP de producción, `frame-ancestors` y `Content-Disposition` con la imagen real | hecho (L13) | `864b42f` |
 | B3 | S2.3, S3.2, S4 | inline | Trivy en la CI (toca CI: aprobación) | hecho (L14) | `31222c9` |
 | B4 | S4 | inline | Cierre de la PR B | hecho (L15, L16) | `2b0fd56`, este commit |
-| C1 | S2.4, S3.3, S4 | inline | docker-compose de producción con Caddy; HTTP → HTTPS | pendiente | — |
-| C2 | S2.5, S2.6, S3.4 | inline | Configuración de producción validada al arrancar | pendiente | — |
-| C3 | S2.7, S3.5, S4, S5, S7 ALIAS-007 y PRIV-002 | inline | Copias cifradas y restauración demostrada (herramienta de cifrado: aprobación) | pendiente | — |
-| C4 | S6, S8 | inline | Separación de entornos, inventario de proveedores y cierre de la PR C | pendiente | — |
+| C1 | S2.4, S3.3, S4, S6 | inline | docker-compose de producción en `deploy/`: Caddy (HTTPS en `https://localhost`, consola de Keycloak bloqueada), app, Keycloak de producción en `/auth`, PostgreSQL con 4 roles, servicio `migrate`, red interna; secretos en `.env.produccion` generado por script (L17) | pendiente | — |
+| C2 | S2.5, S2.6, S3.4 | inline | Validación de producción al arrancar (`NODE_ENV=production`: sin memoria, emisor, recurso y orígenes `https`) y widget compilado en línea (`mcp-use build --inline`, sin CORS) (L17) | pendiente | — |
+| C3 | S2.7, S3.5, S4, S5, S7 ALIAS-007 y PRIV-002 | inline | Copias `pg_dump` cifradas con `gpg` de clave pública (sin dependencias nuevas), carpeta fuera del repositorio, 7 últimas; restauración demostrada con ALIAS-007 y PRIV-002 (L17) | pendiente | — |
+| C4 | S6, S8 | inline | Separación de entornos, inventario de proveedores, prueba manual con pepe y luis por `https://localhost/mcp` y cierre de la PR C | pendiente | — |
 
 Previsión: unas 1.800 líneas en total, por encima de 400, así que se entrega en tres PR encadenadas a `main`, como la Parte 7 (L2).
 
@@ -179,3 +179,20 @@ Previsión: unas 1.800 líneas en total, por encima de 400, así que se entrega 
     - `R3-widget-csp-no-control` (sugerencia): la prueba de la CSP del widget en producción no tiene control positivo (L13 lo explica).
     - `R4-healthcheck-liveness-only` (sugerencia): el healthcheck solo mira si el proceso contesta, no si llega a la base. Se valora en la PR C, con PostgreSQL.
   - Entrega: bundle `.bundles/parte-08-b.bundle` (`main..parte-08/imagen`). El push y la PR los hace el responsable.
+- **L17 (2026-11-24, plan de la PR C aprobado, literal):** «Apruebo el plan (Recomendado)». La opción decía: «Empiezo por C2 (validación de producción) y el widget en línea, que son código con TDD; después el compose con Caddy y Keycloak, y al final las copias. Te enseñaré los diffs de configuración de seguridad antes de cada commit.»
+  - Un explorador de solo lectura mapeó la PR C:
+    - el CORS del widget: al activar `cors` con nuestra lista (`index.ts:58-60`), mcp-use quita el `Access-Control-Allow-Origin: *` de los recursos de las vistas; `mcp-use build --inline` mete el JS en el HTML;
+    - el dominio de Claude: `{hash}.claudemcpcontent.com` con `_meta.ui.domain`, que según la documentación de Claude no está disponible para conectores locales;
+    - Caddy 2.11.9-alpine, `sha256:003a978…`, creada el 2026-11-05, que corre como root por defecto;
+    - la imagen de PostgreSQL trae `gpg` 2.4.7 y OpenSSL 3.5.7, pero no `age`;
+    - Keycloak 26 en modo producción.
+  - Decisiones del plan:
+    - widget en línea; `ui.domain` y Claude web quedan para la PR D;
+    - `https://localhost` con Keycloak en `/auth` (Windows no resuelve `*.localhost` sin editar `hosts`), y la consola de administración bloqueada en Caddy;
+    - Caddy sin privilegios si puede abrir los puertos, y si no, root solo con `NET_BIND_SERVICE`;
+    - Keycloak de producción propio;
+    - base con 4 roles (ADR-002), `scram` y sin `trust`, y migraciones como servicio de un solo uso;
+    - copias con `gpg` y clave pública (la privada, fuera), en una carpeta de Windows fuera del repositorio, guardando las 7 últimas;
+    - red interna con solo Caddy publicado;
+    - validación de producción al arrancar;
+    - `.env.produccion` generado por script y nunca leído por el agente.
