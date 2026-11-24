@@ -1,0 +1,145 @@
+{
+  "realm": "mcp-app",
+  "displayName": "MCP App",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "resetPasswordAllowed": false,
+  "rememberMe": false,
+  "loginWithEmailAllowed": false,
+  "duplicateEmailsAllowed": false,
+  "bruteForceProtected": true,
+  "defaultSignatureAlgorithm": "RS256",
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+  "defaultDefaultClientScopes": ["basic"],
+  "defaultOptionalClientScopes": ["tareas:leer", "tareas:escribir"],
+  "clientScopes": [
+    {
+      "name": "basic",
+      "description": "Identificador del usuario (sub) en el token de acceso",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "false",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "sub",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-sub-mapper",
+          "consentRequired": false,
+          "config": {
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "tareas:leer",
+      "description": "Leer las tareas propias",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "true",
+        "consent.screen.text": "Leer tus tareas"
+      },
+      "protocolMappers": [
+        {
+          "name": "audiencia-servidor-mcp",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "https://localhost/mcp",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "tareas:escribir",
+      "description": "Crear, editar, completar y borrar las tareas propias",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "true",
+        "consent.screen.text": "Crear, editar, completar y borrar tus tareas"
+      },
+      "protocolMappers": [
+        {
+          "name": "audiencia-servidor-mcp",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "https://localhost/mcp",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "mcp-app-cliente",
+      "name": "Cliente de desarrollo (Inspector)",
+      "description": "Cliente público con PKCE para la prueba manual de la Parte 7",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "consentRequired": false,
+      "fullScopeAllowed": false,
+      "redirectUris": ["http://127.0.0.1:3335/oauth/callback"],
+      "webOrigins": [],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "https://localhost/*"
+      },
+      "defaultClientScopes": ["basic"],
+      "optionalClientScopes": ["tareas:leer", "tareas:escribir"]
+    }
+  ],
+  "users": [
+    {
+      "username": "pepe",
+      "enabled": true,
+      "firstName": "Pepe",
+      "lastName": "Prueba",
+      "email": "pepe@example.invalid",
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${PEPE_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "luis",
+      "enabled": true,
+      "firstName": "Luis",
+      "lastName": "Prueba",
+      "email": "luis@example.invalid",
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${LUIS_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}

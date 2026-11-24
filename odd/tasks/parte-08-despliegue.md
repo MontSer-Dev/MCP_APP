@@ -2,7 +2,7 @@
 
 Objetivo: el servidor usa PostgreSQL de verdad, se empaqueta en una imagen mínima y sin privilegios y se publica detrás de un proxy con HTTPS en el equipo local, con copias cifradas y restauración probada. Fuente de verdad: `docs/plan/Plan_MCP_App_V5.md` (sección «Parte 8», refuerzos V3 y V4; bloque D de la instalación).
 Rama: `stacked-to-main` en tres PR: A `parte-08/postgres` (A1–A6), B `parte-08/imagen` (B1–B4), C `parte-08/produccion-local` (C1–C4). La PR D (servidor remoto) queda fuera de esta parte (L2). Ejecutor de pruebas: Vitest. Paradas al final de cada PR y en las decisiones bloqueantes (L2).
-Estado: plan aprobado (L2); PR A mergeada (#37); PR B lista para entregar en `parte-08/imagen` (L16).
+Estado: plan aprobado (L2); PR A mergeada (#37); PR B mergeada (#38); PR C cerrada en `parte-08/produccion-local`, pendiente de push y merge (L25).
 
 ## Specs
 
@@ -45,10 +45,10 @@ Los requisitos citan el plan literalmente. Precedencia (del plan): «decisiones 
 | B2 | S8 | inline | CSP de producción, `frame-ancestors` y `Content-Disposition` con la imagen real | hecho (L13) | `864b42f` |
 | B3 | S2.3, S3.2, S4 | inline | Trivy en la CI (toca CI: aprobación) | hecho (L14) | `31222c9` |
 | B4 | S4 | inline | Cierre de la PR B | hecho (L15, L16) | `2b0fd56`, este commit |
-| C1 | S2.4, S3.3, S4 | inline | docker-compose de producción con Caddy; HTTP → HTTPS | pendiente | — |
-| C2 | S2.5, S2.6, S3.4 | inline | Configuración de producción validada al arrancar | pendiente | — |
-| C3 | S2.7, S3.5, S4, S5, S7 ALIAS-007 y PRIV-002 | inline | Copias cifradas y restauración demostrada (herramienta de cifrado: aprobación) | pendiente | — |
-| C4 | S6, S8 | inline | Separación de entornos, inventario de proveedores y cierre de la PR C | pendiente | — |
+| C1 | S2.4, S3.3, S4, S6 | inline | docker-compose de producción en `deploy/`: Caddy (HTTPS en `https://localhost`, consola de Keycloak bloqueada), app, Keycloak de producción en `/auth`, PostgreSQL con 4 roles, servicio `migrate`, red interna; secretos en `.env.produccion` generado por script (L17) | hecho (L20) | este commit |
+| C2 | S2.5, S2.6, S3.4 | inline | Validación de producción al arrancar (`NODE_ENV=production`: sin memoria, emisor, recurso y orígenes `https`) y widget compilado en línea (`mcp-use build --inline`, sin CORS) (L17) | hecho (L18, L19) | `add24bb`, este commit |
+| C3 | S2.7, S3.5, S4, S5, S7 ALIAS-007 y PRIV-002 | inline | Copias `pg_dump` cifradas con `gpg` de clave pública (sin dependencias nuevas), carpeta fuera del repositorio, 7 últimas; restauración demostrada con ALIAS-007 y PRIV-002 (L17) | hecho (L21, L22; PRIV-002 en C4) | `5162792` |
+| C4 | S6, S8 | inline | Separación de entornos, inventario de proveedores, prueba manual con pepe y luis por `https://localhost/mcp` y cierre de la PR C | hecho (L22, L23) | este commit |
 
 Previsión: unas 1.800 líneas en total, por encima de 400, así que se entrega en tres PR encadenadas a `main`, como la Parte 7 (L2).
 
@@ -179,3 +179,155 @@ Previsión: unas 1.800 líneas en total, por encima de 400, así que se entrega 
     - `R3-widget-csp-no-control` (sugerencia): la prueba de la CSP del widget en producción no tiene control positivo (L13 lo explica).
     - `R4-healthcheck-liveness-only` (sugerencia): el healthcheck solo mira si el proceso contesta, no si llega a la base. Se valora en la PR C, con PostgreSQL.
   - Entrega: bundle `.bundles/parte-08-b.bundle` (`main..parte-08/imagen`). El push y la PR los hace el responsable.
+- **L17 (2026-11-24, plan de la PR C aprobado, literal):** «Apruebo el plan (Recomendado)». La opción decía: «Empiezo por C2 (validación de producción) y el widget en línea, que son código con TDD; después el compose con Caddy y Keycloak, y al final las copias. Te enseñaré los diffs de configuración de seguridad antes de cada commit.»
+  - Un explorador de solo lectura mapeó la PR C:
+    - el CORS del widget: al activar `cors` con nuestra lista (`index.ts:58-60`), mcp-use quita el `Access-Control-Allow-Origin: *` de los recursos de las vistas; `mcp-use build --inline` mete el JS en el HTML;
+    - el dominio de Claude: `{hash}.claudemcpcontent.com` con `_meta.ui.domain`, que según la documentación de Claude no está disponible para conectores locales;
+    - Caddy 2.11.9-alpine, `sha256:003a978…`, creada el 2026-11-05, que corre como root por defecto;
+    - la imagen de PostgreSQL trae `gpg` 2.4.7 y OpenSSL 3.5.7, pero no `age`;
+    - Keycloak 26 en modo producción.
+  - Decisiones del plan:
+    - widget en línea; `ui.domain` y Claude web quedan para la PR D;
+    - `https://localhost` con Keycloak en `/auth` (Windows no resuelve `*.localhost` sin editar `hosts`), y la consola de administración bloqueada en Caddy;
+    - Caddy sin privilegios si puede abrir los puertos, y si no, root solo con `NET_BIND_SERVICE`;
+    - Keycloak de producción propio;
+    - base con 4 roles (ADR-002), `scram` y sin `trust`, y migraciones como servicio de un solo uso;
+    - copias con `gpg` y clave pública (la privada, fuera), en una carpeta de Windows fuera del repositorio, guardando las 7 últimas;
+    - red interna con solo Caddy publicado;
+    - validación de producción al arrancar;
+    - `.env.produccion` generado por script y nunca leído por el agente.
+- **L18 (2026-11-24, C2, primera parte: reglas de producción):** RED → GREEN.
+  - `src/config/production-config.ts` (`assertProductionReady`). Con `NODE_ENV=production`: `PERSISTENCE=postgres`; `OAUTH_ISSUER` y `MCP_RESOURCE_URL` en `https`; `ALLOWED_ORIGINS` fijada a mano y toda en `https`. El error nombra la variable sin repetir el valor; fuera de producción no exige nada. `index.ts` la aplica después de validar el formato de cada variable.
+  - Pruebas: unitarias (`test/config/production-config.test.ts`) y de composición (en producción y con memoria, `index.ts` no arranca).
+  - **Dos pruebas anteriores dejaron de arrancar**, porque usaban `NODE_ENV=production` con configuración de desarrollo:
+    - `inspector-production` pasa a una configuración de producción sintética (PostgreSQL y `https` con dominios `.invalid`; no toca la base ni verifica tokens);
+    - la de la CSP del widget deja de fijar `NODE_ENV`, que dentro del proceso no decide esa CSP (L13), y su título dice lo que de verdad comprueba.
+  - `docs/configuracion.md`: sección «Reglas de producción».
+  - Suite: 857 pruebas; lint y tipos sin errores.
+- **L19 (2026-11-24, C2, segunda parte: widget en línea):** RED → GREEN.
+  - `package.json` (`build`) y el `Dockerfile` usan `mcp-use build --inline`; una prueba de `test/deploy/docker-image.test.ts` lo fija.
+  - **Problema encontrado al construir la imagen:** `mcp-use build` fija `NODE_ENV ??= "production"` (`@mcp-use/cli`) e importa `index.ts`, así que las reglas de L18 rechazaban los valores sintéticos en memoria de la compilación.
+  - **Solución:** las reglas no se aplican con `MCP_USE_PHASE=build`, la fase en la que mcp-use solo lee las herramientas y las vistas, sin servir peticiones. Se descartaron dos alternativas: `NODE_ENV=development` en la compilación, que podría compilar el widget en modo desarrollo, y una configuración de producción completa en el Dockerfile, que exigiría contraseñas falsas.
+  - Pruebas: en la fase de compilación no se exige nada; en cualquier otra fase, sí.
+  - **Con la imagen reconstruida:**
+    - el manifiesto declara la vista `inline`, con el JS (502 KB) y el CSS dentro;
+    - en producción y con memoria, el contenedor no arranca («El servidor no está configurado: PERSISTENCE.»).
+  - `docs/configuracion.md` actualizado.
+- **L20 (2026-11-24, C1: compose de producción local):** RED → GREEN, y comprobado con el stack levantado.
+  - **Ficheros:**
+    - `deploy/docker-compose.yml`: caddy, app, migrate, db y keycloak, con redes `borde` e `interna` (`internal: true`);
+    - `deploy/Caddyfile`;
+    - `deploy/keycloak/Dockerfile`: imagen optimizada (`kc.sh build` con PostgreSQL, salud y `/auth`), para arrancar con `start --optimized` y el sistema de ficheros de solo lectura;
+    - `deploy/keycloak/realm-mcp-app.json`: realm `mcp-app`, derivado del de desarrollo. El cliente `mcp-app-cliente` solo admite `http://127.0.0.1:3335/oauth/callback`, la audiencia es `https://localhost/mcp` y pepe y luis son sintéticos, con contraseñas por variable;
+    - `deploy/postgres/init/01-roles.sh`: cuatro roles, con el de migraciones dueño de `app`, la aplicación con SELECT, INSERT y UPDATE, identidad dueña de `identity` y `scram-sha-256`;
+    - `scripts/deploy/generar-env-produccion.sh`: secretos aleatorios **fuera del repositorio**, con permisos 600. Se niega a escribir dentro del repositorio y a sobrescribir.
+  - **Endurecimiento de cada servicio:**
+    - todos con `read_only`, `cap_drop: ALL` y `no-new-privileges`, sin `cap_add`;
+    - Caddy es root sin ninguna capacidad: abre 80 y 443 gracias al sysctl `net.ipv4.ip_unprivileged_port_start=0` de su espacio de red;
+    - PostgreSQL corre como 999 desde el principio, con tmpfs en `/var/run/postgresql`;
+    - Keycloak corre como 1000, con tmpfs en `data/tmp`.
+  - **Pruebas:** `test/deploy/produccion-local.test.ts` cubre el compose, el Caddyfile, el realm, los roles y el generador (que se ejecuta de verdad).
+  - **Stack levantado en Windows** (secretos generados por el responsable, nunca leídos):
+    - la base, las migraciones (5 de `app` y 1 de `identity`), Keycloak y la aplicación quedan sanos;
+    - `docker inspect`: los cinco con `ReadonlyRootfs=true`, `CapDrop=[ALL]` y `CapAdd=[]`;
+    - solo Caddy publica puertos, 80 y 443 en `127.0.0.1` (el 3000 y el 5432 abiertos son del entorno de desarrollo);
+    - con el certificado raíz de Caddy: `http://` da 308 a `https://`; `/mcp` da 401; los metadatos del recurso nombran `https://localhost/mcp` y el emisor es `https://localhost/auth/realms/mcp-app`; sin el certificado, el TLS falla.
+  - **Fallo de seguridad encontrado al probar y corregido:** la consola de administración de Keycloak respondía **200 desde fuera**, y el realm master llegaba a Keycloak. Caddy ordena las directivas a su manera (`handle` antes que `respond`), así que el bloqueo no se aplicaba. Ahora va dentro de `route`, que respeta el orden; una prueba lo fija. Reprobado: `/auth/admin/…` y `/auth/realms/master/…` dan 403, y el realm `mcp-app` sigue con 200.
+  - `migrate` lleva `pull_policy: never`: antes, compose intentaba descargar `mcp-app:produccion` de un registro.
+  - `docs/configuracion.md`: sección «Producción local».
+- **L21 (2026-11-24, C3, primera parte: copias cifradas):**
+  - **Ficheros:** `deploy/copias/generar-claves.sh`, `copia.sh` y `restaurar.sh`, y los servicios `claves`, `copia` y `restaurar` del compose. Llevan el perfil `operaciones`, sin privilegios ni puertos; `claves` corre sin red.
+  - **Pruebas** (`test/deploy/produccion-local.test.ts`, describe C3):
+    - la copia solo monta la clave pública, y la privada solo se monta para restaurar;
+    - cifra con la clave pública, sin contraseña guardada, y deja un SHA-256;
+    - copia las dos bases y conserva 7 de cada una, sin dejar copias a medias;
+    - la restauración va a una base aparte y compara identidades, alias y tareas;
+    - la clave privada lleva frase de paso y no se sobrescribe.
+  - Esta vez los scripts se escribieron antes que las pruebas, así que se hizo un control negativo: si la copia monta la clave privada, la prueba falla.
+  - **Claves:** el responsable las generó con su frase de paso. La clave pública es `ed25519/EAF2B25739A1B03D` con la subclave de cifrado `cv25519/B6F11C00F9044846`.
+  - **Comprobado en el stack:**
+    - la copia crea `mcp_app-…` y `keycloak-…` cifrados, con su `.sha256`, en `C:\mcp-app-copias`;
+    - sin la clave privada: no contienen la firma `PGDMP` de un volcado en claro; `gpg --list-packets` da `pubkey enc` para la subclave `B6F11C00F9044846` con `mdc_method: 2`; y descifrar es imposible;
+    - rotación con `COPIAS_CONSERVAR=1`: borra las antiguas y deja una de cada base.
+  - **Pendiente:** la prueba de restauración, después de la prueba manual con pepe y luis, para tener identidades y tareas reales que comparar.
+- **L22 (2026-11-24, C3 restauración y prueba manual de C4):** el responsable siguió `docs/ux/prueba-manual-parte-08.md`.
+  - **Certificado:** el responsable comprobó el sujeto y la huella, y lo importó en el almacén de su usuario.
+  - **pepe:** entra por `https://localhost` con la contraseña de producción. Empieza con 0 tareas y crea 3.
+  - **luis:** después del cierre de sesión, ve 0 tareas, sin ninguna de pepe, y crea la suya desde el formulario del widget.
+  - **Widget:** el widget visual «Mis tareas» aparece en Claude Desktop y permite crear tareas. Confirma C2 (`--inline`).
+  - **Consola de administración:** `https://localhost/auth/admin/` responde 403 en el navegador.
+  - **Copia y restauración (ALIAS-007):**
+    - la copia `20261124T201354Z` de `mcp_app` y de `keycloak` pasa la comprobación SHA-256;
+    - se descifra con la clave privada y la frase de paso del responsable, y se restaura en `mcp_app_restaurada`;
+    - identidades, alias y tareas, incluidas las borradas, salen «iguales», con 0 reasignaciones;
+    - un argumento inválido (`FECHA` literal) se rechaza con «Fecha no válida.».
+  - **Huecos de la guía, para corregir en C4:**
+    - no explica cómo desactivar la entrada `tareas-local`: el JSON no admite comentarios, así que hay que retirar el bloque;
+    - no pone un ejemplo del formato de la fecha.
+- **L23 (2026-11-24, C4: cierre de la producción local):**
+  - **Hallazgo: `trust` en el socket local.** El sondeo de la base en uso mostró `local all all trust`: el compose solo pedía `--auth-host=scram-sha-256`, y la imagen de postgres deja `trust` en el socket local si no se indica otra cosa. El socket solo se alcanza desde dentro del contenedor `db`, pero el pendiente S8 dice que `trust` no debe existir fuera de desarrollo.
+  - **Decisión del responsable:** «Scram y recrear base (Recomendado)».
+  - **Cambio:** `POSTGRES_INITDB_ARGS` lleva también `--auth-local=scram-sha-256`.
+    - RED: la prueba nueva de `test/deploy/produccion-local.test.ts` falla por la falta de `--auth-local`. GREEN con el cambio.
+    - La prueba ignora los comentarios del compose, que mencionan la palabra.
+  - **Volumen `pgdata` recreado:** el stack arranca sano y `migrate` termina con 0, con 5 migraciones de `app` y 1 de `identity`.
+    - `pg_hba_file_rules`: todas las reglas son `scram-sha-256`.
+    - `psql` por el socket sin contraseña falla con «no password supplied».
+    - La copia funciona contra la base nueva (`20261124T202139Z`).
+    - Se perdieron las tareas sintéticas de la prueba manual. Las copias anteriores siguen en `C:\mcp-app-copias`, pero ya no coinciden con la base en uso.
+  - **ALIAS-004 en la base de producción local, con roles por `SET ROLE` y sin ver secretos** (sondeo antes y después de recrear la base):
+    - el rol de la aplicación no lee ni inserta en `identity.identities` (`permission denied for schema identity`);
+    - no borra `app.audit_events` ni escribe `app.schema_migrations`;
+    - el rol de identidad no lee `app.tasks`.
+  - **Documentación:**
+    - `docs/configuracion.md`: sección «Separación de entornos» (S6).
+    - `docs/privacidad/matriz-proveedores.md`:
+      - producción local en el propio equipo y proveedor remoto pendiente de la PR D;
+      - filas de registros de imágenes y npm, y de la autoridad pública (PR D);
+      - inventario de almacenamiento y cachés.
+    - `docs/privacidad/telemetria.md`: la producción local.
+    - `docs/seguridad/matriz-requisitos-v4.md`: ALIAS-004 cumplido, ALIAS-007 cumplido en la producción local, PRIV-002 parcial (falta el borrado físico a los 30 días y la caché del host, Parte 9).
+    - Guía de la prueba manual: cómo retirar la entrada `tareas-local` y el formato de la fecha.
+- **L24 (2026-11-24, C4: verificador independiente y correcciones):**
+  - **Verificador:** sin bloqueantes.
+    - 899 pruebas, lint y tipos en verde.
+    - En vivo: 17 variantes de ruta para llegar a la consola de administración o al realm master dan 403; usuarios, sistema de ficheros de solo lectura y capacidades de los 5 servicios correctos; ninguna regla `trust`; privilegios de los roles correctos.
+  - **Decisión del responsable:** «A1, A2, A3 y A4 (Recomendado)». A5 (probar la restauración de la copia de Keycloak) y A7 (post-logout con comodín, sin HSTS) quedan para la PR D.
+  - **A1, reproducido por el verificador.** El generador de secretos comparaba las rutas distinguiendo mayúsculas, y NTFS no las distingue: con `C:\DEV_SPEC\…` escribía dentro del repositorio.
+    - Arreglo: compara en minúsculas.
+    - Probado en Windows con `/C/DEV_SPEC/MCP_APP/tmp-a1/.env.produccion`: se niega y no crea nada.
+    - En NTFS, `chmod 600` no tiene efecto, así que lo que decían L20 y el script sobre los permisos 600 solo vale en Linux. Corregido en el script y en `docs/configuracion.md`.
+  - **A2.** El generador creaba la carpeta destino antes de negarse.
+    - Arreglo: todas las comprobaciones van antes de crear nada (`realpath -m`).
+    - También se niega con un enlace simbólico roto.
+    - La prueba de «se niega» comprueba ahora el mensaje y que el contenido no cambia.
+  - **A3.** `MCP_URL`, la URL pública del servidor (S2.6), no se validaba.
+    - Arreglo: en producción tiene que estar fijada y ser `https`.
+    - Documentado en «Reglas de producción».
+  - **A4.** `01-roles.sh` pasaba las contraseñas de los roles por la línea de comandos de `psql`, donde se ven con `ps`.
+    - Arreglo: `psql` las lee del entorno con `\getenv`.
+    - Probado en una base desechable con la misma imagen y contraseñas sintéticas: el script se ejecuta, cada rol entra con su contraseña y una incorrecta se rechaza. Confirma además que `--auth-local=scram-sha-256` no rompe la inicialización.
+  - Cada arreglo tuvo su RED antes del GREEN.
+  - **Aviso del verificador que se deja como está (A4):** la base conserva en su entorno las contraseñas de los roles, aunque solo las usa al inicializar.
+- **L25 (2026-11-24, cierre de la PR C):**
+  - **Revisión de gentle-ai** sobre el rango confirmado `main..parte-08/produccion-local`, de riesgo alto y con escalado del punto 2.
+    - El responsable eligió «Revisar este cambio».
+    - Las cuatro lentes trabajaron en paralelo: riesgo, resiliencia, legibilidad y fiabilidad.
+    - Resultado `approved`, aprobación registrada con `acknowledge-approved` (linaje `review-2e4fa2304e7e9724`, autoridad consumida). Ningún bloqueante.
+  - **11 avisos informativos**, como seguimiento para la PR D o la Parte 9:
+    - R1-001: `production-config.ts:21`.
+    - R2:
+      - `COPIAS_CONSERVAR` no se valida (`copia.sh:18`);
+      - el comentario de `index.ts:43-44` no nombra `MCP_URL`;
+      - una etiqueta de desarrollo en el cliente del realm (`realm-mcp-app.json:92-93`).
+    - R3:
+      - las pruebas de los scripts de copia solo leen el texto;
+      - `generar-claves.sh` puede dejar un estado parcial;
+      - no se verifica la copia de Keycloak;
+      - la restauración compara con la base en uso, no con la copia misma.
+    - R4:
+      - la copia de Keycloak no se verifica;
+      - pueden quedar ficheros parciales huérfanos (`copia.sh:35-40`);
+      - la comprobación de la restauración depende de la base en uso.
+  - Snyk: 0 problemas de severidad media o alta; los 5 de severidad baja son de pruebas anteriores a la PR C.
+  - **Entrega:** bundle `.bundles/parte-08-c.bundle`, PR contra `main`.

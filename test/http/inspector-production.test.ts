@@ -17,10 +17,29 @@ const scripts = (
 
 let server: TaskServer;
 
+// Parte 8, C2: en producción el servidor exige PostgreSQL y https (production-config.ts). Valores sintéticos:
+// esta prueba no toca la base ni verifica tokens, solo pide rutas que deben dar 404.
+const PRODUCCION_SINTETICA = {
+  NODE_ENV: "production",
+  PERSISTENCE: "postgres",
+  DB_HOST: "db",
+  DB_PORT: "5432",
+  DB_NAME: "mcp_app_test",
+  APP_DB_USER: "test_app",
+  APP_DB_PASSWORD: "sintetica-sin-uso",
+  IDENTITY_DB_USER: "test_identity",
+  IDENTITY_DB_PASSWORD: "sintetica-sin-uso",
+  OAUTH_ISSUER: "https://issuer.invalid/realms/x",
+  OAUTH_JWKS_URL: "https://issuer.invalid/realms/x/certs",
+  MCP_RESOURCE_URL: "https://server.invalid/mcp",
+  MCP_URL: "https://server.invalid",
+  ALLOWED_ORIGINS: "https://server.invalid",
+};
+
 beforeAll(async () => {
-  vi.stubEnv("NODE_ENV", "production");
-  vi.resetModules();
   entornoOAuthDePrueba();
+  for (const [clave, valor] of Object.entries(PRODUCCION_SINTETICA)) vi.stubEnv(clave, valor);
+  vi.resetModules();
   server = (await import("../../index.ts")).default;
   server.__primeViews({ "lista-tareas": { kind: "inline", js: "", css: "" } });
 });

@@ -44,6 +44,14 @@ describe("B1: Dockerfile de producción", () => {
     expect(final).toContain("COPY --from=deps /app/node_modules ./node_modules");
   });
 
+  // Parte 8, C2 (L17): el JS y el CSS del widget van dentro del HTML del recurso MCP. Así el iframe del host
+  // no los pide a otro origen y no hace falta abrir CORS (L13: hoy salen sin Access-Control-Allow-Origin).
+  it("compila el widget en línea, y el script build hace lo mismo", () => {
+    expect(instrucciones).toMatch(/npx mcp-use build --inline$/m);
+    const paquete = JSON.parse(leer("package.json")) as { scripts: Record<string, string> };
+    expect(paquete.scripts.build).toBe("mcp-use build --inline");
+  });
+
   it("la etapa final declara un usuario sin privilegios", () => {
     expect(final).toMatch(/^USER 65532:65532$/m);
   });

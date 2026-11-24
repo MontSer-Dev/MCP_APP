@@ -5,6 +5,9 @@ Inventario de las herramientas del proyecto que pueden enviar datos de uso, y c�
 | Fuente | Destino | Cómo se desactiva | Evidencia |
 | ------ | ------- | ----------------- | --------- |
 | mcp-use (servidor) | PostHog (`eu.i.posthog.com`) | `MCP_USE_ANONYMIZED_TELEMETRY=false` en el servicio `dev` (`.devcontainer/docker-compose.yml`) y en `ci.yml` | `node_modules/mcp-use/dist/internal/usage.js`; prueba `src/privacy/telemetry-config.test.ts` |
+| mcp-use en la producción local (Parte 8) | PostHog (`eu.i.posthog.com`) | La misma variable, fijada en la etapa final del `Dockerfile`. Además, la aplicación vive en la red `interna` de `deploy/docker-compose.yml`, sin salida a Internet | `test/deploy/docker-image.test.ts`; `test/deploy/produccion-local.test.ts` (red interna) |
+| Keycloak y PostgreSQL (producción local) | — | No tienen salida: viven solo en la red interna | `deploy/docker-compose.yml`; `test/deploy/produccion-local.test.ts` |
+| Caddy (producción local) | — | Caddy 2 no incluye telemetría (la tenía Caddy 1). Es el único servicio con salida (red `borde`); con `local_certs` no contacta con ninguna autoridad de certificación | `deploy/Caddyfile` |
 | Inspector de mcp-use | PostHog, desde el navegador de Windows (fuera del cortafuegos) | La misma variable: el servidor inyecta `window.__MCP_USE_ANONYMIZED_TELEMETRY__ = false` en la página del Inspector | `curl` a la página del Inspector con el servidor en marcha (log de la Parte 0) |
 | Generador `create-mcp-use-app` 2.1.1 | `add-skill.vercel.sh` (solo al instalar skills) | `--no-skills` al generar (T2); no forma parte del proyecto | Código del paquete |
 | Claude Code | Telemetría, informes de error y actualizaciones | `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` y `DISABLE_UPDATES=1` en `/etc/claude-code/managed-settings.json` (T1c) | `managed-settings.json` |

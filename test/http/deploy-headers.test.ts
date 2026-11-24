@@ -86,11 +86,12 @@ describe("B2: CSP del widget en producción", () => {
   };
 
   // mcp-use añade 'unsafe-eval' y el WebSocket solo con la recarga en caliente del servidor de desarrollo
-  // (`mcp-use dev`, opción hmrWs; comprobado en index-node.js, L13). Esta prueba fija que nuestra composición,
-  // en producción, no los añade por su cuenta; que la imagen no use `mcp-use dev` lo fija la prueba del
-  // Dockerfile (CMD con `start` y NODE_ENV=production).
-  it("con NODE_ENV=production no lleva 'unsafe-eval' ni el WebSocket de desarrollo", async () => {
-    const csp = await cspDelWidget(await arrancar({ NODE_ENV: "production" }));
+  // (`mcp-use dev`, opción hmrWs; comprobado en index-node.js, L13); NODE_ENV no lo decide dentro del
+  // proceso. Esta prueba fija que nuestra composición no los añade por su cuenta; que la imagen arranque con
+  // `mcp-use start` y no con `dev` lo fija la prueba del Dockerfile. Sin NODE_ENV=production: en producción
+  // el servidor exige PostgreSQL y un emisor https (C2), y esta prueba usa el emisor de pruebas.
+  it("nuestra composición no añade 'unsafe-eval' ni el WebSocket de desarrollo", async () => {
+    const csp = await cspDelWidget(await arrancar());
 
     expect(csp).toContain('"csp"');
     expect(csp).not.toContain("unsafe-eval");
