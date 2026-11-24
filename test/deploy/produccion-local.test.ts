@@ -97,6 +97,15 @@ describe("C1: compose de producción local", () => {
     expect(app).toContain("ALLOWED_ORIGINS: https://localhost");
   });
 
+  it("la base pide contraseña scram también por el socket local: sin trust fuera de desarrollo", () => {
+    const db = servicio("db");
+    expect(db).toContain("POSTGRES_HOST_AUTH_METHOD: scram-sha-256");
+    expect(db).toMatch(/POSTGRES_INITDB_ARGS: .*--auth-host=scram-sha-256/);
+    expect(db).toMatch(/POSTGRES_INITDB_ARGS: .*--auth-local=scram-sha-256/);
+    const configuracion = compose.split("\n").filter((linea) => !/^\s*#/.test(linea));
+    expect(configuracion.join("\n")).not.toMatch(/\btrust\b/);
+  });
+
   it("Keycloak arranca en modo producción detrás del proxy, en /auth", () => {
     const keycloak = servicio("keycloak");
     expect(keycloak).toMatch(/- start\n/);

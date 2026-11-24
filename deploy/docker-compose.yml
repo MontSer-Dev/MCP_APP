@@ -104,7 +104,9 @@ services:
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?falta POSTGRES_PASSWORD}
       POSTGRES_HOST_AUTH_METHOD: scram-sha-256
-      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+      # scram también en el socket local de dentro del contenedor: sin trust fuera de desarrollo (S8).
+      # Solo se aplica al crear el volumen; el arranque de la imagen usa POSTGRES_PASSWORD para sus scripts.
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256 --auth-local=scram-sha-256
       APP_DB_USER: ${APP_DB_USER:?falta APP_DB_USER}
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:?falta APP_DB_PASSWORD}
       IDENTITY_DB_USER: ${IDENTITY_DB_USER:?falta IDENTITY_DB_USER}
