@@ -46,7 +46,7 @@ Los requisitos citan el plan literalmente. Precedencia (del plan): «decisiones 
 | B3 | S2.3, S3.2, S4 | inline | Trivy en la CI (toca CI: aprobación) | hecho (L14) | `31222c9` |
 | B4 | S4 | inline | Cierre de la PR B | hecho (L15, L16) | `2b0fd56`, este commit |
 | C1 | S2.4, S3.3, S4, S6 | inline | docker-compose de producción en `deploy/`: Caddy (HTTPS en `https://localhost`, consola de Keycloak bloqueada), app, Keycloak de producción en `/auth`, PostgreSQL con 4 roles, servicio `migrate`, red interna; secretos en `.env.produccion` generado por script (L17) | pendiente | — |
-| C2 | S2.5, S2.6, S3.4 | inline | Validación de producción al arrancar (`NODE_ENV=production`: sin memoria, emisor, recurso y orígenes `https`) y widget compilado en línea (`mcp-use build --inline`, sin CORS) (L17) | pendiente | — |
+| C2 | S2.5, S2.6, S3.4 | inline | Validación de producción al arrancar (`NODE_ENV=production`: sin memoria, emisor, recurso y orígenes `https`) y widget compilado en línea (`mcp-use build --inline`, sin CORS) (L17) | hecho (L18, L19) | `add24bb`, este commit |
 | C3 | S2.7, S3.5, S4, S5, S7 ALIAS-007 y PRIV-002 | inline | Copias `pg_dump` cifradas con `gpg` de clave pública (sin dependencias nuevas), carpeta fuera del repositorio, 7 últimas; restauración demostrada con ALIAS-007 y PRIV-002 (L17) | pendiente | — |
 | C4 | S6, S8 | inline | Separación de entornos, inventario de proveedores, prueba manual con pepe y luis por `https://localhost/mcp` y cierre de la PR C | pendiente | — |
 
@@ -204,3 +204,12 @@ Previsión: unas 1.800 líneas en total, por encima de 400, así que se entrega 
     - la de la CSP del widget deja de fijar `NODE_ENV`, que dentro del proceso no decide esa CSP (L13), y su título dice lo que de verdad comprueba.
   - `docs/configuracion.md`: sección «Reglas de producción».
   - Suite: 857 pruebas; lint y tipos sin errores.
+- **L19 (2026-11-24, C2, segunda parte: widget en línea):** RED → GREEN.
+  - `package.json` (`build`) y el `Dockerfile` usan `mcp-use build --inline`; una prueba de `test/deploy/docker-image.test.ts` lo fija.
+  - **Problema encontrado al construir la imagen:** `mcp-use build` fija `NODE_ENV ??= "production"` (`@mcp-use/cli`) e importa `index.ts`, así que las reglas de L18 rechazaban los valores sintéticos en memoria de la compilación.
+  - **Solución:** las reglas no se aplican con `MCP_USE_PHASE=build`, la fase en la que mcp-use solo lee las herramientas y las vistas, sin servir peticiones. Se descartaron dos alternativas: `NODE_ENV=development` en la compilación, que podría compilar el widget en modo desarrollo, y una configuración de producción completa en el Dockerfile, que exigiría contraseñas falsas.
+  - Pruebas: en la fase de compilación no se exige nada; en cualquier otra fase, sí.
+  - **Con la imagen reconstruida:**
+    - el manifiesto declara la vista `inline`, con el JS (502 KB) y el CSS dentro;
+    - en producción y con memoria, el contenedor no arranca («El servidor no está configurado: PERSISTENCE.»).
+  - `docs/configuracion.md` actualizado.

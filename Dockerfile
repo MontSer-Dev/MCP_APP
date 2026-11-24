@@ -17,7 +17,7 @@ RUN OAUTH_ISSUER=https://issuer.invalid \
     MCP_RESOURCE_URL=https://server.invalid/mcp \
     PERSISTENCE=memory \
     MCP_USE_ANONYMIZED_TELEMETRY=false \
-    npx mcp-use build
+    npx mcp-use build --inline
 
 FROM node:26.13.1-trixie-slim@sha256:e6bedef217677b276c591795e169840edd9096dbf13f29df8ef8d1856b8820bc AS deps
 WORKDIR /app

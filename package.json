@@ -8,7 +8,7 @@
     "node": ">=22.22.2"
   },
   "scripts": {
-    "build": "mcp-use build",
+    "build": "mcp-use build --inline",
     "dev": "mcp-use dev",
     "start": "mcp-use start",
     "migrate": "node src/persistence/migrate-cli.ts",

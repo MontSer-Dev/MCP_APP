@@ -83,7 +83,7 @@ Nunca usa el rol de la aplicación. Muestra qué ficheros aplicó; si falla, da 
 docker build -t mcp-app .
 ```
 
-Las variables de entorno de este documento llegan al arrancar, nunca dentro de la imagen. Se ha comprobado que arranca sana con el sistema de ficheros de solo lectura:
+Las variables de entorno de este documento llegan al arrancar, nunca dentro de la imagen. La imagen fija `NODE_ENV=production`, así que exige la configuración de producción (sección «Reglas de producción»): el compose de `deploy/` la proporciona (C1). Se ha comprobado que arranca sana con el sistema de ficheros de solo lectura:
 
 ```
 docker run --read-only --cap-drop ALL --security-opt no-new-privileges -e HOST=0.0.0.0 -e PERSISTENCE=... mcp-app
@@ -94,5 +94,7 @@ Las migraciones se aplican con la misma imagen, como paso aparte y con las varia
 ```
 docker run --rm -e DB_HOST=... mcp-app src/persistence/migrate-cli.ts
 ```
+
+El widget se compila en línea (`mcp-use build --inline`, C2): su JS y su CSS van dentro del HTML del recurso MCP, así que el iframe del host no los pide a otro origen y no hace falta abrir CORS.
 
 El healthcheck (`src/healthcheck.ts`) pide `GET /mcp`: el servidor está sano si contesta con un estado menor que 500.

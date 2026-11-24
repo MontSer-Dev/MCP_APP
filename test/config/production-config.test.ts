@@ -38,6 +38,20 @@ describe("C2: configuración de producción", () => {
     }).not.toThrow("emisor-sintetico");
   });
 
+  // `mcp-use build` fija NODE_ENV=production y MCP_USE_PHASE=build e importa index.ts solo para leer las
+  // herramientas y las vistas, sin servir nada; la imagen se compila con valores sintéticos en memoria.
+  it("durante la compilación (MCP_USE_PHASE=build) no exige nada", () => {
+    expect(() => {
+      assertProductionReady({ ...PRODUCCION, PERSISTENCE: "memory", MCP_USE_PHASE: "build" });
+    }).not.toThrow();
+  });
+
+  it("cualquier otra fase sí lo exige", () => {
+    expect(() => {
+      assertProductionReady({ ...PRODUCCION, PERSISTENCE: "memory", MCP_USE_PHASE: "start" });
+    }).toThrow("El servidor no está configurado: PERSISTENCE.");
+  });
+
   it.each([undefined, "development", "test"])("con NODE_ENV=%s no exige nada", (nodeEnv) => {
     expect(() => {
       assertProductionReady({

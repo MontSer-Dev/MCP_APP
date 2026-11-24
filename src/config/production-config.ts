@@ -5,6 +5,9 @@
 // - ALLOWED_ORIGINS se fija a mano y todos sus orígenes son https (los de por defecto son de desarrollo).
 // Se comprueba después de validar el formato de cada variable en su propio módulo. El error nombra la
 // variable y nunca repite el valor recibido. Fuera de producción no exige nada.
+// Durante la compilación tampoco: `mcp-use build` fija NODE_ENV=production y MCP_USE_PHASE=build, e importa
+// index.ts solo para leer las herramientas y las vistas, sin servir peticiones (la imagen se compila con
+// valores sintéticos en memoria; L19).
 type Env = Readonly<Record<string, string | undefined>>;
 
 const notConfigured = (variable: string): Error =>
@@ -14,7 +17,7 @@ const isHttps = (valor: string | undefined): boolean =>
   valor !== undefined && URL.canParse(valor) && new URL(valor).protocol === "https:";
 
 export function assertProductionReady(env: Env): void {
-  if (env.NODE_ENV !== "production") return;
+  if (env.NODE_ENV !== "production" || env.MCP_USE_PHASE === "build") return;
   if (env.PERSISTENCE !== "postgres") throw notConfigured("PERSISTENCE");
   if (!isHttps(env.OAUTH_ISSUER)) throw notConfigured("OAUTH_ISSUER");
   if (!isHttps(env.MCP_RESOURCE_URL)) throw notConfigured("MCP_RESOURCE_URL");
