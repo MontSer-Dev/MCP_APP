@@ -27,7 +27,7 @@ Al terminar la prueba se quita (sección 7).
 
 1. Cierra Claude Desktop del todo (bandeja del sistema → **Quit**).
 2. Borra los tokens anteriores: `Remove-Item "$env:USERPROFILE\.mcp-auth" -Recurse -Force`.
-3. En `claude_desktop_config.json` (Parte 4, sección 4), **desactiva** la entrada `tareas-local` (las dos usan el puerto 3335) y añade:
+3. En `claude_desktop_config.json` (`%APPDATA%\Claude\`, o en Claude Desktop **Settings → Developer → Edit Config**), **retira** la entrada `tareas-local`, porque las dos usan el puerto 3335. El JSON no admite comentarios, y renombrar la entrada no la desactiva: corta el bloque, guárdalo en un fichero aparte para volver a ponerlo al final y, en su lugar, añade:
 
    ```json
    "tareas-produccion": {
@@ -63,7 +63,7 @@ Al terminar la prueba se quita (sección 7).
 
 En PowerShell, desde `C:\dev_spec\MCP_APP`:
 
-1. Copia: `docker compose --env-file C:\mcp-app-produccion\.env.produccion -f deploy/docker-compose.yml --profile operaciones run --rm copia`. Anota la fecha que aparece en «Copia creada: mcp_app-**FECHA**.dump.gpg».
+1. Copia: `docker compose --env-file C:\mcp-app-produccion\.env.produccion -f deploy/docker-compose.yml --profile operaciones run --rm copia`. Anota la fecha que aparece en «Copia creada: mcp_app-**FECHA**.dump.gpg», por ejemplo `20261124T201354Z` (año, mes, día, `T`, hora, minuto y segundo en UTC, y `Z`).
 2. Restauración (gpg pide tu frase de paso):
    ```
    docker compose --env-file C:\mcp-app-produccion\.env.produccion -f deploy/docker-compose.yml --profile operaciones run --rm restaurar FECHA
@@ -85,7 +85,7 @@ Sin contraseñas, tokens ni la frase de paso:
 
 - Quita el certificado del almacén de tu usuario: `certutil -user -delstore Root "Caddy Local Authority - 2026 ECC Root"`.
 - Lleva `C:\mcp-app-clave-copias\copias-privada.asc` fuera del equipo (por ejemplo, a una memoria USB) y bórralo del disco.
-- Si no vas a seguir usándola, vuelve a activar la entrada `tareas-local` en Claude Desktop.
+- Si no vas a seguir usándola, vuelve a poner el bloque `tareas-local` en Claude Desktop.
 - Para parar el stack: `docker compose --env-file C:\mcp-app-produccion\.env.produccion -f deploy/docker-compose.yml down` (los volúmenes y los datos se conservan).
 
 ## 8. Si algo falla

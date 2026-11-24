@@ -146,3 +146,19 @@ Con `E` como abreviatura de `docker compose --env-file C:\mcp-app-produccion\.en
 3. **Prueba de restauración** (con la clave privada y su frase de paso): `E run --rm restaurar <fecha>`. Comprueba el resumen, descifra, restaura en una base aparte (`mcp_app_restaurada`) y compara con la base en uso las identidades, los alias y las tareas (ALIAS-007). La base restaurada se borra al terminar.
 
 Las copias se cifran con `gpg` (OpenPGP, con protección de integridad: una copia manipulada no se descifra). `openssl enc` se descartó porque no detecta manipulaciones.
+
+## Separación de entornos (Parte 8, C4)
+
+Refuerzo V3: «Separar entornos, identidades, claves, backups y telemetría de producción y pruebas». Cada entorno tiene lo suyo y no comparte nada con los demás:
+
+| Qué | Desarrollo (`.devcontainer/`) | CI (`.github/workflows/ci.yml`) | Producción local (`deploy/`) |
+|---|---|---|---|
+| Proyecto de Docker | `mcp-app-dev` | Servicio efímero del trabajo | `mcp-app-produccion` |
+| Dirección | `http://localhost:3000` | Ninguna | `https://localhost` (solo 80 y 443 en `127.0.0.1`) |
+| Identidades | Realm `mcp-app-dev` en `http://localhost:8180` | Tokens de prueba firmados en la propia prueba | Realm `mcp-app` en `https://localhost/auth`, sin datos de ejemplo |
+| Secretos | `.env` y `.env.keycloak` del repositorio, ignorados por Git | Contraseña desechable por ejecución (`ci-ephemeral-<run_id>`) | `C:\mcp-app-produccion\.env.produccion`, fuera del repositorio; el contenedor de desarrollo no lo ve |
+| Base de datos | Volumen de `mcp-app-dev` | Desaparece al acabar el trabajo | Volumen `mcp-app-produccion_pgdata`; `scram` también en el socket local, sin `trust` |
+| Claves y copias | No hay | No hay | Clave pública en `C:\mcp-app-produccion\claves`; copias en `C:\mcp-app-copias`; clave privada fuera del equipo |
+| Telemetría de mcp-use | Desactivada (`.devcontainer/docker-compose.yml`) | Desactivada (`ci.yml`) | Desactivada en la imagen (`Dockerfile`), y además la red interna no tiene salida a Internet |
+
+Los usuarios `pepe` y `luis` existen en los dos realms, pero con contraseñas distintas: las de producción las genera el script del paso 1 de «Producción local».

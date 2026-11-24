@@ -47,8 +47,8 @@ Los requisitos citan el plan literalmente. Precedencia (del plan): «decisiones 
 | B4 | S4 | inline | Cierre de la PR B | hecho (L15, L16) | `2b0fd56`, este commit |
 | C1 | S2.4, S3.3, S4, S6 | inline | docker-compose de producción en `deploy/`: Caddy (HTTPS en `https://localhost`, consola de Keycloak bloqueada), app, Keycloak de producción en `/auth`, PostgreSQL con 4 roles, servicio `migrate`, red interna; secretos en `.env.produccion` generado por script (L17) | hecho (L20) | este commit |
 | C2 | S2.5, S2.6, S3.4 | inline | Validación de producción al arrancar (`NODE_ENV=production`: sin memoria, emisor, recurso y orígenes `https`) y widget compilado en línea (`mcp-use build --inline`, sin CORS) (L17) | hecho (L18, L19) | `add24bb`, este commit |
-| C3 | S2.7, S3.5, S4, S5, S7 ALIAS-007 y PRIV-002 | inline | Copias `pg_dump` cifradas con `gpg` de clave pública (sin dependencias nuevas), carpeta fuera del repositorio, 7 últimas; restauración demostrada con ALIAS-007 y PRIV-002 (L17) | pendiente | — |
-| C4 | S6, S8 | inline | Separación de entornos, inventario de proveedores, prueba manual con pepe y luis por `https://localhost/mcp` y cierre de la PR C | pendiente | — |
+| C3 | S2.7, S3.5, S4, S5, S7 ALIAS-007 y PRIV-002 | inline | Copias `pg_dump` cifradas con `gpg` de clave pública (sin dependencias nuevas), carpeta fuera del repositorio, 7 últimas; restauración demostrada con ALIAS-007 y PRIV-002 (L17) | hecho (L21, L22; PRIV-002 en C4) | `5162792` |
+| C4 | S6, S8 | inline | Separación de entornos, inventario de proveedores, prueba manual con pepe y luis por `https://localhost/mcp` y cierre de la PR C | hecho (L22, L23) | este commit |
 
 Previsión: unas 1.800 líneas en total, por encima de 400, así que se entrega en tres PR encadenadas a `main`, como la Parte 7 (L2).
 
@@ -250,3 +250,41 @@ Previsión: unas 1.800 líneas en total, por encima de 400, así que se entrega 
     - sin la clave privada: no contienen la firma `PGDMP` de un volcado en claro; `gpg --list-packets` da `pubkey enc` para la subclave `B6F11C00F9044846` con `mdc_method: 2`; y descifrar es imposible;
     - rotación con `COPIAS_CONSERVAR=1`: borra las antiguas y deja una de cada base.
   - **Pendiente:** la prueba de restauración, después de la prueba manual con pepe y luis, para tener identidades y tareas reales que comparar.
+- **L22 (2026-11-24, C3 restauración y prueba manual de C4):** el responsable siguió `docs/ux/prueba-manual-parte-08.md`.
+  - **Certificado:** el responsable comprobó el sujeto y la huella, y lo importó en el almacén de su usuario.
+  - **pepe:** entra por `https://localhost` con la contraseña de producción. Empieza con 0 tareas y crea 3.
+  - **luis:** después del cierre de sesión, ve 0 tareas, sin ninguna de pepe, y crea la suya desde el formulario del widget.
+  - **Widget:** el widget visual «Mis tareas» aparece en Claude Desktop y permite crear tareas. Confirma C2 (`--inline`).
+  - **Consola de administración:** `https://localhost/auth/admin/` responde 403 en el navegador.
+  - **Copia y restauración (ALIAS-007):**
+    - la copia `20261124T201354Z` de `mcp_app` y de `keycloak` pasa la comprobación SHA-256;
+    - se descifra con la clave privada y la frase de paso del responsable, y se restaura en `mcp_app_restaurada`;
+    - identidades, alias y tareas, incluidas las borradas, salen «iguales», con 0 reasignaciones;
+    - un argumento inválido (`FECHA` literal) se rechaza con «Fecha no válida.».
+  - **Huecos de la guía, para corregir en C4:**
+    - no explica cómo desactivar la entrada `tareas-local`: el JSON no admite comentarios, así que hay que retirar el bloque;
+    - no pone un ejemplo del formato de la fecha.
+- **L23 (2026-11-24, C4: cierre de la producción local):**
+  - **Hallazgo: `trust` en el socket local.** El sondeo de la base en uso mostró `local all all trust`: el compose solo pedía `--auth-host=scram-sha-256`, y la imagen de postgres deja `trust` en el socket local si no se indica otra cosa. El socket solo se alcanza desde dentro del contenedor `db`, pero el pendiente S8 dice que `trust` no debe existir fuera de desarrollo.
+  - **Decisión del responsable:** «Scram y recrear base (Recomendado)».
+  - **Cambio:** `POSTGRES_INITDB_ARGS` lleva también `--auth-local=scram-sha-256`.
+    - RED: la prueba nueva de `test/deploy/produccion-local.test.ts` falla por la falta de `--auth-local`. GREEN con el cambio.
+    - La prueba ignora los comentarios del compose, que mencionan la palabra.
+  - **Volumen `pgdata` recreado:** el stack arranca sano y `migrate` termina con 0, con 5 migraciones de `app` y 1 de `identity`.
+    - `pg_hba_file_rules`: todas las reglas son `scram-sha-256`.
+    - `psql` por el socket sin contraseña falla con «no password supplied».
+    - La copia funciona contra la base nueva (`20261124T202139Z`).
+    - Se perdieron las tareas sintéticas de la prueba manual. Las copias anteriores siguen en `C:\mcp-app-copias`, pero ya no coinciden con la base en uso.
+  - **ALIAS-004 en la base de producción local, con roles por `SET ROLE` y sin ver secretos** (sondeo antes y después de recrear la base):
+    - el rol de la aplicación no lee ni inserta en `identity.identities` (`permission denied for schema identity`);
+    - no borra `app.audit_events` ni escribe `app.schema_migrations`;
+    - el rol de identidad no lee `app.tasks`.
+  - **Documentación:**
+    - `docs/configuracion.md`: sección «Separación de entornos» (S6).
+    - `docs/privacidad/matriz-proveedores.md`:
+      - producción local en el propio equipo y proveedor remoto pendiente de la PR D;
+      - filas de registros de imágenes y npm, y de la autoridad pública (PR D);
+      - inventario de almacenamiento y cachés.
+    - `docs/privacidad/telemetria.md`: la producción local.
+    - `docs/seguridad/matriz-requisitos-v4.md`: ALIAS-004 cumplido, ALIAS-007 cumplido en la producción local, PRIV-002 parcial (falta el borrado físico a los 30 días y la caché del host, Parte 9).
+    - Guía de la prueba manual: cómo retirar la entrada `tareas-local` y el formato de la fecha.
