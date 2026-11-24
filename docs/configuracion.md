@@ -98,3 +98,33 @@ docker run --rm -e DB_HOST=... mcp-app src/persistence/migrate-cli.ts
 El widget se compila en línea (`mcp-use build --inline`, C2): su JS y su CSS van dentro del HTML del recurso MCP, así que el iframe del host no los pide a otro origen y no hace falta abrir CORS.
 
 El healthcheck (`src/healthcheck.ts`) pide `GET /mcp`: el servidor está sano si contesta con un estado menor que 500.
+
+## Producción local (Parte 8, C1)
+
+`deploy/` levanta la producción en el propio equipo (decisión L17 de la Parte 8):
+
+| Servicio | Qué es | Expuesto |
+|---|---|---|
+| `caddy` | Proxy con HTTPS en `https://localhost` (autoridad de certificación propia) y HTTP redirigido | Solo 80 y 443, solo en `127.0.0.1` |
+| `app` | El servidor MCP (la imagen de este repositorio) | No: red interna |
+| `migrate` | Aplica las migraciones y termina; la aplicación lo espera | No |
+| `db` | PostgreSQL con cuatro roles (`deploy/postgres/init/01-roles.sh`, ADR-002) | No |
+| `keycloak` | Keycloak en modo producción (imagen optimizada), en `https://localhost/auth`, realm `mcp-app` | No; su consola y el realm `master` están bloqueados en Caddy (403) |
+
+Todos los servicios corren con el sistema de ficheros de solo lectura, sin ninguna capacidad del kernel y sin poder ganar privilegios. La aplicación, la base y Keycloak, además, con usuarios no root.
+
+1. Generar los secretos **fuera del repositorio** (así el contenedor de desarrollo nunca los ve), desde Git Bash:
+   ```
+   bash scripts/deploy/generar-env-produccion.sh /c/mcp-app-produccion/.env.produccion
+   ```
+2. Arrancar, desde la raíz del repositorio:
+   ```
+   docker compose --env-file C:\mcp-app-produccion\.env.produccion -f deploy/docker-compose.yml up -d --build
+   ```
+3. El certificado raíz de Caddy, para que un cliente confíe en `https://localhost`:
+   ```
+   docker compose --env-file C:\mcp-app-produccion\.env.produccion -f deploy/docker-compose.yml cp caddy:/data/caddy/pki/authorities/local/root.crt C:\mcp-app-produccion\caddy-root.crt
+   ```
+   El curl de Windows necesita además `--ssl-no-revoke`: una autoridad local no publica lista de revocación.
+
+Nunca uses `docker compose config` con el fichero de secretos: muestra los valores.

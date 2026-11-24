@@ -1,0 +1,222 @@
+// Parte 8, C1 (S2.4, S2.5, S3.3, S4, S6; decisión L17): producción en el equipo local, en `deploy/`.
+// - Solo Caddy es accesible desde fuera (y solo desde el propio equipo); la aplicación, la base y Keycloak
+//   viven en una red interna. HTTPS en https://localhost; Keycloak en /auth, con su consola bloqueada.
+// - Todos los servicios sin privilegios: sistema de ficheros de solo lectura, sin capacidades del kernel y
+//   sin poder ganar privilegios; imágenes fijadas por digest.
+// - Los secretos llegan por variables desde un fichero fuera del repositorio, que genera un script.
+import { execFileSync, spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+
+const leer = (fichero: string) =>
+  readFileSync(new URL(`../../${fichero}`, import.meta.url), "utf8");
+const compose = leer("deploy/docker-compose.yml");
+const caddyfile = leer("deploy/Caddyfile");
+const realm = JSON.parse(leer("deploy/keycloak/realm-mcp-app.json")) as {
+  realm: string;
+  clients: { clientId: string; redirectUris: string[]; publicClient: boolean }[];
+};
+const roles = leer("deploy/postgres/init/01-roles.sh");
+
+// Bloque de un servicio: desde «  nombre:» hasta el siguiente servicio o sección de primer nivel.
+function servicio(nombre: string): string {
+  const inicio = compose.indexOf(`\n  ${nombre}:\n`);
+  if (inicio === -1) return "";
+  const resto = compose.slice(inicio + 1);
+  const fin = resto.slice(1).search(/\n {2}[a-z][a-z0-9-]*:\n|\n[a-z]/);
+  return fin === -1 ? resto : resto.slice(0, fin + 1);
+}
+const SERVICIOS = ["caddy", "app", "migrate", "db", "keycloak"];
+
+describe("C1: compose de producción local", () => {
+  it.each(SERVICIOS)("existe el servicio %s", (nombre) => {
+    expect(servicio(nombre)).not.toBe("");
+  });
+
+  it("solo Caddy publica puertos, y solo en el propio equipo (80 y 443)", () => {
+    for (const nombre of SERVICIOS.filter((n) => n !== "caddy")) {
+      expect(servicio(nombre)).not.toMatch(/\n {4}ports:/);
+    }
+    const caddy = servicio("caddy");
+    expect(caddy).toContain('- "127.0.0.1:80:80"');
+    expect(caddy).toContain('- "127.0.0.1:443:443"');
+  });
+
+  it("la aplicación, la base y Keycloak solo están en la red interna", () => {
+    expect(compose).toMatch(/\n {2}interna:\n {4}internal: true/);
+    for (const nombre of ["app", "migrate", "db", "keycloak"]) {
+      expect(servicio(nombre)).toMatch(/networks:\n {6}- interna\n/);
+      expect(servicio(nombre)).not.toContain("- borde");
+    }
+    expect(servicio("caddy")).toContain("- borde");
+    expect(servicio("caddy")).toContain("- interna");
+  });
+
+  it.each(SERVICIOS)(
+    "%s no tiene privilegios: solo lectura, sin capacidades ni escalada",
+    (nombre) => {
+      const bloque = servicio(nombre);
+      expect(bloque).toContain("read_only: true");
+      expect(bloque).toMatch(/cap_drop:\n {6}- ALL/);
+      expect(bloque).toContain("- no-new-privileges:true");
+      expect(bloque).not.toContain("cap_add");
+      expect(bloque).not.toMatch(/^\s+privileged: true/m);
+    },
+  );
+
+  it("todas las imágenes de terceros están fijadas por digest", () => {
+    const imagenes = [...compose.matchAll(/\n {4}image: (\S+)/g)].map((m) => m[1] ?? "");
+    expect(imagenes.length).toBeGreaterThanOrEqual(3);
+    for (const imagen of imagenes) {
+      if (imagen.startsWith("mcp-app:")) continue; // la nuestra se construye con el Dockerfile
+      expect(imagen).toMatch(/@sha256:[0-9a-f]{64}$/);
+    }
+  });
+
+  it("no contiene secretos: solo referencias a variables", () => {
+    // Toda clave *PASSWORD de YAML toma su valor de una variable ${...}, nunca de un literal.
+    expect(compose).not.toMatch(/^\s+[A-Z_]*PASSWORD:\s*(?!\$\{)\S/m);
+    expect(compose).toMatch(/APP_DB_PASSWORD: \$\{APP_DB_PASSWORD:\?/);
+  });
+
+  it("la aplicación espera a las migraciones, que usan su propio rol", () => {
+    expect(servicio("app")).toMatch(/migrate:\n {8}condition: service_completed_successfully/);
+    expect(servicio("migrate")).toContain('command: ["src/persistence/migrate-cli.ts"]');
+    expect(servicio("migrate")).toContain("MIGRATOR_DB_USER:");
+    expect(servicio("migrate")).not.toContain("APP_DB_PASSWORD");
+    expect(servicio("app")).not.toContain("MIGRATOR_DB_PASSWORD");
+  });
+
+  it("la aplicación arranca en producción con PostgreSQL y https", () => {
+    const app = servicio("app");
+    expect(app).toContain("PERSISTENCE: postgres");
+    expect(app).toContain("OAUTH_ISSUER: https://localhost/auth/realms/mcp-app");
+    expect(app).toContain("MCP_RESOURCE_URL: https://localhost/mcp");
+    expect(app).toContain("ALLOWED_ORIGINS: https://localhost");
+  });
+
+  it("Keycloak arranca en modo producción detrás del proxy, en /auth", () => {
+    const keycloak = servicio("keycloak");
+    expect(keycloak).toMatch(/- start\n/);
+    expect(keycloak).not.toContain("start-dev");
+    expect(keycloak).toContain("--hostname=https://localhost/auth");
+    expect(keycloak).toContain("--http-relative-path=/auth");
+    expect(keycloak).toContain("--proxy-headers=xforwarded");
+  });
+});
+
+describe("C1: Caddyfile", () => {
+  it("sirve https://localhost con su propia autoridad y sin API de administración", () => {
+    expect(caddyfile).toMatch(/^\s*admin off$/m);
+    expect(caddyfile).toMatch(/^\s*local_certs$/m);
+    expect(caddyfile).toMatch(/^localhost \{$/m);
+  });
+
+  it("bloquea la consola de administración de Keycloak y el realm master", () => {
+    expect(caddyfile).toContain("/auth/admin*");
+    expect(caddyfile).toContain("/auth/realms/master*");
+    expect(caddyfile).toMatch(/respond @bloqueado 403/);
+  });
+
+  // Caddy reordena las directivas por su orden interno (handle va antes que respond), y entonces el bloqueo
+  // no se aplicaba: la consola respondía 200 desde fuera (encontrado al levantar el stack, L20). Dentro de
+  // `route` el orden es el escrito: primero el bloqueo, después el reparto.
+  it("aplica el bloqueo antes de repartir, dentro de un bloque route", () => {
+    const route = caddyfile.slice(caddyfile.indexOf("route {"));
+    expect(caddyfile).toContain("route {");
+    expect(route.indexOf("respond @bloqueado 403")).toBeGreaterThan(0);
+    expect(route.indexOf("respond @bloqueado 403")).toBeLessThan(route.indexOf("reverse_proxy"));
+  });
+
+  it("envía /auth a Keycloak y el servidor MCP a la aplicación", () => {
+    expect(caddyfile).toMatch(/handle \/auth\/\* \{\s*reverse_proxy keycloak:8080/);
+    expect(caddyfile).toMatch(/reverse_proxy app:3000/);
+  });
+});
+
+describe("C1: realm de producción", () => {
+  const cliente = realm.clients.find((c) => c.clientId === "mcp-app-cliente");
+
+  it("es un realm propio, distinto del de desarrollo", () => {
+    expect(realm.realm).toBe("mcp-app");
+  });
+
+  it("el cliente es público y solo admite la vuelta de mcp-remote", () => {
+    expect(cliente?.publicClient).toBe(true);
+    expect(cliente?.redirectUris).toEqual(["http://127.0.0.1:3335/oauth/callback"]);
+  });
+
+  it("los tokens son para el recurso de producción", () => {
+    const texto = leer("deploy/keycloak/realm-mcp-app.json");
+    expect(texto).toContain('"included.custom.audience": "https://localhost/mcp"');
+    expect(texto).not.toContain("http://localhost:3000");
+  });
+});
+
+describe("C1: roles de la base de producción (ADR-002)", () => {
+  it("cuatro roles distintos y el de migraciones es dueño del esquema app", () => {
+    for (const variable of [
+      "APP_DB_USER",
+      "IDENTITY_DB_USER",
+      "MIGRATOR_DB_USER",
+      "KEYCLOAK_DB_USER",
+    ]) {
+      expect(roles).toContain(`\${${variable}:?`);
+    }
+    expect(roles).toContain('CREATE SCHEMA app AUTHORIZATION :"migrator_user";');
+    expect(roles).toContain('CREATE SCHEMA identity AUTHORIZATION :"identity_user";');
+  });
+
+  it("la aplicación solo lee, inserta y actualiza (sin DELETE)", () => {
+    expect(roles).toMatch(
+      /ALTER DEFAULT PRIVILEGES FOR ROLE :"migrator_user" IN SCHEMA app\s+GRANT SELECT, INSERT, UPDATE ON TABLES TO :"app_user";/,
+    );
+    expect(roles).not.toMatch(/GRANT[^;]*DELETE[^;]*app_user/);
+  });
+});
+
+describe("C1: generador de secretos de producción", () => {
+  const SCRIPT = "scripts/deploy/generar-env-produccion.sh";
+  let carpeta: string | undefined;
+
+  afterEach(() => {
+    if (carpeta !== undefined) rmSync(carpeta, { recursive: true, force: true });
+    carpeta = undefined;
+  });
+
+  it("crea el fichero fuera del repositorio, con permisos 600 y sin mostrar valores", () => {
+    carpeta = mkdtempSync(join(tmpdir(), "env-produccion-"));
+    const destino = join(carpeta, ".env.produccion");
+
+    const salida = execFileSync("bash", [SCRIPT, destino], { encoding: "utf8" });
+
+    const contenido = readFileSync(destino, "utf8");
+    for (const variable of [
+      "POSTGRES_PASSWORD",
+      "APP_DB_PASSWORD",
+      "IDENTITY_DB_PASSWORD",
+      "MIGRATOR_DB_PASSWORD",
+      "KEYCLOAK_DB_PASSWORD",
+      "KC_BOOTSTRAP_ADMIN_PASSWORD",
+      "PEPE_PASSWORD",
+      "LUIS_PASSWORD",
+    ]) {
+      expect(contenido).toMatch(new RegExp(`^${variable}=[0-9a-f]{48}$`, "m"));
+    }
+    expect(statSync(destino).mode & 0o777).toBe(0o600);
+    expect(salida).not.toMatch(/[0-9a-f]{48}/);
+  });
+
+  it("se niega a sobrescribir y a escribir dentro del repositorio", () => {
+    carpeta = mkdtempSync(join(tmpdir(), "env-produccion-"));
+    const destino = join(carpeta, ".env.produccion");
+    execFileSync("bash", [SCRIPT, destino]);
+
+    expect(spawnSync("bash", [SCRIPT, destino]).status).not.toBe(0);
+    const dentro = spawnSync("bash", [SCRIPT, "deploy/.env.produccion"]);
+    expect(dentro.status).not.toBe(0);
+    expect(existsSync("deploy/.env.produccion")).toBe(false);
+  });
+});

@@ -1,0 +1,26 @@
+# Proxy de la producción local (Parte 8, C1; decisión L17). Única puerta de entrada: HTTPS en
+# https://localhost con la autoridad de certificación propia de Caddy, y HTTP redirigido a HTTPS.
+# - La consola de administración de Keycloak y el realm master nunca se sirven hacia fuera.
+# - /auth/* va a Keycloak; todo lo demás, al servidor MCP.
+# - Sin API de administración de Caddy (admin off).
+# Todo va dentro de `route`, que respeta el orden escrito: fuera de él, Caddy ordena las directivas a su
+# manera (handle antes que respond) y el bloqueo no se aplicaba (L20).
+{
+	admin off
+	local_certs
+	skip_install_trust
+}
+
+localhost {
+	@bloqueado path /auth/admin* /auth/realms/master*
+
+	route {
+		respond @bloqueado 403
+
+		handle /auth/* {
+			reverse_proxy keycloak:8080
+		}
+
+		reverse_proxy app:3000
+	}
+}

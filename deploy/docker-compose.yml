@@ -1,0 +1,192 @@
+# Producción en el equipo local (Parte 8, C1; decisión L17). Arranque, desde la raíz del repositorio:
+#   docker compose --env-file /c/mcp-app-produccion/.env.produccion -f deploy/docker-compose.yml up -d --build
+# - Solo Caddy publica puertos, y solo en el propio equipo (127.0.0.1): HTTPS en https://localhost y HTTP
+#   redirigido. La aplicación, la base y Keycloak viven en la red interna, sin salida.
+# - Ningún servicio tiene capacidades del kernel ni puede ganar privilegios, y todos tienen el sistema de
+#   ficheros de solo lectura (con volúmenes o tmpfs solo donde tienen que escribir).
+# - Los secretos llegan del fichero de --env-file, fuera del repositorio (scripts/deploy/generar-env-produccion.sh).
+#   Cada servicio recibe solo los que necesita.
+name: mcp-app-produccion
+
+services:
+  caddy:
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    # Root dentro del contenedor, pero sin ninguna capacidad: abre los puertos 80 y 443 gracias al sysctl
+    # de su espacio de red, no a CAP_NET_BIND_SERVICE, y escribe solo en sus volúmenes (/data y /config).
+    sysctls:
+      net.ipv4.ip_unprivileged_port_start: 0
+    ports:
+      - "127.0.0.1:80:80"
+      - "127.0.0.1:443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - borde
+      - interna
+    depends_on:
+      app:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    restart: unless-stopped
+
+  app:
+    image: mcp-app:produccion
+    build:
+      context: ..
+    environment:
+      HOST: 0.0.0.0
+      PORT: "3000"
+      PERSISTENCE: postgres
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: mcp_app
+      APP_DB_USER: ${APP_DB_USER:?falta APP_DB_USER}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?falta APP_DB_PASSWORD}
+      IDENTITY_DB_USER: ${IDENTITY_DB_USER:?falta IDENTITY_DB_USER}
+      IDENTITY_DB_PASSWORD: ${IDENTITY_DB_PASSWORD:?falta IDENTITY_DB_PASSWORD}
+      OAUTH_ISSUER: https://localhost/auth/realms/mcp-app
+      OAUTH_JWKS_URL: http://keycloak:8080/auth/realms/mcp-app/protocol/openid-connect/certs
+      MCP_RESOURCE_URL: https://localhost/mcp
+      MCP_URL: https://localhost
+      ALLOWED_ORIGINS: https://localhost
+      ALLOWED_HOSTS: localhost
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - interna
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      keycloak:
+        condition: service_healthy
+    restart: unless-stopped
+
+  migrate:
+    image: mcp-app:produccion
+    # La construye el servicio app; nunca se descarga de un registro.
+    pull_policy: never
+    command: ["src/persistence/migrate-cli.ts"]
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: mcp_app
+      MIGRATOR_DB_USER: ${MIGRATOR_DB_USER:?falta MIGRATOR_DB_USER}
+      MIGRATOR_DB_PASSWORD: ${MIGRATOR_DB_PASSWORD:?falta MIGRATOR_DB_PASSWORD}
+      IDENTITY_DB_USER: ${IDENTITY_DB_USER:?falta IDENTITY_DB_USER}
+      IDENTITY_DB_PASSWORD: ${IDENTITY_DB_PASSWORD:?falta IDENTITY_DB_PASSWORD}
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - interna
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  db:
+    image: postgres:18-trixie@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42
+    # Usuario postgres (999) desde el principio: sin root, el arranque no necesita cambiar dueños.
+    user: "999:999"
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?falta POSTGRES_PASSWORD}
+      POSTGRES_HOST_AUTH_METHOD: scram-sha-256
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+      APP_DB_USER: ${APP_DB_USER:?falta APP_DB_USER}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?falta APP_DB_PASSWORD}
+      IDENTITY_DB_USER: ${IDENTITY_DB_USER:?falta IDENTITY_DB_USER}
+      IDENTITY_DB_PASSWORD: ${IDENTITY_DB_PASSWORD:?falta IDENTITY_DB_PASSWORD}
+      MIGRATOR_DB_USER: ${MIGRATOR_DB_USER:?falta MIGRATOR_DB_USER}
+      MIGRATOR_DB_PASSWORD: ${MIGRATOR_DB_PASSWORD:?falta MIGRATOR_DB_PASSWORD}
+      KEYCLOAK_DB_USER: ${KEYCLOAK_DB_USER:?falta KEYCLOAK_DB_USER}
+      KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?falta KEYCLOAK_DB_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    tmpfs:
+      - /var/run/postgresql:uid=999,gid=999
+      - /tmp:uid=999,gid=999
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - interna
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  keycloak:
+    build:
+      context: ./keycloak
+    command:
+      - start
+      - --optimized
+      - --import-realm
+      - --http-enabled=true
+      - --http-port=8080
+      - --hostname=https://localhost/auth
+      - --http-relative-path=/auth
+      - --proxy-headers=xforwarded
+    environment:
+      KC_DB_URL: jdbc:postgresql://db:5432/keycloak
+      KC_DB_USERNAME: ${KEYCLOAK_DB_USER:?falta KEYCLOAK_DB_USER}
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?falta KEYCLOAK_DB_PASSWORD}
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_BOOTSTRAP_ADMIN_USERNAME:?falta KC_BOOTSTRAP_ADMIN_USERNAME}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_BOOTSTRAP_ADMIN_PASSWORD:?falta KC_BOOTSTRAP_ADMIN_PASSWORD}
+      PEPE_PASSWORD: ${PEPE_PASSWORD:?falta PEPE_PASSWORD}
+      LUIS_PASSWORD: ${LUIS_PASSWORD:?falta LUIS_PASSWORD}
+    volumes:
+      - ./keycloak/realm-mcp-app.json:/opt/keycloak/data/import/realm-mcp-app.json:ro
+    tmpfs:
+      - /opt/keycloak/data/tmp:uid=1000,gid=0
+      - /tmp:uid=1000,gid=0
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - interna
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      # Puerto de gestión (9000); la imagen tiene bash pero no curl.
+      test:
+        - CMD
+        - bash
+        - -c
+        - "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /auth/health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+    restart: unless-stopped
+
+networks:
+  borde: {}
+  interna:
+    internal: true
+
+volumes:
+  pgdata: {}
+  caddy-data: {}
+  caddy-config: {}
