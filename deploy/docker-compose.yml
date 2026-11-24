@@ -181,6 +181,83 @@ services:
       start_period: 60s
     restart: unless-stopped
 
+  # Operaciones de copias (Parte 8, C3). Perfil «operaciones»: `up` no las arranca; se lanzan a mano con
+  # `--profile operaciones run --rm <servicio>`. Las carpetas de Windows quedan FUERA del repositorio:
+  # COPIAS_DIR (copias), CLAVES_DIR (clave pública) y CLAVE_PRIVADA_DIR (clave privada, solo para restaurar).
+  copia:
+    image: postgres:18-trixie@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42
+    profiles: [operaciones]
+    user: "999:999"
+    entrypoint: ["bash", "/scripts/copia.sh"]
+    environment:
+      PGHOST: db
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD:?falta POSTGRES_PASSWORD}
+    volumes:
+      - ./copias:/scripts:ro
+      - ${COPIAS_DIR:-C:/mcp-app-copias}:/copias
+      - ${CLAVES_DIR:-C:/mcp-app-produccion/claves}/copias-publica.asc:/claves/copias-publica.asc:ro
+    tmpfs:
+      - /tmp:uid=999,gid=999
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - interna
+    depends_on:
+      db:
+        condition: service_healthy
+
+  restaurar:
+    image: postgres:18-trixie@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42
+    profiles: [operaciones]
+    user: "999:999"
+    entrypoint: ["bash", "/scripts/restaurar.sh"]
+    stdin_open: true
+    tty: true
+    environment:
+      PGHOST: db
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD:?falta POSTGRES_PASSWORD}
+    volumes:
+      - ./copias:/scripts:ro
+      - ${COPIAS_DIR:-C:/mcp-app-copias}:/copias:ro
+      - ${CLAVE_PRIVADA_DIR:-C:/mcp-app-clave-copias}:/clave-privada:ro
+    tmpfs:
+      - /tmp:uid=999,gid=999
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - interna
+    depends_on:
+      db:
+        condition: service_healthy
+
+  claves:
+    image: postgres:18-trixie@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42
+    profiles: [operaciones]
+    user: "999:999"
+    entrypoint: ["bash", "/scripts/generar-claves.sh"]
+    stdin_open: true
+    tty: true
+    network_mode: none
+    volumes:
+      - ./copias:/scripts:ro
+      - ${CLAVES_DIR:-C:/mcp-app-produccion/claves}:/claves
+      - ${CLAVE_PRIVADA_DIR:-C:/mcp-app-clave-copias}:/clave-privada
+    tmpfs:
+      - /tmp:uid=999,gid=999
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
 networks:
   borde: {}
   interna:

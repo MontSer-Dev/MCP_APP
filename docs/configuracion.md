@@ -128,3 +128,21 @@ Todos los servicios corren con el sistema de ficheros de solo lectura, sin ningu
    El curl de Windows necesita además `--ssl-no-revoke`: una autoridad local no publica lista de revocación.
 
 Nunca uses `docker compose config` con el fichero de secretos: muestra los valores.
+
+## Copias de seguridad (Parte 8, C3)
+
+Servicios de operaciones de `deploy/docker-compose.yml`, con el perfil `operaciones`: `up` no los arranca, se lanzan a mano. Las tres carpetas de Windows quedan fuera del repositorio:
+
+| Variable | Por defecto | Qué guarda |
+|---|---|---|
+| `COPIAS_DIR` | `C:/mcp-app-copias` | Las copias cifradas y sus resúmenes SHA-256 |
+| `CLAVES_DIR` | `C:/mcp-app-produccion/claves` | La clave pública (`copias-publica.asc`), la única que usa el servidor |
+| `CLAVE_PRIVADA_DIR` | `C:/mcp-app-clave-copias` | La clave privada (`copias-privada.asc`), protegida con frase de paso; solo se monta para restaurar. Guárdala fuera del equipo |
+
+Con `E` como abreviatura de `docker compose --env-file C:\mcp-app-produccion\.env.produccion -f deploy/docker-compose.yml --profile operaciones`:
+
+1. **Una sola vez, generar las claves** (sin red; gpg pide la frase de paso): `E run --rm claves`.
+2. **Copia** (las bases `mcp_app` y `keycloak`, cifradas con la clave pública; se conservan las 7 últimas de cada una): `E run --rm copia`. Para la copia diaria, programar ese comando en el Programador de tareas de Windows (en un servidor, con `cron`).
+3. **Prueba de restauración** (con la clave privada y su frase de paso): `E run --rm restaurar <fecha>`. Comprueba el resumen, descifra, restaura en una base aparte (`mcp_app_restaurada`) y compara con la base en uso las identidades, los alias y las tareas (ALIAS-007). La base restaurada se borra al terminar.
+
+Las copias se cifran con `gpg` (OpenPGP, con protección de integridad: una copia manipulada no se descifra). `openssl enc` se descartó porque no detecta manipulaciones.

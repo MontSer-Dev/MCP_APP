@@ -235,3 +235,18 @@ Previsión: unas 1.800 líneas en total, por encima de 400, así que se entrega 
   - **Fallo de seguridad encontrado al probar y corregido:** la consola de administración de Keycloak respondía **200 desde fuera**, y el realm master llegaba a Keycloak. Caddy ordena las directivas a su manera (`handle` antes que `respond`), así que el bloqueo no se aplicaba. Ahora va dentro de `route`, que respeta el orden; una prueba lo fija. Reprobado: `/auth/admin/…` y `/auth/realms/master/…` dan 403, y el realm `mcp-app` sigue con 200.
   - `migrate` lleva `pull_policy: never`: antes, compose intentaba descargar `mcp-app:produccion` de un registro.
   - `docs/configuracion.md`: sección «Producción local».
+- **L21 (2026-11-24, C3, primera parte: copias cifradas):**
+  - **Ficheros:** `deploy/copias/generar-claves.sh`, `copia.sh` y `restaurar.sh`, y los servicios `claves`, `copia` y `restaurar` del compose. Llevan el perfil `operaciones`, sin privilegios ni puertos; `claves` corre sin red.
+  - **Pruebas** (`test/deploy/produccion-local.test.ts`, describe C3):
+    - la copia solo monta la clave pública, y la privada solo se monta para restaurar;
+    - cifra con la clave pública, sin contraseña guardada, y deja un SHA-256;
+    - copia las dos bases y conserva 7 de cada una, sin dejar copias a medias;
+    - la restauración va a una base aparte y compara identidades, alias y tareas;
+    - la clave privada lleva frase de paso y no se sobrescribe.
+  - Esta vez los scripts se escribieron antes que las pruebas, así que se hizo un control negativo: si la copia monta la clave privada, la prueba falla.
+  - **Claves:** el responsable las generó con su frase de paso. La clave pública es `ed25519/EAF2B25739A1B03D` con la subclave de cifrado `cv25519/B6F11C00F9044846`.
+  - **Comprobado en el stack:**
+    - la copia crea `mcp_app-…` y `keycloak-…` cifrados, con su `.sha256`, en `C:\mcp-app-copias`;
+    - sin la clave privada: no contienen la firma `PGDMP` de un volcado en claro; `gpg --list-packets` da `pubkey enc` para la subclave `B6F11C00F9044846` con `mdc_method: 2`; y descifrar es imposible;
+    - rotación con `COPIAS_CONSERVAR=1`: borra las antiguas y deja una de cada base.
+  - **Pendiente:** la prueba de restauración, después de la prueba manual con pepe y luis, para tener identidades y tareas reales que comparar.

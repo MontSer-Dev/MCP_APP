@@ -220,3 +220,65 @@ describe("C1: generador de secretos de producción", () => {
     expect(existsSync("deploy/.env.produccion")).toBe(false);
   });
 });
+
+// Parte 8, C3 (S2.7, S3.5, S5, S7 ALIAS-007 y PRIV-002; L17): copias cifradas con la clave pública y
+// restauración comprobada en una base aparte. Los servicios de operaciones no arrancan con `up`.
+describe("C3: copias cifradas y restauración", () => {
+  const copia = leer("deploy/copias/copia.sh");
+  const restaurar = leer("deploy/copias/restaurar.sh");
+  const claves = leer("deploy/copias/generar-claves.sh");
+
+  it.each(["copia", "restaurar", "claves"])(
+    "%s es una operación a mano (perfil operaciones) y sin privilegios",
+    (nombre) => {
+      const bloque = servicio(nombre);
+      expect(bloque).toContain("profiles: [operaciones]");
+      expect(bloque).toContain("read_only: true");
+      expect(bloque).toMatch(/cap_drop:\n {6}- ALL/);
+      expect(bloque).toContain("- no-new-privileges:true");
+      expect(bloque).not.toContain("ports:");
+    },
+  );
+
+  it("la copia solo tiene la clave pública; la privada solo se monta para restaurar", () => {
+    expect(servicio("copia")).toContain("/claves/copias-publica.asc:ro");
+    expect(servicio("copia")).not.toContain("clave-privada");
+    expect(servicio("restaurar")).toMatch(/:\/clave-privada:ro/);
+  });
+
+  it("las claves se generan sin red", () => {
+    expect(servicio("claves")).toContain("network_mode: none");
+  });
+
+  it("cifra con la clave pública (nunca con una contraseña guardada) y deja un resumen SHA-256", () => {
+    expect(copia).toContain('--recipient-file "$clave"');
+    expect(copia).toContain("--encrypt");
+    expect(copia).not.toMatch(/--symmetric|--passphrase/);
+    expect(copia).toMatch(/sha256sum "\$fichero" > "\$fichero\.sha256"/);
+  });
+
+  it("copia las dos bases y conserva las 7 últimas de cada una", () => {
+    expect(copia).toContain("for base in mcp_app keycloak; do");
+    expect(copia).toContain('conservar="${COPIAS_CONSERVAR:-7}"');
+  });
+
+  it("no deja copias a medias: un fallo de pg_dump detiene la tubería y borra el parcial", () => {
+    expect(copia).toContain("set -euo pipefail");
+    expect(copia).toContain("trap limpiar EXIT");
+  });
+
+  it("restaura en una base aparte, comprueba el resumen y compara identidades y alias (ALIAS-007)", () => {
+    expect(restaurar).toContain('sha256sum --check "$fichero.sha256"');
+    expect(restaurar).toContain("restaurada=mcp_app_restaurada");
+    expect(restaurar).not.toMatch(/pg_restore[^\n]*--dbname="?mcp_app"?\s/);
+    expect(restaurar).toContain("FROM identity.identities");
+    expect(restaurar).toContain("FROM app.users");
+    expect(restaurar).toContain("deleted_at IS NOT NULL");
+  });
+
+  it("la clave privada queda protegida con frase de paso y no se sobrescribe", () => {
+    expect(claves).toContain("--pinentry-mode loopback");
+    expect(claves).not.toMatch(/--passphrase ""|--passphrase ''/);
+    expect(claves).toContain("Me niego a sobrescribir");
+  });
+});
