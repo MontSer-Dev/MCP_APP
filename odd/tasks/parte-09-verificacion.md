@@ -37,13 +37,13 @@ Los requisitos citan el plan literalmente. Precedencia (del plan): «decisiones 
 |---|---|---|---|---|---|
 | A1 | S2.1, S3.1, S4 | inline | OWASP ZAP (análisis base y de API) contra un entorno de pruebas local, separado de la producción local; correcciones con TDD. Informe: `docs/seguridad/zap-parte-09.md` | hecha, con cobertura parcial de inyecciones aceptada como riesgo residual (L8) | 01cd3b8 y los dos siguientes de la rama |
 | A2 | S2.2, S3.2, S4 | inline | `docs/asvs-nivel1.md`, partiendo de `docs/seguridad/asvs-parte-06.md` y lo añadido en las Partes 7 y 8 | hecha (L10): 59 cumple, 28 parcial, 6 no cumple, 35 no aplica | a8dec1b |
-| A3 | S2.5, S3.4 | inline | Prueba de carga sencilla en el entorno de pruebas y ajuste de los límites de peticiones | pendiente | — |
-| A4 | S9 | inline | Pendientes del borde: HSTS, límites de memoria y de cliente en Caddy, comodín del logout; y los avisos de ZAP asignados a A4 (X-Content-Type-Options, CORP/COOP/COEP, Permissions-Policy, 200 vacío con otro `Host`) | pendiente | — |
-| B1 | S2.6, S3.5, S4 | inline | Monitorización mínima y alertas (5xx, 429, fallos de autenticación) sin datos sensibles; prueba controlada | pendiente | — |
+| A3 | S2.5, S3.4 | inline | Prueba de carga sencilla en el entorno de pruebas y ajuste de los límites de peticiones | hecha (L15): capacidad ~200 req/s; mantener límites | 572fe80, e0f3c31 |
+| A4 | S9 | inline | Pendientes del borde: HSTS, límites de memoria y de cliente en Caddy, comodín del logout; y los avisos de ZAP asignados a A4 (X-Content-Type-Options, CORP/COOP/COEP, Permissions-Policy, 200 vacío con otro `Host`) | hecha (L14); en la producción local el realm se aplica al recrear el volumen de Keycloak | 0e1985e |
+| B1 | S2.6, S3.5, S4 | inline | Monitorización mínima y alertas (5xx, 429, fallos de autenticación) sin datos sensibles; prueba controlada | implementada (L14); faltan la prueba controlada, la tarea programada y el plazo de retención | fd04627, 784ba18 |
 | B2 | S2.7, S9 | inline | Dependabot semanal, revisión mensual de mcp-use y de la especificación MCP, caché de Trivy | hecha; diff de CI aprobado (L11) | (commit de B2) |
 | B3 | S2.8, S3.6, S4, S6 | inline | Runbooks en `docs/runbooks/` (los 3 del plan y los 4 del refuerzo V3) y ensayo de al menos uno | redactada; falta el ensayo con el responsable (L10) | 45744fe |
 | C1 | S5, S6, S7 | inline | Dos servidores MCP ficticios de laboratorio (uno con metadatos manipulados) | hecha (L10): servidores `externo` y `metadatos` por stdio en el contenedor | b11f966 |
-| C2 | S2.3, S2.4, S3.3, S5, S6 | inline | Guion y ejecución del laboratorio con pepe y luis en Claude Desktop, con evidencias | pendiente | — |
+| C2 | S2.3, S2.4, S3.3, S5, S6 | inline | Guion y ejecución del laboratorio con pepe y luis en Claude Desktop, con evidencias | guion escrito (L12); falta la ejecución con el responsable | 1004d14 |
 | C3 | S4, S5, S8 | inline | Matriz V4, puertas técnica, privacidad-jurídica y operativa, riesgos residuales aceptados y cierre | pendiente | — |
 | Z1 | S2.3, S2.4, S4 | — | Claude web (y ChatGPT, si exige URL pública) con dos usuarios aislados | pendiente hasta tener URL pública (L2) | — |
 
@@ -134,3 +134,31 @@ Los requisitos citan el plan literalmente. Precedencia (del plan): «decisiones 
   - **Límites de producción comprobados:** 20 escrituras por minuto, 60 peticiones por persona (luis no se ve afectado) y 200 escrituras por día.
   - **Recomendación:** mantener los cuatro límites. En la Etapa 4, `RATE_LIMIT_PER_MINUTE` ≈ 60 × personas activas, con un tope sugerido de 600/min. Lo decide el responsable.
   - **Inesperado:** las peticiones sin token reciben 401 sin consumir el cupo global. Es coherente con que mcp-use responda el 401 antes de los `server.use`, pero contradice el comentario de `src/http/rate-limit.ts`. Además, la imagen de pruebas es anterior a B1 y necesita `--build` antes de la prueba de alertas, y pepe está en el tope de 500 tareas.
+- **L16 (2026-11-25, pausa y pendientes):**
+  - **Petición del responsable:** «Anotalo como pendiente y haz commits». Documentos al día en `37f659f` (ASVS: 69 cumple, 20 parcial, 4 no cumple, 35 no aplica).
+  - **Pendiente de la Parte 9, en el orden recomendado:**
+    1. **C2:** ejecutar el laboratorio en Claude Desktop con pepe y luis (`docs/laboratorio/guion-c2.md`). Decisiones previas:
+       - aprobar los dos servidores ficticios;
+       - parar la producción local durante la prueba;
+       - limpiar las unas 395 tareas de ZAP del entorno de pruebas;
+       - decidir dónde se guardan los resultados.
+    2. **B3:** ensayar un runbook en el entorno de pruebas; se propone `token-comprometido`.
+    3. **B1:**
+       - prueba controlada de alertas con `docker-compose.alertas.yml` (antes, `up -d --build`, porque la imagen de pruebas es anterior a B1);
+       - registrar la tarea programada (`docs/monitorizacion.md` §4.3);
+       - decidir el plazo de retención de los registros.
+    4. **C3:** matriz V4 (11 filas), las tres puertas y la aceptación explícita de riesgos residuales:
+       - hueco de inyecciones de ZAP;
+       - CVE de Caddy;
+       - sin `passwordBlacklist`;
+       - ventana de revocación de 5 minutos;
+       - peticiones sin token sin límite de cantidad;
+       - el resto de los listados en `docs/asvs-nivel1.md`.
+    5. Verificador independiente de toda la parte (hay cambios de seguridad y de la CI).
+    6. Preparar la PR única: bundle, título, descripción y destino.
+  - **Aplazado:**
+    - **Z1:** Claude web y ChatGPT, hasta tener una URL pública.
+    - Aplicar A4 a la producción local: el borde se aplica con `up -d`; el realm exige recrear el volumen de Keycloak y hay que planificarlo.
+  - **Arrastrado:** `legacy: "reject"`, restaurar también la copia de Keycloak, el Inspector con OAuth y los 11 avisos informativos de la Parte 8.
+  - **Partes siguientes (Etapa 4):** Parte 10, roles y autorización centralizada; Parte 11, catálogos e importación; Parte 12, cronómetros y reparto; Parte 13, informe mensual en Excel. En las Partes 10, 12 y 13 se vuelve a parar tras cada ciclo TDD (CLAUDE.md).
+  - **Estado del equipo:** el entorno de pruebas `mcp-app-pruebas` está en marcha con el override de ZAP y la producción local está apagada.
