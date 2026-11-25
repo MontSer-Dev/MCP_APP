@@ -129,3 +129,8 @@ Los requisitos citan el plan literalmente. Precedencia (del plan): «decisiones 
     - CVE-2026-116587 (go-jose) y CVE-2026-78661 (x/net/html) en Caddy. Las dos son de denegación de servicio y están en partes que esta configuración no usa: Caddy no analiza JWK ni HTML. Además, solo son alcanzables desde el propio equipo. La CI no analiza la imagen de Caddy.
     - No hay `passwordBlacklist`.
     - En la producción local, el realm solo cambia al recrear el volumen de Keycloak.
+- **L15 (2026-11-25, A3, prueba de carga):** permiso para la herramienta: «sí» a `grafana/k6:2.3.0@sha256:2dd4756e…`, ejecutada con `--no-usage-report` y verificando TLS contra la raíz de Caddy. Informe en `docs/seguridad/carga-parte-09.md`.
+  - **Capacidad:** unas 200 peticiones/s sostenidas, con p95 por debajo de 15 ms. El techo está entre 300 y 350 peticiones/s, limitado por la CPU del hilo principal de Node. Sin errores ni 5xx: las peticiones se encolan. Ningún contenedor llega a sus límites de A4; el que más se acerca es Caddy, con 220 de 256 MiB a 400 peticiones/s.
+  - **Límites de producción comprobados:** 20 escrituras por minuto, 60 peticiones por persona (luis no se ve afectado) y 200 escrituras por día.
+  - **Recomendación:** mantener los cuatro límites. En la Etapa 4, `RATE_LIMIT_PER_MINUTE` ≈ 60 × personas activas, con un tope sugerido de 600/min. Lo decide el responsable.
+  - **Inesperado:** las peticiones sin token reciben 401 sin consumir el cupo global. Es coherente con que mcp-use responda el 401 antes de los `server.use`, pero contradice el comentario de `src/http/rate-limit.ts`. Además, la imagen de pruebas es anterior a B1 y necesita `--build` antes de la prueba de alertas, y pepe está en el tope de 500 tareas.
