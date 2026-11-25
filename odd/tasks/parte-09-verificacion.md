@@ -1,0 +1,62 @@
+# Parte 9: Verificación final y operación
+
+Objetivo: atacar el servidor como lo haría alguien de fuera, probarlo en los clientes reales y dejar preparada la operación (monitorización, mantenimiento y runbooks). Fuente de verdad: `docs/plan/Plan_MCP_App_V5.md` (sección «Parte 9», refuerzos V3 y V4).
+Rama: `stacked-to-main` en tres PR: A `parte-09/verificacion` (A1–A4), B `parte-09/operacion` (B1–B3), C `parte-09/laboratorio` (C1–C3). Claude web (y ChatGPT, si también exige una URL pública) queda para el final (L2). Ejecutor de pruebas: Vitest. Paradas tras cada paso del prompt del plan y en las decisiones bloqueantes (L2).
+Estado: plan aprobado (L2); PR A en curso en `parte-09/verificacion`.
+
+## Specs
+
+Los requisitos citan el plan literalmente. Precedencia (del plan): «decisiones V5 > Anexo V4 > Anexo V3 > texto base».
+
+- **S1 — Objetivo (literal).** «Antes de dar el proyecto por terminado, lo atacamos como lo haría alguien de fuera, lo probamos en los clientes reales y dejamos preparado cómo mantenerlo y qué hacer si algo va mal.»
+- **S2 — Tareas (literal).**
+  1. «Ejecutar OWASP ZAP contra un entorno de pruebas (nunca contra producción) y corregir los hallazgos relevantes.»
+  2. «Revisar la lista ASVS nivel 1 punto por punto y documentar el estado de cada requisito aplicable.»
+  3. «Probar el flujo completo en Claude web y en Claude Desktop con los dos usuarios ficticios.» Claude web queda para el final (L2).
+  4. «Probar en ChatGPT, si tu cuenta lo permite (pendiente de confirmar en la documentación oficial de OpenAI qué planes admiten servidores MCP propios).»
+  5. «Prueba de carga sencilla para conocer el límite real del servidor y ajustar la limitación de peticiones.»
+  6. «Monitorización: comprobación de salud, alertas ante picos de errores 5xx, de respuestas 429 y de fallos de autenticación.»
+  7. «Mantenimiento: Dependabot semanal; revisión mensual de las novedades de mcp-use y de la especificación MCP, volviendo a ejecutar las pruebas de caracterización.»
+  8. «Runbooks para tres incidentes: token comprometido (revocar en Keycloak), secreto filtrado (rotar) y pérdida de datos (restaurar copia).»
+- **S3 — Pasos del prompt (literal).** «Pasos (detente tras cada uno): 1. Explícame cómo ejecutar OWASP ZAP (análisis base y de API) contra el entorno de pruebas, ayúdame a interpretar los resultados y propón correcciones con TDD para los hallazgos relevantes. 2. Prepara docs/asvs-nivel1.md con los requisitos aplicables a este proyecto y, para cada uno, dónde se cumple (fichero o prueba) o qué falta. 3. Guion de prueba manual para Claude web y ChatGPT con dos usuarios ficticios. 4. Prueba de carga sencilla y recomendación de límites de peticiones según los resultados. 5. Propuesta de monitorización y alertas mínimas, sin registrar datos sensibles. 6. Runbooks en docs/runbooks/ para: token comprometido, secreto filtrado y pérdida de datos.» «Antes de añadir herramientas nuevas, pídeme permiso y justifícalas.»
+- **S4 — Criterios de aceptación (literal).** «ZAP no reporta hallazgos altos sin corregir o justificar.» «La revisión ASVS nivel 1 está documentada.» «El gestor funciona en Claude web con dos usuarios aislados entre sí.» (al final, L2) «Las alertas se disparan en una prueba controlada.» «Los tres runbooks están escritos y has ensayado al menos uno.» «[V5] Se cumplen los criterios de los refuerzos V3 y V4 de esta parte (al final de la sección).»
+- **S5 — Refuerzo V4 (literal).** «Laboratorio con dos MCP ficticios y host real: prompt injection indirecta, fuga por argumento, salida excesiva, repetición, metadatos manipulados, cambio de rol, exportación e inferencia por agregados.» «Evidencia con entrada, versiones, traza, decisión servidor, BD antes/después, resultado y reproducción. Separar puertas técnica, privacidad-jurídica y operativa.»
+- **S6 — Refuerzo V3 (literal).** «S4: ejecutar batería adversarial de prompts y herramientas en entorno aislado, incluyendo servidor MCP externo de laboratorio, metadatos modificados, enumeración no autorizada, prompt injection, exceso de respuesta, cambios de rol y abuso de completado.» «S5: procedimiento de incidentes para fuga contextual a IA, filtración en informes, abuso de capacidad y compromiso de skill/CI, además de token, secreto y pérdida de datos.» «Evidencias muestran no solo la respuesta del modelo, sino las herramientas llamadas y los cambios de datos; riesgos residuales aceptados explícitamente.»
+- **S7 — Puerta transversal (literal, Metodología, V5 / ACLARACIÓN).** «Los casos adversariales que solo dependen del servidor (datos manipulados, argumentos falsos, permisos, efectos en la base de datos) se ejecutan en la CI y la bloquean. Los que dependen del modelo o del host real no son deterministas: se ejecutan en el laboratorio de la Parte 9, con evidencias, y no bloquean la CI.»
+- **S8 — Filas de la matriz V4 que se revisan aquí** (columna «Partes» con 9, estado actual en `docs/seguridad/matriz-requisitos-v4.md`): ALIAS-005, ALIAS-008, AUTH-003, AUTH-006, AUTH-008, MCP-001, MCP-002, MCP-003, MCP-004, PRIV-002 (caché del host) y OPS-001 (triple puerta).
+- **S9 — Pendientes de partes anteriores que se cierran aquí** (supuestos registrados en sus partes, no requisitos nuevos del plan):
+  - HSTS y límites de memoria y de cliente en el borde; `legacy: "reject"` cuando los hosts hablen 2026-07-28 (Partes 6 y 7).
+  - Caché de la base de datos de Trivy en la CI (Parte 8, PR B).
+  - Restaurar también la copia de Keycloak (Parte 8, A5) y el comodín de `post.logout.redirect.uris` (Parte 8, A7).
+  - Los 11 avisos informativos de la revisión de la PR C de la Parte 8 (L25 de la Parte 8).
+  - El Inspector con OAuth contra un emisor HTTPS (Parte 7).
+
+## Tasks
+
+| ID | Specs | Ruta | Tarea | Estado | Commit |
+|---|---|---|---|---|---|
+| A1 | S2.1, S3.1, S4 | inline | OWASP ZAP (análisis base y de API) contra un entorno de pruebas local, separado de la producción local; correcciones con TDD | pendiente | — |
+| A2 | S2.2, S3.2, S4 | inline | `docs/asvs-nivel1.md`, partiendo de `docs/seguridad/asvs-parte-06.md` y lo añadido en las Partes 7 y 8 | pendiente | — |
+| A3 | S2.5, S3.4 | inline | Prueba de carga sencilla en el entorno de pruebas y ajuste de los límites de peticiones | pendiente | — |
+| A4 | S9 | inline | Pendientes del borde: HSTS, límites de memoria y de cliente en Caddy, comodín del logout | pendiente | — |
+| B1 | S2.6, S3.5, S4 | inline | Monitorización mínima y alertas (5xx, 429, fallos de autenticación) sin datos sensibles; prueba controlada | pendiente | — |
+| B2 | S2.7, S9 | inline | Dependabot semanal, revisión mensual de mcp-use y de la especificación MCP, caché de Trivy | pendiente | — |
+| B3 | S2.8, S3.6, S4, S6 | inline | Runbooks en `docs/runbooks/` (los 3 del plan y los 4 del refuerzo V3) y ensayo de al menos uno | pendiente | — |
+| C1 | S5, S6, S7 | inline | Dos servidores MCP ficticios de laboratorio (uno con metadatos manipulados) | pendiente | — |
+| C2 | S2.3, S2.4, S3.3, S5, S6 | inline | Guion y ejecución del laboratorio con pepe y luis en Claude Desktop, con evidencias | pendiente | — |
+| C3 | S4, S5, S8 | inline | Matriz V4, puertas técnica, privacidad-jurídica y operativa, riesgos residuales aceptados y cierre | pendiente | — |
+| Z1 | S2.3, S2.4, S4 | — | Claude web (y ChatGPT, si exige URL pública) con dos usuarios aislados | pendiente hasta tener URL pública (L2) | — |
+
+## Log
+
+- **L1 (2026-11-24, petición original):** «Hecho, empieza con el plan de la Parte 9»
+- **L2 (2026-11-25, plan aprobado):**
+  - Sobre Claude web, el responsable respondió: «Por ahora no tengo donde alojarlo. Y por ahora no sé si lo voy a poder ponerlo fuera. ¿puedo avanzar con el resto de cosas? Y dejar este punto para el final.»
+  - Aprobación: «Ok, apruebo el plan y crea el documento.»
+  - **Decisiones:**
+    - tres PR encadenadas (A verificación, B operación y C laboratorio);
+    - todo contra un entorno de pruebas local, nunca contra la producción local;
+    - el laboratorio usa Claude Desktop, que llega al equipo a través de `mcp-remote`;
+    - Claude web queda como tarea Z1, registrada como criterio no cumplido todavía. ChatGPT se confirma en la documentación oficial de OpenAI en la PR C.
+  - Cada herramienta nueva se pide antes de añadirla, con su justificación y la versión fijada.
+  - **Paradas:** tras cada paso del prompt del plan, al final de cada PR y en las decisiones bloqueantes.
