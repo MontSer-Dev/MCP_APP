@@ -23,6 +23,7 @@
     "src/**/*",
     "test/**/*",
     "views/**/*",
+    "laboratorio/**/*",
     ".mcp-use/**/*.d.ts"
   ],
   "exclude": ["node_modules", "dist"]

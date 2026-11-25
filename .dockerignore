@@ -7,6 +7,8 @@
 !.env.example
 # Pruebas, dependencias locales y Git.
 test
+# Servidores MCP ficticios del laboratorio de la Parte 9 (C1): nunca forman parte de la imagen.
+laboratorio
 node_modules
 .git
 # Artefactos y configuración de desarrollo.
