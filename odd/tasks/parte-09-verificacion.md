@@ -92,3 +92,13 @@ Los requisitos citan el plan literalmente. Precedencia (del plan): «decisiones 
   - El agente de B2 detectó vulnerabilidades altas en `caddy:2.11.9-alpine` (go-jose y x/net): se revisan en A4.
   - **Comprobaciones:** 1061 pruebas, tsc y eslint en verde; Snyk sin avisos en `laboratorio` y `scripts/pruebas`.
 - **L11 (2026-11-25, aprobación de B2):** respuesta del responsable: «B2, si apruebo». El commit incluye `.github/dependabot.yml`, la caché de Trivy en `ci.yml`, `docs/mantenimiento.md` y `test/ci/mantenimiento.test.ts`. Riesgo: ítem 5 (CI). La comprobación definitiva será la primera ejecución real de la CI, porque el agente probó la caché en Windows, que no reproduce los permisos de Linux. El verificador independiente se hará al final de la parte, sobre todas las entregas juntas.
+- **L12 (2026-11-25, C2 y B1 de los agentes):**
+  - **C2, guion (`1004d14`):** `docs/laboratorio/guion-c2.md` y `plantilla-evidencia.md`, con 12 casos (C00–C11). Usa el entorno de pruebas sin el override de ZAP. Las consultas a la base son de solo lectura, con seudónimos U1/U2, porque `app.users` está vacía hasta la Parte 10. Las lecturas no se auditan.
+    - **Decisiones pendientes del responsable:** aprobar los servidores del laboratorio en Claude Desktop; parar la producción local durante la prueba; si se recrean los volúmenes de pruebas para quitar unas 395 tareas de ZAP; y dónde se guardan los resultados.
+  - **B1, propuesta (`docs/monitorizacion.md`):** recomienda la opción A, sin herramientas nuevas: el registro de la aplicación fijado en `info`, un evento `limite_superado` y un vigilante en TypeScript ejecutado por una tarea programada de Windows, con avisos del sistema.
+    - **Hallazgos:**
+      - un fallo interno de herramienta devuelve `error_interno` dentro de un HTTP 200, no un 5xx;
+      - Caddy no tiene registro de accesos;
+      - las líneas `LOGIN_ERROR` de Keycloak contienen nombre de usuario e IP;
+      - ningún servicio rota sus registros;
+      - **`auditoria_fallida` (`src/mcp/audited-tool.ts:47-52`) copia el `subject` al registro interno**, contra la regla de CLAUDE.md. El orquestador lo confirmó.
