@@ -1,9 +1,13 @@
 // Límites de peticiones (Parte 6, C7; S2.6, AM-08 y AM-14), en memoria como el resto de la Etapa 1:
 // - General: peticiones por minuto comunes a todo el servidor. No se puede contar por dirección del
 //   cliente: mcp-use entrega a la aplicación solo el Request, sin el socket (`toNodeHandler` en
-//   `dist/index-node.js`), y una cabecera como X-Forwarded-For la puede inventar el cliente. Riesgo
-//   residual: un cliente abusivo puede agotar el cupo común; lo reduce el límite por persona, y en el
-//   despliegue se limitará también en el borde (Parte 9).
+//   `dist/index-node.js`), y una cabecera como X-Forwarded-For la puede inventar el cliente. Solo cuentan
+//   las peticiones autenticadas: mcp-use responde el 401 de OAuth antes de los middlewares de
+//   `server.use`, así que las peticiones sin token o con un token inválido no gastan cupo (lo midió la
+//   prueba de carga de la Parte 9 y lo fija test/http/rate-limit-sin-token.test.ts). Riesgo residual:
+//   una persona autenticada abusiva puede agotar el cupo común; lo reduce el límite por persona. Las
+//   peticiones sin token no tienen límite en la aplicación: las frenan los límites de tamaño y de tiempo
+//   del borde (Caddy, Parte 9, A4).
 // - Por persona (Parte 7, C9): peticiones por minuto de cada persona, menor que el general para que una
 //   sola no agote el cupo común. Se registra antes que el general (index.ts): lo que rechaza no gasta
 //   cupo común. La persona sale del token ya verificado (`subjectOf`).
