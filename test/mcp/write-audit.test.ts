@@ -164,4 +164,19 @@ describe("C9: auditoría de las escrituras", () => {
     ]);
     expect(JSON.stringify(registros)).not.toMatch(/privad|caída/i);
   });
+
+  it("el registro interno de una auditoría fallida no lleva el subject (CLAUDE.md: nunca subject ni tecnico_id)", async () => {
+    const service = nuevoServicio();
+    const registros: Record<string, unknown>[] = [];
+    const audit = { record: () => Promise.reject(new Error("base de datos caída")) };
+    const server = montar(service, [registerCreateTask], ANA, audit, undefined, (e) =>
+      registros.push(e),
+    );
+
+    await llamar(server, "crear_tarea", { titulo: TITULO });
+
+    expect(registros).toHaveLength(1);
+    expect(registros[0]).not.toHaveProperty("subject");
+    expect(JSON.stringify(registros)).not.toContain(ANA);
+  });
 });

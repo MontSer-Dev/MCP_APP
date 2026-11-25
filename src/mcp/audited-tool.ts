@@ -44,10 +44,14 @@ export function audited<A, R extends ToolOutcome>(
     try {
       await deps.audit.record(evento);
     } catch {
+      // Sin el subject: CLAUDE.md prohíbe registrar el subject o el tecnico_id (Parte 9, B1).
+      const sinIdentidad = Object.fromEntries(
+        Object.entries(evento).filter(([campo]) => campo !== "subject"),
+      );
       (deps.internalLog ?? writeInternalLog)({
         nivel: "error",
         evento: "auditoria_fallida",
-        ...evento,
+        ...sinIdentidad,
         occurredAt: evento.occurredAt.toISOString(),
       });
     }
