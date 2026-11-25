@@ -14,6 +14,13 @@ Fuente de verdad: `docs/plan/Plan_MCP_App_V5.md`. Precedencia del plan: decision
   Alcance de las paradas: en las Partes 0 a 3, y siempre en las Partes 6, 7, 10, 12 y 13.
 - Antes de escribir código en una tarea nueva, propón un plan y espera mi aprobación.
 - Cambios pequeños. Nada de reescribir ficheros enteros si no es necesario.
+- Una PR por parte, con commits por unidad de trabajo. Si una parte queda abierta, la rama de la siguiente
+  sale de la rama de la parte abierta (encadenada), no de `main`.
+- Se pueden usar agentes en paralelo para unidades independientes, cada uno con sus propios ficheros. El
+  orquestador revisa cada diff, ejecuta las pruebas y hace todos los commits. Nunca se delega en un agente
+  lo que necesita mi permiso o mi presencia: herramientas nuevas, configuración de seguridad o ensayos.
+- Toda herramienta externa (por ejemplo ZAP o k6) se fija por digest, y se prefieren versiones con al menos
+  14 días de antigüedad.
 
 ## Prohibido
 - Añadir dependencias sin pedirme permiso y justificar por qué. Versiones siempre exactas (sin ^ ni ~).
@@ -21,6 +28,10 @@ Fuente de verdad: `docs/plan/Plan_MCP_App_V5.md`. Precedencia del plan: decision
 - Desactivar, saltar o debilitar pruebas, reglas de lint, tipos o hooks (nada de --no-verify, any, ts-ignore,
   eslint-disable) para que algo pase.
 - Cambiar la configuración de seguridad sin explicarlo y sin que yo lo apruebe.
+- Cambiar la configuración de gitleaks para que pase un commit. Si bloquea por un falso positivo, se cambia
+  el código de prueba (construir el valor falso en tiempo de ejecución o separar líneas).
+- Ignorar en `.trivyignore.yaml` una vulnerabilidad que tenga arreglo publicado: se actualiza la imagen o
+  la dependencia. Solo se ignora lo que no tiene arreglo, con justificación y fecha de caducidad.
 
 ## Entorno de desarrollo y credenciales
 - Se trabaja dentro del contenedor de desarrollo. Los commits se hacen solo dentro del contenedor,
@@ -35,6 +46,12 @@ Fuente de verdad: `docs/plan/Plan_MCP_App_V5.md`. Precedencia del plan: decision
   descripción y la rama de destino.
 - La memoria persistente (Engram) es un servicio más: nunca guardes en ella datos personales,
   datos reales de clientes ni secretos.
+- Las pruebas de seguridad, de carga y de alertas se hacen solo en el entorno desechable
+  `mcp-app-pruebas`, nunca contra la producción local.
+- Los secretos del entorno de pruebas viven fuera del repositorio (`C:\mcp-app-pruebas\.env.pruebas`) y
+  se tratan igual que los de producción: nunca se leen ni se muestran; solo se pasan con `--env-file`.
+- Los ajustes que relajan controles para probar (límites altos, cliente `zap-pruebas`) van en ficheros
+  aparte bajo `deploy/pruebas/` o en scripts de `scripts/pruebas/`, y nunca se aplican a producción.
 
 ## Reglas de seguridad del código
 - La identidad del usuario sale SOLO del contexto autenticado del servidor. Nunca de los argumentos

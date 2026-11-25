@@ -162,3 +162,12 @@ Los requisitos citan el plan literalmente. Precedencia (del plan): «decisiones 
   - **Arrastrado:** `legacy: "reject"`, restaurar también la copia de Keycloak, el Inspector con OAuth y los 11 avisos informativos de la Parte 8.
   - **Partes siguientes (Etapa 4):** Parte 10, roles y autorización centralizada; Parte 11, catálogos e importación; Parte 12, cronómetros y reparto; Parte 13, informe mensual en Excel. En las Partes 10, 12 y 13 se vuelve a parar tras cada ciclo TDD (CLAUDE.md).
   - **Estado del equipo:** el entorno de pruebas `mcp-app-pruebas` está en marcha con el override de ZAP y la producción local está apagada.
+- **L17 (2026-11-25, CI de la PR y reglas):**
+  - **CI de la PR en borrador:** Trivy bloqueó la imagen por CVE-2026-124851 (`libzstd1`, alta, publicada después de fijar la imagen base). No lo causa la Parte 9. En `8bb4468` se actualiza la distroless a `sha256:a84242e7…`, que trae `1.5.7+dfsg-1+deb13u1` y el mismo Node 26.13.1. Trivy local da 0 altas y críticas. Con esto la CI está en verde. Además queda confirmado que la caché de Trivy de B2 funciona en Linux, con el usuario del runner.
+  - **Reglas nuevas en `CLAUDE.md`:** el responsable respondió «Actualiza las reglas en claude» y, tras la propuesta, «si, añadelo». Las reglas:
+    - una PR por parte y ramas encadenadas si la anterior sigue abierta;
+    - agentes en paralelo, con los commits a cargo del orquestador;
+    - herramientas externas fijadas por digest;
+    - no tocar la configuración de gitleaks;
+    - no ignorar en Trivy lo que tiene arreglo;
+    - las pruebas, solo en `mcp-app-pruebas`, con sus secretos tratados como los de producción y sus ajustes relajados aparte.
