@@ -1,5 +1,7 @@
 # Revisión ASVS nivel 1
 
+> **Actualizado tras A3, A4 y B1 (2026-11-25).** Se han revaluado las filas que dependían de esas tareas y de B2: endurecimiento del borde (`0e1985e`, `test/deploy/borde.test.ts`), monitorización (`784ba18`, corrección de privacidad `fd04627`), prueba de carga (`572fe80`, `docs/seguridad/carga-parte-09.md`; `e0f3c31`), Dependabot y caché de Trivy (`9c6ce68`). El recuento y la lista de huecos del resumen ya reflejan los cambios. Filas afectadas: 2.1.1, 2.1.2, 2.1.7, 2.1.9, 2.1.10, 2.2.1, 5.5.3, 7.1.1, 7.1.2, 9.1.1, 9.1.2, 9.1.3, 11.1.2, 11.1.4, 12.1.1, 14.2.1, 14.4.2 a 14.4.6 y 14.5.1.
+
 **Origen (Plan V5, Parte 9, tarea 2):** «Revisar la lista ASVS nivel 1 punto por punto y documentar el estado de cada requisito aplicable.» Paso 2 del prompt: «Prepara docs/asvs-nivel1.md con los requisitos aplicables a este proyecto y, para cada uno, dónde se cumple (fichero o prueba) o qué falta.» Criterio de aceptación: «La revisión ASVS nivel 1 está documentada.»
 
 **Versión:** OWASP ASVS 4.0.3, la misma que la revisión de la Parte 6 (`docs/seguridad/asvs-parte-06.md`). La lista de requisitos de nivel 1 (128) se tomó el 2026-11-25 del CSV oficial de la etiqueta `v4.0.3` en `github.com/OWASP/ASVS`. Los identificadores se escriben sin la «V» inicial, como en la Parte 6. Las descripciones son paráfrasis, no el texto literal.
@@ -27,19 +29,19 @@ Todo este capítulo lo resuelve Keycloak 26.8.2 con el realm `deploy/keycloak/re
 
 | ID | Requisito (paráfrasis) | Estado | Evidencia | Qué falta / justificación |
 |---|---|---|---|---|
-| 2.1.1 | Contraseñas de al menos 12 caracteres | No cumple | `deploy/keycloak/realm-mcp-app.json` no define `passwordPolicy`. | Si un usuario cambia su contraseña, Keycloak no exige longitud mínima. Riesgo residual: añadir `length(12)` al realm antes de usar datos reales (Parte 10). |
-| 2.1.2 | Se admiten 64 caracteres y se rechazan más de 128 | Parcial | Sin política `maxLength` en el realm. | No comprobado cómo trata Keycloak 26.8.2 las contraseñas de 64 a 128 caracteres sin política. Riesgo residual. |
+| 2.1.1 | Contraseñas de al menos 12 caracteres | Cumple | `passwordPolicy` con `length(12)` en `deploy/keycloak/realm-mcp-app.json` (A4, `0e1985e`); `test/deploy/borde.test.ts`, «política de contraseñas: de 12 a 128 caracteres, distinta del usuario y del correo». Justificación en `docs/configuracion.md`, «Realm de producción». | En la producción local, el realm importado solo cambia al recrear el volumen de Keycloak (L14 de la Parte 9). |
+| 2.1.2 | Se admiten 64 caracteres y se rechazan más de 128 | Cumple | `maxLength(128)` en la misma `passwordPolicy`, sin otro tope inferior (misma prueba que 2.1.1). | Igual que 2.1.1: se aplica al recrear el volumen de Keycloak. |
 | 2.1.3 | No se truncan las contraseñas | Parcial | Keycloak calcula el hash de la contraseña completa (comportamiento del producto). | No comprobado en este repositorio. Riesgo residual. |
 | 2.1.4 | Se admite cualquier carácter Unicode imprimible | Parcial | Sin reglas de composición en el realm. | No comprobado con emojis ni espacios. Riesgo residual. |
 | 2.1.5 | El usuario puede cambiar su contraseña | Parcial | Caddy solo bloquea `/auth/admin*` y `/auth/realms/master*` (`deploy/Caddyfile`), así que la consola de cuenta del realm `mcp-app` es accesible. | No se ha probado el cambio de contraseña desde la consola de cuenta. Riesgo residual. |
 | 2.1.6 | El cambio de contraseña pide la actual y la nueva | Parcial | Igual que 2.1.5: lo gestiona la consola de cuenta de Keycloak. | No comprobado. Riesgo residual. |
-| 2.1.7 | Se comparan las contraseñas con una lista de contraseñas filtradas | No cumple | El realm no define `passwordBlacklist` ni otra política. | Riesgo residual: valorar una lista de contraseñas comunes en Keycloak antes de la Parte 10. |
+| 2.1.7 | Se comparan las contraseñas con una lista de contraseñas filtradas | No cumple | La `passwordPolicy` (A4) solo añade `notUsername` y `notEmail`, que impiden usar el nombre de usuario o el correo, pero no comparan con una lista. No hay `passwordBlacklist`. | Necesita añadir un fichero de contraseñas a la imagen de Keycloak (`docs/configuracion.md`, «Realm de producción»). Riesgo residual: decidir en C3, antes de la Parte 10. |
 | 2.1.8 | Indicador de fortaleza de la contraseña | No cumple | El tema de Keycloak no lo trae y no se ha añadido. | Riesgo residual (bajo: sin registro abierto ni cambios frecuentes). |
-| 2.1.9 | Sin reglas de composición (mayúsculas, números, símbolos) | Cumple | El realm no define `passwordPolicy`, así que no hay reglas de composición. | — |
-| 2.1.10 | Sin rotación periódica ni historial obligatorio | Cumple | Sin `forceExpiredPasswordChange` ni `passwordHistory` (no hay política). | — |
+| 2.1.9 | Sin reglas de composición (mayúsculas, números, símbolos) | Cumple | La `passwordPolicy` del realm (A4) solo tiene longitud, `notUsername` y `notEmail`: sin `upperCase`, `digits` ni `specialChars`. | — |
+| 2.1.10 | Sin rotación periódica ni historial obligatorio | Cumple | La `passwordPolicy` no incluye `forceExpiredPasswordChange` ni `passwordHistory` (`deploy/keycloak/realm-mcp-app.json`). | — |
 | 2.1.11 | Se permite pegar y usar gestores de contraseñas | Parcial | El formulario es el de Keycloak, sin cambios propios. | No comprobado a mano. Riesgo residual. |
 | 2.1.12 | Opción de ver temporalmente la contraseña | Parcial | Formulario estándar de Keycloak. | No comprobado a mano. Riesgo residual. |
-| 2.2.1 | Defensas contra fuerza bruta y relleno de credenciales | Cumple | `bruteForceProtected: true` en `deploy/keycloak/realm-mcp-app.json`. Además, cupos de la aplicación (`test/http/rate-limit.test.ts`). | Ninguna prueba automática fija el ajuste del realm. Las alertas de fallos de autenticación llegan con B1. |
+| 2.2.1 | Defensas contra fuerza bruta y relleno de credenciales | Cumple | `bruteForceProtected: true` en `deploy/keycloak/realm-mcp-app.json`. Además, cupos de la aplicación (`test/http/rate-limit.test.ts`). | Ninguna prueba automática fija el ajuste del realm. B1 (`784ba18`) añade el aviso de fallos de autenticación: el vigilante cuenta los 401 de `/mcp`, `token_rechazado` y `LOGIN_ERROR` de Keycloak (`test/monitorizacion/senales.test.ts`, «autenticación suma 401 y token_rechazado, y dispara en 10 y no en 9» e «inicios de sesión fallidos dispara en 5 y no en 4»). Pendiente del responsable: la prueba controlada de alertas y el registro de la tarea programada (`docs/monitorizacion.md`, secciones 4.3 y 5). |
 | 2.2.2 | Autenticadores débiles (SMS, correo) solo como factor secundario | Cumple | El realm solo usa contraseña: no hay OTP por SMS ni por correo. | — |
 | 2.2.3 | Avisos seguros tras cambios en los datos de autenticación | No cumple | Keycloak no tiene correo configurado y los usuarios son sintéticos (`@example.invalid`). | Riesgo residual: con usuarios reales (Parte 10) hace falta un canal de avisos. |
 | 2.3.1 | Contraseñas iniciales aleatorias, de un solo uso y que caducan pronto | Parcial | Aleatorias de 48 caracteres, en un fichero con permisos 600 fuera del repositorio (`test/deploy/produccion-local.test.ts`, «crea el fichero fuera del repositorio, con permisos 600 y sin mostrar valores»). | Las credenciales del realm son `temporary: false`: no obligan a cambiarla en el primer inicio ni caducan. Riesgo residual (usuarios sintéticos). |
@@ -116,7 +118,7 @@ El servidor no guarda sesiones: valida en cada petición un token Bearer firmado
 | 5.3.10 | Protección contra inyección XPath o XML | No aplica | El servidor no procesa XML (sin dependencias de XML en `package.json`). | — |
 | 5.5.1 | Objetos serializados con integridad o cifrados | No aplica | No se deserializan objetos del cliente, solo JSON validado. Los tokens van firmados (ver 3.2.2). | — |
 | 5.5.2 | Analizadores XML restringidos (sin XXE) | No aplica | Sin XML (ver 5.3.10). | — |
-| 5.5.3 | Deserialización de datos no fiables evitada o protegida | Cumple | El cuerpo se analiza como JSON y se valida con Zod antes de usarlo (`src/mcp/contracts.ts`). Cuerpo máximo de 64 KB (`test/http/body-limit.test.ts`). | — |
+| 5.5.3 | Deserialización de datos no fiables evitada o protegida | Cumple | El cuerpo se analiza como JSON y se valida con Zod antes de usarlo (`src/mcp/contracts.ts`). Cuerpo máximo de 64 KB (`test/http/body-limit.test.ts`) y, antes, 128 KiB en el borde (ver 12.1.1). | — |
 | 5.5.4 | `JSON.parse` en lugar de `eval` para JSON | Cumple | Sin `eval` en el código (ver 5.2.4). Los únicos `JSON.parse` propios están en la herramienta de la CI (`src/security/audit-gate-cli.ts`). | — |
 
 ## V6. Criptografía almacenada
@@ -129,8 +131,8 @@ El servidor no guarda sesiones: valida en cada petición un token Bearer firmado
 
 | ID | Requisito (paráfrasis) | Estado | Evidencia | Qué falta / justificación |
 |---|---|---|---|---|
-| 7.1.1 | No registrar credenciales ni datos de pago | Cumple | El registro interno guarda el tipo de error y la traza, nunca el mensaje ni los argumentos (`src/observability/internal-log.ts`; `test/mcp/tool-errors.test.ts`, C8). Ni el token ni el `sub` aparecen en consola, auditoría, respuestas ni peticiones salientes (`test/auth/token-secrecy.test.ts`, C7). gitleaks en la CI. | — |
-| 7.1.2 | No registrar otros datos sensibles | Cumple | La auditoría guarda el identificador interno, sin título ni descripción (`test/mcp/write-audit.test.ts`, «ninguna entrada guarda el título ni la descripción de la tarea»). | Los registros de Keycloak se revisan en `docs/privacidad/matriz-proveedores.md`. |
+| 7.1.1 | No registrar credenciales ni datos de pago | Cumple | El registro interno guarda el tipo de error y la traza, nunca el mensaje ni los argumentos (`src/observability/internal-log.ts`; `test/mcp/tool-errors.test.ts`, C8). Ni el token ni el `sub` aparecen en consola, auditoría, respuestas ni peticiones salientes (`test/auth/token-secrecy.test.ts`, C7). gitleaks en la CI. El registro de peticiones de mcp-use queda fijado en `info` (`index.ts`) y producción no arranca con otro `MCP_USE_LOG_LEVEL`, porque `debug` y `trace` vuelcan entradas, salidas y cuerpos (`src/config/production-config.ts`; `test/config/production-config.test.ts`, «en producción rechaza MCP_USE_LOG_LEVEL = %s»; B1, `784ba18`). | — |
+| 7.1.2 | No registrar otros datos sensibles | Cumple | La auditoría guarda el identificador interno, sin título ni descripción (`test/mcp/write-audit.test.ts`, «ninguna entrada guarda el título ni la descripción de la tarea»). Una auditoría fallida ya no copia el `subject` al registro interno (`fd04627`; misma prueba, «el registro interno de una auditoría fallida no lleva el subject…»). El evento `limite_superado` solo nombra el límite (`test/http/rate-limit.test.ts`). | Los registros de Keycloak se revisan en `docs/privacidad/matriz-proveedores.md`. Las líneas `LOGIN_ERROR` de Keycloak llevan nombre de usuario e IP y ningún servicio rota sus registros: la rotación y su plazo están pendientes del responsable (`docs/monitorizacion.md`, sección 1.2 y cambio 6). |
 | 7.4.1 | Mensaje genérico ante errores inesperados, con referencia para soporte | Cumple | «Ha ocurrido un error. Inténtalo de nuevo más tarde.» con una referencia UUID que también va al registro interno (`src/mcp/tool-errors.ts`; `test/mcp/tool-errors.test.ts`, C8). | — |
 
 ## V8. Protección de datos
@@ -149,9 +151,9 @@ El servidor no guarda sesiones: valida en cada petición un token Bearer firmado
 
 | ID | Requisito (paráfrasis) | Estado | Evidencia | Qué falta / justificación |
 |---|---|---|---|---|
-| 9.1.1 | TLS en todas las conexiones de clientes, sin bajar a texto en claro | Parcial | Caddy es la única entrada, con HTTPS en `https://localhost` y el HTTP redirigido (`deploy/Caddyfile`). Solo Caddy publica puertos (`test/deploy/produccion-local.test.ts`). En producción `MCP_URL` tiene que ser https (`test/config/production-config.test.ts`). | Falta HSTS (A4). La redirección de HTTP a HTTPS es la de Caddy por defecto, sin configuración explícita. Entre Caddy, la aplicación y Keycloak se usa HTTP dentro de la red interna, sin salida. |
-| 9.1.2 | Solo suites de cifrado fuertes, comprobadas con herramientas actuales | Parcial | Caddy usa sus valores por defecto. | No están configuradas de forma explícita ni se han comprobado con una herramienta de TLS. A4. |
-| 9.1.3 | Solo TLS 1.2 y 1.3, con preferencia por la más reciente | Parcial | Valores por defecto de Caddy. | Igual que 9.1.2: sin configuración explícita ni comprobación. A4. |
+| 9.1.1 | TLS en todas las conexiones de clientes, sin bajar a texto en claro | Cumple | Caddy es la única entrada, con HTTPS en `https://localhost` y el HTTP redirigido (`deploy/Caddyfile`). Solo Caddy publica puertos (`test/deploy/produccion-local.test.ts`). En producción `MCP_URL` tiene que ser https (`test/config/production-config.test.ts`). HSTS de un año (A4, `0e1985e`; `test/deploy/borde.test.ts`, «Caddy envía HSTS de un año, sin includeSubDomains ni preload (localhost)»). | La redirección de HTTP a HTTPS es la de Caddy por defecto. Chrome y Firefox ignoran el HSTS de `localhost`: protege de verdad cuando haya un nombre público (`docs/configuracion.md`, «HSTS en localhost»). Entre Caddy, la aplicación y Keycloak se usa HTTP dentro de la red interna, sin salida. |
+| 9.1.2 | Solo suites de cifrado fuertes, comprobadas con herramientas actuales | Parcial | Configuradas de forma explícita (A4): en TLS 1.2, solo las seis suites ECDHE con AES-GCM o ChaCha20-Poly1305; las de TLS 1.3 no son configurables (`deploy/Caddyfile`; `test/deploy/borde.test.ts`, «en TLS 1.2, solo suites ECDHE con cifrado autenticado (GCM o ChaCha20)»). | No se han comprobado con una herramienta de análisis de TLS (haría falta una herramienta nueva, con permiso). Riesgo residual. |
+| 9.1.3 | Solo TLS 1.2 y 1.3, con preferencia por la más reciente | Cumple | `protocols tls1.2 tls1.3` en `deploy/Caddyfile` (A4; `test/deploy/borde.test.ts`, «solo TLS 1.2 y 1.3»). | Sin comprobación con una herramienta de TLS (ver 9.1.2). |
 
 ## V10. Código malicioso
 
@@ -166,16 +168,16 @@ El servidor no guarda sesiones: valida en cada petición un token Bearer firmado
 | ID | Requisito (paráfrasis) | Estado | Evidencia | Qué falta / justificación |
 |---|---|---|---|---|
 | 11.1.1 | Los flujos se procesan en orden y sin saltar pasos | Cumple | El borrado exige primero un permiso emitido para esa tarea, esa persona y esa sesión (`test/mcp/delete-task.test.ts`; `test/security/delete-permits.test.ts`). | — |
-| 11.1.2 | Los flujos se procesan a velocidad humana realista | Parcial | Cupos por persona (60 peticiones y 20 escrituras por minuto; `test/http/rate-limit.test.ts`). | No hay control de tiempo mínimo entre pasos. Los cupos se ajustan con la prueba de carga (A3). |
+| 11.1.2 | Los flujos se procesan a velocidad humana realista | Cumple | Cupos por persona (60 peticiones y 20 escrituras por minuto; `test/http/rate-limit.test.ts`). La prueba de carga los comprobó contra el entorno de pruebas y recomienda mantenerlos (`docs/seguridad/carga-parte-09.md`, secciones 4 y 5; A3, `572fe80`). | No hay tiempo mínimo entre pasos; los cupos por persona ya limitan el ritmo a velocidad humana. |
 | 11.1.3 | Límites por usuario en acciones de negocio | Cumple | 20 escrituras por minuto y 200 al día por persona (`test/http/rate-limit.test.ts`, «límite de escrituras por persona»). | — |
-| 11.1.4 | Controles contra la automatización (exfiltración masiva, denegación de servicio) | Parcial | Cupo común de 120 por minuto y cupo por persona de 60 (`test/http/rate-limit.test.ts`); tope de 100 tareas por respuesta (`test/mcp/list-tasks.test.ts`, C1c). | Los límites se ajustan con la prueba de carga (A3) y falta la limitación de clientes en el borde (A4). |
+| 11.1.4 | Controles contra la automatización (exfiltración masiva, denegación de servicio) | Parcial | Cupo común de 120 por minuto y cupo por persona de 60 (`test/http/rate-limit.test.ts`), comprobados con la prueba de carga (`docs/seguridad/carga-parte-09.md`, sección 4); tope de 100 tareas por respuesta (`test/mcp/list-tasks.test.ts`, C1c). En el borde (A4): cuerpo, cabeceras y tiempos limitados, y memoria y procesos por contenedor (`test/deploy/borde.test.ts`, «A4.4: límites de cliente en el borde y de recursos por contenedor»). | Las peticiones sin token o con un token inválido reciben 401 sin gastar el cupo común, y ni la aplicación ni Caddy limitan su número: solo las frenan los límites de tamaño y de tiempo del borde (`test/http/rate-limit-sin-token.test.ts`; comentario de `src/http/rate-limit.ts`). Riesgo residual (C3). |
 | 11.1.5 | Límites de negocio frente a los riesgos del modelo de amenazas | Cumple | Amenazas en `docs/amenazas.md`. Límite de 500 tareas por persona, también con altas simultáneas (`test/persistence/task-limit-concurrency.integration.test.ts`). | — |
 
 ## V12. Ficheros y recursos
 
 | ID | Requisito (paráfrasis) | Estado | Evidencia | Qué falta / justificación |
 |---|---|---|---|---|
-| 12.1.1 | No aceptar ficheros grandes que llenen el disco o causen denegación de servicio | Parcial | Cuerpo máximo de 64 KB con 413 (`test/http/body-limit.test.ts`). | mcp-use lee el cuerpo completo antes de los middlewares: falta limitar la memoria por conexión en Caddy (A4). |
+| 12.1.1 | No aceptar ficheros grandes que llenen el disco o causen denegación de servicio | Cumple | Cuerpo máximo de 64 KB con 413 en la aplicación (`test/http/body-limit.test.ts`). Caddy corta por encima de 128 KiB, antes de que mcp-use lea el cuerpo completo en memoria (A4; `test/deploy/borde.test.ts`, «cuerpo de 128 KiB como máximo: por encima del límite de la aplicación y por debajo de los 4 MB de mcp-use»), y cada contenedor tiene límite de memoria y de procesos (misma prueba, A4.4). | — |
 | 12.3.1 | Los nombres de fichero del usuario no se usan directamente en el sistema de ficheros | No aplica | No hay subida de ficheros ni nombres de fichero en las entradas. | — |
 | 12.3.2 | Nombres de fichero validados contra LFI | No aplica | Igual que 12.3.1. | — |
 | 12.3.3 | Nombres de fichero validados contra RFI y SSRF | No aplica | Igual que 12.3.1. | — |
@@ -202,19 +204,19 @@ El servidor no guarda sesiones: valida en cada petición un token Bearer firmado
 
 | ID | Requisito (paráfrasis) | Estado | Evidencia | Qué falta / justificación |
 |---|---|---|---|---|
-| 14.2.1 | Componentes al día, comprobados en la construcción | Cumple | La CI bloquea los avisos altos y críticos de npm (`src/security/audit-gate-cli.ts`, `docs/seguridad/excepciones-auditoria.md`) y analiza la imagen con Trivy (`test/deploy/trivy-ci.test.ts`). Versiones exactas (`test/project-config.test.ts`). | Dependabot semanal y caché de Trivy: B2. |
+| 14.2.1 | Componentes al día, comprobados en la construcción | Cumple | La CI bloquea los avisos altos y críticos de npm (`src/security/audit-gate-cli.ts`, `docs/seguridad/excepciones-auditoria.md`) y analiza la imagen con Trivy (`test/deploy/trivy-ci.test.ts`). Versiones exactas (`test/project-config.test.ts`). | B2 (`9c6ce68`) añade Dependabot semanal y la caché de Trivy (`.github/dependabot.yml`, `docs/mantenimiento.md`; `test/ci/mantenimiento.test.ts`). Pendiente: la primera ejecución real de la CI con la caché (L11 de la Parte 9). La imagen de Caddy no la analiza la CI y tiene dos CVE de denegación de servicio sin versión corregida (CVE-2026-116587 en go-jose y CVE-2026-78661 en x/net/html), en código que esta configuración no usa: riesgo residual para C3. |
 | 14.2.2 | Sin funciones, documentación, ejemplos ni configuraciones innecesarias | Cumple | El arranque de producción no monta el Inspector (`test/http/inspector-production.test.ts`); Keycloak arranca en modo producción, sin `start-dev` (`test/deploy/produccion-local.test.ts`, «Keycloak arranca en modo producción detrás del proxy, en /auth»). | — |
 | 14.2.3 | SRI para recursos alojados fuera | No aplica | El widget no carga recursos externos (`test/views/views-self-contained.test.ts`; CSP sin dominios externos). | — |
 | 14.3.2 | Modos de depuración desactivados en producción | Cumple | `/mcp/inspector` da 404 en producción (`test/http/inspector-production.test.ts`). El servidor no arranca con `MCP_USE_OAUTH_DEBUG` (`test/config/auth-config.test.ts`). | — |
 | 14.3.3 | Las respuestas no revelan versiones de componentes | Cumple | Sin cabeceras `Server` ni `X-Powered-By` en la aplicación (`test/http/cors-cache.test.ts`, «ninguna cabecera revela el software ni su versión»). | En el borde, el triaje de ZAP no incluye ningún aviso de versión (zap-parte-09, sección 4). |
-| 14.4.1 | `Content-Type` en cada respuesta, con juego de caracteres seguro | Parcial | Las respuestas propias son JSON (`application/json`) o `text/event-stream` (`test/http/deploy-headers.test.ts`). | Las respuestas que mcp-use genera antes de los middlewares no se han revisado una a una. Riesgo residual. |
-| 14.4.2 | Las respuestas de la API llevan `Content-Disposition: attachment` | Parcial | Las respuestas JSON propias lo llevan (`test/http/deploy-headers.test.ts`). | El streaming y las respuestas previas de mcp-use (401, metadatos) no. Se revisa en el borde (A4). |
-| 14.4.3 | Cabecera Content-Security-Policy | Parcial | `default-src 'none'; frame-ancestors 'none'` en las respuestas propias (`src/http/cache-headers.ts`; `test/http/deploy-headers.test.ts`); CSP del widget en producción sin `'unsafe-eval'`. | Las respuestas previas de mcp-use no la llevan; la CSP de Keycloak tiene `unsafe-inline`, justificado en zap-parte-09, sección 4. A4. |
-| 14.4.4 | `X-Content-Type-Options: nosniff` en todas las respuestas | Parcial | En las respuestas propias (`test/http/cors-cache.test.ts`, «cabeceras de seguridad»). | ZAP la echa en falta en los metadatos OAuth (10021). A4 la añade en Caddy. |
-| 14.4.5 | Strict-Transport-Security en todas las respuestas | No cumple | ZAP: «Strict-Transport-Security Header Not Set» (10035) en todo el borde (zap-parte-09, sección 4). | A4 (HSTS en Caddy). |
-| 14.4.6 | Referrer-Policy adecuada | Parcial | `Referrer-Policy: no-referrer` en las respuestas propias (`test/http/cors-cache.test.ts`). | Falta en las respuestas previas de mcp-use y en Keycloak. A4. |
+| 14.4.1 | `Content-Type` en cada respuesta, con juego de caracteres seguro | Parcial | Las respuestas propias son JSON (`application/json`) o `text/event-stream` (`test/http/deploy-headers.test.ts`). | Las respuestas que mcp-use genera antes de los middlewares no se han revisado una a una. Lo mitiga `nosniff` en todo el borde (ver 14.4.4). Riesgo residual. |
+| 14.4.2 | Las respuestas de la API llevan `Content-Disposition: attachment` | Parcial | Las respuestas JSON propias lo llevan (`test/http/deploy-headers.test.ts`). | El streaming y las respuestas previas de mcp-use (401, metadatos) no, y A4 decidió no ponerla en el borde: las consumen clientes OAuth, no navegadores, y con `nosniff` y la CSP del borde el navegador no puede ejecutarlas como página (`docs/configuracion.md`, «Cabeceras que pone Caddy»). Riesgo residual. |
+| 14.4.3 | Cabecera Content-Security-Policy | Cumple | `default-src 'none'; frame-ancestors 'none'` en las respuestas propias (`src/http/cache-headers.ts`; `test/http/deploy-headers.test.ts`); CSP del widget en producción sin `'unsafe-eval'`. Caddy añade la misma CSP a las respuestas previas de mcp-use que no la traen (A4; `test/deploy/borde.test.ts`, «CSP por defecto, la misma de la aplicación, en sus respuestas que no la traen (las previas de mcp-use)»). | Keycloak mantiene su propia CSP, con `unsafe-inline`, justificada en zap-parte-09, sección 4. |
+| 14.4.4 | `X-Content-Type-Options: nosniff` en todas las respuestas | Cumple | En las respuestas propias (`test/http/cors-cache.test.ts`, «cabeceras de seguridad») y, desde A4, en todas las respuestas del borde, incluidos los metadatos OAuth que marcaba ZAP (10021) (`test/deploy/borde.test.ts`, «nosniff y Referrer-Policy en todas las respuestas, con los mismos valores que la aplicación»). | — |
+| 14.4.5 | Strict-Transport-Security en todas las respuestas | Cumple | `Strict-Transport-Security: max-age=31536000` en todo `https://localhost`, sustituyendo el de Keycloak (A4; `test/deploy/borde.test.ts`, «Caddy envía HSTS de un año, sin includeSubDomains ni preload (localhost)» y «las cabeceras comunes se aplican al final, sustituyendo las de Keycloak (que manda includeSubDomains)»). | Sin `includeSubDomains` ni `preload` mientras el servidor sea `localhost`; se revisan con un nombre público (`docs/configuracion.md`, «HSTS en localhost»). |
+| 14.4.6 | Referrer-Policy adecuada | Cumple | `Referrer-Policy: no-referrer` en las respuestas propias (`test/http/cors-cache.test.ts`) y, desde A4, en todas las del borde, también las previas de mcp-use y las de Keycloak (misma prueba de `test/deploy/borde.test.ts` que 14.4.4). | — |
 | 14.4.7 | Contenido no incrustable por terceros salvo permiso | Cumple | El servidor no sirve páginas HTML y sus respuestas llevan `frame-ancestors 'none'` (`test/http/deploy-headers.test.ts`). | — |
-| 14.5.1 | Solo los métodos HTTP en uso; registrar o avisar de los demás | Parcial | En `/mcp`, GET y DELETE reciben 204 vacío sin ejecutar herramientas (`test/characterization/mcp-use/h5-stateless-transport.test.ts`); PUT y PATCH reciben 405 (comprobado por los verificadores de la Parte 6, `docs/seguridad/asvs-parte-06.md`). | No se registran ni se avisa de los métodos no válidos: B1. Con otro `Host`, Caddy responde 200 vacío en lugar de un error: A4. |
+| 14.5.1 | Solo los métodos HTTP en uso; registrar o avisar de los demás | Parcial | En `/mcp`, GET y DELETE reciben 204 vacío sin ejecutar herramientas (`test/characterization/mcp-use/h5-stateless-transport.test.ts`); PUT y PATCH reciben 405 (comprobado por los verificadores de la Parte 6, `docs/seguridad/asvs-parte-06.md`). | Con otro `Host`, Caddy ya responde 421 en lugar de un 200 vacío (A4; `test/deploy/borde.test.ts`, «cualquier otro Host por HTTPS recibe 421 y no llega a Keycloak ni a la aplicación»). El registro de peticiones de mcp-use, fijado en `info` (B1), escribe una línea por petición con método, ruta y estado, pero no se ha comprobado la línea de un PUT o PATCH con 405, el vigilante no avisa de los métodos no válidos y Caddy no tiene registro de accesos, así que sus 421 no quedan registrados (`docs/monitorizacion.md`, sección 1). Riesgo residual. |
 | 14.5.2 | `Origin` no se usa para autenticar ni autorizar | Cumple | `Origin` solo decide si se acepta la petición (`src/http/origin-guard.ts`); la identidad sale del token y la autorización, de la política central. | — |
 | 14.5.3 | CORS con lista estricta y sin el origen «null» | Parcial | `cors.origin` es la lista de `ALLOWED_ORIGINS`, que rechaza «null» (`test/config/server-config.test.ts`; `test/http/cors-cache.test.ts`; `test/http/origin-guard.test.ts`). | Los metadatos OAuth que publica mcp-use admiten cualquier origen (ZAP 10098). Justificado: son públicos y sin datos de usuario (zap-parte-09, sección 4). Riesgo residual. |
 
@@ -224,25 +226,24 @@ El servidor no guarda sesiones: valida en cada petición un token Bearer firmado
 
 | Estado | Número |
 |---|---|
-| Cumple | 59 |
-| Parcial | 28 |
-| No cumple | 6 |
+| Cumple | 69 |
+| Parcial | 20 |
+| No cumple | 4 |
 | No aplica | 35 |
+
+Antes de A3, A4 y B1 eran 59, 28, 6 y 35. Pasan a «Cumple» 2.1.1, 2.1.2, 9.1.1, 9.1.3, 11.1.2, 12.1.1, 14.4.3, 14.4.4, 14.4.5 y 14.4.6.
 
 **Huecos y tarea que los cierra:**
 
 | Requisito | Estado | Tarea |
 |---|---|---|
-| 14.4.5 (HSTS) | No cumple | A4 |
-| 9.1.1, 9.1.2, 9.1.3 (TLS explícito y comprobado) | Parcial | A4 |
-| 14.4.2, 14.4.3, 14.4.4, 14.4.6 (cabeceras en el borde) | Parcial | A4 |
-| 12.1.1 (memoria por conexión) | Parcial | A4 |
-| 11.1.2, 11.1.4 (cupos ajustados con la prueba de carga y límites de cliente en el borde) | Parcial | A3 y A4 |
-| 14.5.1 (registrar y avisar de métodos no válidos; 200 vacío con otro `Host`) | Parcial | B1 y A4 |
 | 8.2.3 (caché del host) | Parcial | C2 y C3 |
-| 2.1.1, 2.1.7, 2.1.8 (política de contraseñas de Keycloak) | No cumple | Riesgo residual: decidir en C3; antes de usuarios reales (Parte 10) |
+| 9.1.2 (suites sin comprobar con una herramienta de TLS) | Parcial | Riesgo residual (una herramienta nueva necesitaría permiso) |
+| 11.1.4 (peticiones sin token sin límite de número) | Parcial | Riesgo residual (C3) |
+| 14.4.2 (`Content-Disposition` en respuestas previas de mcp-use), 14.5.1 (métodos no válidos sin aviso; Caddy sin registro de accesos) | Parcial | Riesgo residual |
+| 2.1.7, 2.1.8 (lista de contraseñas prohibidas e indicador de fortaleza) | No cumple | Riesgo residual: decidir en C3; antes de usuarios reales (Parte 10) |
 | 2.2.3, 2.5.5 (avisos de cambios de autenticación) | No cumple | Riesgo residual (Parte 10, con correo y usuarios reales) |
-| 2.1.2, 2.1.3, 2.1.4, 2.1.5, 2.1.6, 2.1.11, 2.1.12 (comportamiento de Keycloak no comprobado) | Parcial | Riesgo residual |
+| 2.1.3, 2.1.4, 2.1.5, 2.1.6, 2.1.11, 2.1.12 (comportamiento de Keycloak no comprobado) | Parcial | Riesgo residual |
 | 2.3.1 (contraseñas iniciales no temporales), 2.5.4 (administrador `admin`), 4.3.1 (administración sin MFA) | Parcial | Riesgo residual |
 | 3.3.1 (ventana de revocación de 5 minutos) | Parcial | Riesgo residual (aceptación en C3) |
 | 8.3.2, 8.3.3, 8.3.4 (derechos, información y política de datos) | Parcial | Riesgo residual hasta la Parte 10 |
@@ -251,3 +252,6 @@ El servidor no guarda sesiones: valida en cada petición un token Bearer firmado
 **Otros riesgos residuales relacionados:**
 
 - Las reglas de inyección del análisis activo de ZAP (SQL, código, comandos, XPath, XXE y plantillas) no llegaron a ejecutarse (`docs/seguridad/zap-parte-09.md`, sección 5). Los requisitos 5.2.5, 5.3.4 y 5.3.8 se dan por cumplidos por el código y las pruebas, no por el análisis dinámico. Queda pendiente de aceptación explícita en C3.
+- La imagen de Caddy (`caddy:2.11.9-alpine`) tiene CVE-2026-116587 (go-jose) y CVE-2026-78661 (x/net/html), de denegación de servicio y sin versión corregida, en código que esta configuración no usa (Caddy no analiza JWK ni HTML). La CI no analiza esa imagen. Pendiente de aceptación en C3 (L14 de la Parte 9).
+- Lo que depende de B1 y aún no se ha ejecutado: la prueba controlada de alertas, el registro de la tarea programada y el plazo de rotación de los registros (`docs/monitorizacion.md`, secciones 4.3, 5 y 6).
+- La `passwordPolicy` y `post.logout.redirect.uris` del realm solo llegan a la producción local al recrear el volumen de Keycloak (L14 de la Parte 9).

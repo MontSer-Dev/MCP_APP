@@ -55,7 +55,10 @@ Con `NODE_ENV=production`, que la imagen fija siempre, el servidor no arranca co
 - `PERSISTENCE` tiene que ser `postgres`;
 - `OAUTH_ISSUER` y `MCP_RESOURCE_URL` tienen que ser `https`;
 - `MCP_URL`, la URL pública del servidor, se fija a mano y es `https`. mcp-use la usa para servir las vistas, y Claude calcula a partir de ella el dominio del widget;
-- `ALLOWED_ORIGINS` se fija a mano, y todos sus orígenes son `https` (los de por defecto, `http://localhost`, son de desarrollo).
+- `ALLOWED_ORIGINS` se fija a mano, y todos sus orígenes son `https` (los de por defecto, `http://localhost`, son de desarrollo);
+- `MCP_USE_LOG_LEVEL` solo se admite ausente, vacía o con el valor `info` (Parte 9, B1). El registro de peticiones de mcp-use queda fijado en `info` (`index.ts`), y esta variable lo sustituiría: en `debug` o `trace` añade entradas, salidas y cuerpos de las peticiones, con contenido de tareas (`docs/monitorizacion.md`). Con cualquier otro valor el servidor no arranca.
+
+Si una regla no se cumple, el servidor no arranca y el error es genérico: nombra la variable («El servidor no está configurado: MCP_USE_LOG_LEVEL.») y nunca repite el valor recibido (`src/config/production-config.ts`; `test/config/production-config.test.ts`). Fuera de producción no se exige nada: en desarrollo `MCP_USE_LOG_LEVEL=debug` sigue permitido.
 
 `OAUTH_JWKS_URL` puede ser `http` en una red interna (el servidor descarga las claves de Keycloak sin salir de ella).
 
@@ -176,7 +179,7 @@ Directivas propias de Caddy, sin módulos añadidos:
 | `timeouts idle` | 5 min | Valor por defecto de Caddy, escrito. |
 | `max_header_size` | 16 KiB | Valor por defecto de Caddy, escrito. Cabe un token de acceso (unos 1–2 KB) y las cookies de Keycloak. 431 por encima. |
 
-La limitación por número de peticiones sigue en la aplicación (Parte 6 y Parte 7); se ajusta con la prueba de carga (A3).
+La limitación por número de peticiones sigue en la aplicación (Parte 6 y Parte 7). La prueba de carga (A3, docs/seguridad/carga-parte-09.md) confirmó los valores actuales y recomienda mantenerlos.
 
 ### Recursos por contenedor
 
@@ -203,7 +206,7 @@ En `tls internal { ... }` del sitio, con los valores por defecto de Caddy escrit
 ### Realm de producción
 
 - **`post.logout.redirect.uris: "-"`: ninguna URL de vuelta tras cerrar la sesión.** Nadie la usa: las guías cierran la sesión con el endpoint `logout` sin URL de vuelta, y el runbook de token comprometido cierra las sesiones con la API de administración. El comodín anterior, `https://localhost/*`, permitía volver a cualquier ruta del servidor. Quitar el atributo no basta: según la ayuda de Keycloak, «A value of '+' or an empty field uses the list of valid redirect URIs. A value of '-' does not allow any post logout redirect URIs», y la importación pone `+` (comprobado en vivo: sin el atributo, la vuelta de `mcp-remote` era un destino válido).
-- **`passwordPolicy`:** `length(12) and maxLength(128) and notUsername(undefined) and notEmail(undefined)` (ASVS 2.1.1, 2.1.2 y 2.1.7, este último en parte). Las contraseñas generadas tienen 48 caracteres hexadecimales y la cumplen. La lista de contraseñas prohibidas (`passwordBlacklist`) necesita añadir un fichero a la imagen de Keycloak; queda como riesgo residual.
+- **`passwordPolicy`:** `length(12) and maxLength(128) and notUsername(undefined) and notEmail(undefined)` (ASVS 2.1.1 y 2.1.2; 2.1.7 sigue sin cumplirse, porque no se compara con contraseñas filtradas). Las contraseñas generadas tienen 48 caracteres hexadecimales y la cumplen. La lista de contraseñas prohibidas (`passwordBlacklist`) necesita añadir un fichero a la imagen de Keycloak; queda como riesgo residual.
 
 ## Copias de seguridad (Parte 8, C3)
 

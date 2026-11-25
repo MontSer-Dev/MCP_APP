@@ -45,10 +45,10 @@ Comprobaciones hechas durante el análisis de API:
 
 | Aviso (ID de ZAP) | Riesgo | Dónde | Decisión |
 |---|---|---|---|
-| Strict-Transport-Security Header Not Set (10035) | Bajo | Todo el borde | **Corregir en A4** (HSTS en Caddy). |
-| X-Content-Type-Options Header Missing (10021) | Bajo | Metadatos OAuth | **Corregir en A4** (cabecera en Caddy). |
-| Cross-Origin-Resource-Policy, Cross-Origin-Opener-Policy y Cross-Origin-Embedder-Policy (90004) | Bajo | `/mcp` y Keycloak | **Corregir en A4** las que no rompan el widget ni el inicio de sesión. Las demás se justifican allí. |
-| Permissions Policy Header Not Set (10063) | Bajo | Keycloak | **Corregir en A4** (cabecera en Caddy). |
+| Strict-Transport-Security Header Not Set (10035) | Bajo | Todo el borde | **Corregido en A4** (`0e1985e`): HSTS de un año en Caddy. `test/deploy/borde.test.ts`, «Caddy envía HSTS de un año, sin includeSubDomains ni preload (localhost)». |
+| X-Content-Type-Options Header Missing (10021) | Bajo | Metadatos OAuth | **Corregido en A4** (`0e1985e`): `nosniff` en todas las respuestas del borde. `test/deploy/borde.test.ts`, «nosniff y Referrer-Policy en todas las respuestas, con los mismos valores que la aplicación». |
+| Cross-Origin-Resource-Policy, Cross-Origin-Opener-Policy y Cross-Origin-Embedder-Policy (90004) | Bajo | `/mcp` y Keycloak | **Corregido en A4** (`0e1985e`) en parte: CORP `same-origin` en todo el borde y COOP `same-origin` fuera de `/auth` (`test/deploy/borde.test.ts`, «Cross-Origin-Resource-Policy same-origin en todas las respuestas» y «COOP same-origin solo fuera de /auth: no rompe un inicio de sesión en ventana emergente»). **Justificado:** sin COOP en `/auth`, porque cortaría un inicio de sesión en ventana emergente, y sin COEP en ningún sitio, porque nada necesita aislamiento entre orígenes y obligaría a marcar cada recurso de los temas de Keycloak (`docs/configuracion.md`, «Cabeceras que pone Caddy»; prueba «sin Cross-Origin-Embedder-Policy (justificado en docs/configuracion.md)»). |
+| Permissions Policy Header Not Set (10063) | Bajo | Keycloak | **Corregido en A4** (`0e1985e`): `Permissions-Policy` en todo el borde. `test/deploy/borde.test.ts`, «Permissions-Policy niega las funciones del navegador que nadie usa». |
 | Cross-Domain Misconfiguration (10098) | Bajo | Metadatos OAuth | **Justificado.** Son metadatos públicos (RFC 9728 y RFC 8414), sin credenciales ni datos de usuario, pensados para que cualquier cliente los descubra. |
 | Unexpected Content-Type was returned (100001) | Informativo | `/mcp` | **Justificado.** El transporte HTTP de MCP responde con `text/event-stream`. |
 | CSP: unsafe-inline, comodín y directiva sin respaldo (10055) | Medio | Páginas de Keycloak | **Justificado.** Es la política de los temas oficiales de Keycloak, que necesitan estilos y scripts en línea. La aplicación no sirve HTML propio. |
@@ -56,7 +56,9 @@ Comprobaciones hechas durante el análisis de API:
 | Cookie with SameSite Attribute None (10054) y Cookie No HttpOnly Flag (10010) | Bajo | Cookies de Keycloak | **Justificado.** Es el diseño de Keycloak para OIDC entre sitios. No son cookies de la aplicación. |
 | Sec-Fetch-*, Base64, caché, Modern Web Application, etc. | Informativo | — | Sin acción. |
 
-Otra observación del borde: con un `Host` distinto de `localhost`, Caddy responde 200 sin contenido y no reenvía nada a Keycloak ni a la aplicación. **Se revisa en A4** para responder con un error.
+Otra observación del borde: con un `Host` distinto de `localhost`, Caddy responde 200 sin contenido y no reenvía nada a Keycloak ni a la aplicación. **Corregido en A4** (`0e1985e`): ahora responde 421 (`test/deploy/borde.test.ts`, «cualquier otro Host por HTTPS recibe 421 y no llega a Keycloak ni a la aplicación»).
+
+**Estado tras A4 (2026-11-25):** los cuatro avisos asignados a A4 y la observación del `Host` están corregidos en `deploy/Caddyfile` (detalle en `docs/configuracion.md`, «Endurecimiento del borde (Parte 9, A4)»), salvo COOP en `/auth` y COEP, que quedan justificados. Los avisos justificados y el falso positivo no cambian: Keycloak conserva su CSP y sus cookies. Los resultados de la sección 3 son los del análisis original; no se ha repetido el análisis de ZAP después de A4.
 
 ## 5. Hueco de cobertura y riesgo residual
 
