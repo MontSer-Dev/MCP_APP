@@ -124,6 +124,10 @@ describe("C1: Caddyfile", () => {
     expect(caddyfile).toMatch(/^localhost \{$/m);
   });
 
+  it("da el certificado de localhost a los clientes que no envían SNI (Java, y por tanto ZAP)", () => {
+    expect(caddyfile).toMatch(/^\s*default_sni localhost$/m);
+  });
+
   it("bloquea la consola de administración de Keycloak y el realm master", () => {
     expect(caddyfile).toContain("/auth/admin*");
     expect(caddyfile).toContain("/auth/realms/master*");

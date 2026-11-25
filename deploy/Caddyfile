@@ -9,6 +9,8 @@
 	admin off
 	local_certs
 	skip_install_trust
+	# Java no envía SNI para nombres sin punto como localhost; sin esto Caddy corta el TLS (ZAP, Parte 9, A1).
+	default_sni localhost
 }
 
 localhost {
