@@ -102,3 +102,30 @@ Los requisitos citan el plan literalmente. Precedencia (del plan): «decisiones 
       - las líneas `LOGIN_ERROR` de Keycloak contienen nombre de usuario e IP;
       - ningún servicio rota sus registros;
       - **`auditoria_fallida` (`src/mcp/audited-tool.ts:47-52`) copia el `subject` al registro interno**, contra la regla de CLAUDE.md. El orquestador lo confirmó.
+- **L13 (2026-11-25, B1, opción A aprobada):** respuesta del responsable: «Sí» a «¿Apruebas la opción A de monitorización, empezando por corregir ese fallo de privacidad?».
+  - Fallo de privacidad corregido con TDD en `fd04627`: `auditoria_fallida` ya no lleva el `subject`.
+  - Un agente implementa los puntos 2 a 5 de la propuesta:
+    - registro fijado en `info`, con producción negándose a arrancar con otro nivel;
+    - evento `limite_superado`;
+    - vigilante en `scripts/monitorizacion/`;
+    - override `docker-compose.alertas.yml` para la prueba controlada.
+  - Los umbrales se toman como punto de partida.
+  - La rotación de registros (punto 6) queda pendiente de que el responsable decida el plazo, y además choca con el fichero que edita A4.
+  - El registro de la tarea programada y la prueba controlada los hace el responsable.
+- **L14 (2026-11-25, B1 implementada y A4 aprobada):**
+  - **B1, opción A (`784ba18`):** registro de producción fijado en `info`, evento `limite_superado`, vigilante en `scripts/monitorizacion/` y override `docker-compose.alertas.yml`. Pasan 1141 pruebas. Gitleaks bloqueó un JWT falso escrito literal en una prueba; ahora se construye en tiempo de ejecución, sin tocar la configuración de gitleaks. Snyk da 4 avisos bajos de «Path Traversal», que vienen de argumentos que da el propio responsable; aceptados.
+    - **Pendiente del responsable:** registrar la tarea programada, la prueba controlada y el plazo de retención de los registros.
+  - **A4:** respuesta del responsable: «sí, continua». Cambios:
+    - HSTS de un año, sin subdominios;
+    - cabeceras `nosniff`, `Referrer-Policy`, `Permissions-Policy` y CORP, más COOP y CSP fuera de `/auth`;
+    - 421 con otro `Host`;
+    - límites de cuerpo (128 KiB), de cabeceras y de tiempos;
+    - límites de memoria y de procesos por contenedor;
+    - TLS 1.2/1.3 explícito;
+    - `post.logout.redirect.uris: "-"`;
+    - `passwordPolicy` con un mínimo de 12 caracteres.
+    - La imagen de Caddy no cambia: no hay versión corregida.
+  - **Riesgos residuales para C3:**
+    - CVE-2026-116587 (go-jose) y CVE-2026-78661 (x/net/html) en Caddy. Las dos son de denegación de servicio y están en partes que esta configuración no usa: Caddy no analiza JWK ni HTML. Además, solo son alcanzables desde el propio equipo. La CI no analiza la imagen de Caddy.
+    - No hay `passwordBlacklist`.
+    - En la producción local, el realm solo cambia al recrear el volumen de Keycloak.

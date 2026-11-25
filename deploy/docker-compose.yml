@@ -27,6 +27,11 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
+    # Límites de recursos (Parte 9, A4), justificados en docs/configuracion.md: memoria sin swap extra y
+    # número máximo de procesos.
+    mem_limit: 256m
+    memswap_limit: 256m
+    pids_limit: 128
     networks:
       - borde
       - interna
@@ -63,6 +68,9 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
+    mem_limit: 512m
+    memswap_limit: 512m
+    pids_limit: 64
     networks:
       - interna
     depends_on:
@@ -90,6 +98,9 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
+    mem_limit: 256m
+    memswap_limit: 256m
+    pids_limit: 64
     networks:
       - interna
     depends_on:
@@ -126,6 +137,9 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
+    mem_limit: 512m
+    memswap_limit: 512m
+    pids_limit: 256
     networks:
       - interna
     healthcheck:
@@ -165,6 +179,9 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
+    mem_limit: 2g
+    memswap_limit: 2g
+    pids_limit: 512
     networks:
       - interna
     depends_on:
