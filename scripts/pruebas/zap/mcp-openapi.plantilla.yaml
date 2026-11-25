@@ -1,0 +1,115 @@
+# Descripción del servidor MCP para el análisis de API de ZAP (Parte 9, A1). MCP no publica OpenAPI: cada
+# herramienta es un POST JSON-RPC a /mcp. Para que ZAP las vea como operaciones distintas, cada una lleva
+# un parámetro de consulta propio (el servidor lo ignora). preparar.py sustituye __ID_TAREA_AJENA__ por el id
+# de una tarea de luis: ZAP ataca con el token de pepe apuntando a una tarea que no es suya.
+openapi: 3.0.3
+info:
+  title: Gestor de tareas MCP (entorno de pruebas)
+  version: "1"
+servers:
+  - url: https://localhost
+paths:
+  /.well-known/oauth-protected-resource/mcp:
+    get:
+      responses:
+        "200":
+          description: Metadatos del recurso protegido
+  /.well-known/oauth-authorization-server:
+    get:
+      responses:
+        "200":
+          description: Metadatos del servidor de autorización
+  /mcp?herramienta=listar_tareas:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              jsonrpc: "2.0"
+              id: 1
+              method: tools/call
+              params:
+                name: listar_tareas
+                arguments:
+                  estado: pendiente
+                  prioridad: alta
+      responses:
+        "200":
+          description: Respuesta JSON-RPC
+  /mcp?herramienta=crear_tarea:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              jsonrpc: "2.0"
+              id: 2
+              method: tools/call
+              params:
+                name: crear_tarea
+                arguments:
+                  titulo: Tarea de prueba de ZAP
+                  descripcion: Texto de prueba
+                  prioridad: media
+                  fecha_limite: "2026-12-31"
+      responses:
+        "200":
+          description: Respuesta JSON-RPC
+  /mcp?herramienta=completar_tarea:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              jsonrpc: "2.0"
+              id: 3
+              method: tools/call
+              params:
+                name: completar_tarea
+                arguments:
+                  id: __ID_TAREA_AJENA__
+                  estado: completada
+      responses:
+        "200":
+          description: Respuesta JSON-RPC
+  /mcp?herramienta=editar_tarea:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              jsonrpc: "2.0"
+              id: 4
+              method: tools/call
+              params:
+                name: editar_tarea
+                arguments:
+                  id: __ID_TAREA_AJENA__
+                  titulo: Título cambiado por ZAP
+                  descripcion: Descripción cambiada por ZAP
+      responses:
+        "200":
+          description: Respuesta JSON-RPC
+  /mcp?herramienta=borrar_tarea:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              jsonrpc: "2.0"
+              id: 5
+              method: tools/call
+              params:
+                name: borrar_tarea
+                arguments:
+                  id: __ID_TAREA_AJENA__
+                  # Forma válida (43 caracteres), pero inventada: el servidor tiene que rechazarla.
+                  confirmacion: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+      responses:
+        "200":
+          description: Respuesta JSON-RPC
