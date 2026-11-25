@@ -128,6 +128,33 @@ describe("A3: dónde guarda los datos el servidor", () => {
   });
 });
 
+// Parte 9, B1 (docs/monitorizacion.md, cambio 2; CLAUDE.md: «Configuración de seguridad siempre explícita»):
+// el registrador de peticiones de mcp-use se declara activo y en `info`, aunque coincida con el valor por
+// defecto. mcp-use no expone la configuración, así que se observa lo que index.ts pasa al constructor.
+describe("B1: registro de peticiones explícito", () => {
+  it("el servidor declara logging activo con nivel info", async () => {
+    const configuraciones: unknown[] = [];
+    vi.doMock("mcp-use", async (importOriginal) => {
+      const real = await importOriginal<typeof import("mcp-use")>();
+      class ServidorEspiado<TUser> extends real.MCPServer<TUser> {
+        constructor(config: ConstructorParameters<typeof real.MCPServer<TUser>>[0]) {
+          configuraciones.push(config);
+          super(config);
+        }
+      }
+      return { ...real, MCPServer: ServidorEspiado };
+    });
+    try {
+      await arrancar();
+    } finally {
+      vi.doUnmock("mcp-use");
+    }
+
+    expect(configuraciones).toHaveLength(1);
+    expect(configuraciones[0]).toMatchObject({ logging: { enabled: true, level: "info" } });
+  });
+});
+
 // Parte 8, C2 (L17): en producción, index.ts aplica la validación de producción al arrancar.
 describe("C2: el servidor en producción", () => {
   it("con NODE_ENV=production y memoria no arranca", async () => {

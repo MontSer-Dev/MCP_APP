@@ -76,6 +76,10 @@ const server = new MCPServer({
   // 2025-11-25 clients stay accepted: Claude Desktop reaches the server through mcp-remote@0.16.4, which
   // speaks that revision, so "reject" (audit H5) waits until the hosts in use speak 2026-07-28 (Part 9).
   legacy: "stateless",
+  // Part 9 (B1): the request logger stays on at "info" (method, path, status, duration; no identity,
+  // arguments or headers), written out although it is the default. Production refuses any other
+  // MCP_USE_LOG_LEVEL, which would override this level (src/config/production-config.ts).
+  logging: { enabled: true, level: "info" },
 });
 
 // Part 6 (C5, C11): no response is cached, plus nosniff and Referrer-Policy; registered first so it also

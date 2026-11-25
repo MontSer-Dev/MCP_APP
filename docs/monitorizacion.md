@@ -1,6 +1,6 @@
 # Monitorización y alertas mínimas
 
-> **Propuesta pendiente de aprobación (B1).** Nada de lo descrito aquí está implementado. Las herramientas, los cambios de configuración de seguridad y la prueba controlada necesitan la aprobación expresa del responsable (sección 6).
+> **Implementada (opción A).** El responsable aprobó la opción A (L13). Los cambios 1 a 5 de la sección 4 están hechos; lo implementado, las desviaciones respecto a la propuesta y las instrucciones de uso están en las secciones 4.1 a 4.3. Quedan pendientes: el registro de la tarea programada y la prueba controlada (sección 5), que hace el responsable, y la rotación de registros (cambio 6), a la espera de que decida el plazo. El resto del documento conserva la propuesta tal como se aprobó.
 
 Origen: Parte 9, tarea B1 (`odd/tasks/parte-09-verificacion.md`, S2.6, S3.5 y S4).
 
@@ -53,7 +53,7 @@ Convenciones de este documento:
 | Salud de cada servicio     | Estado de Docker de `app`, `keycloak` y `db` (`running` y `healthy`) y estado de `caddy` (`running`), más una sonda HTTPS desde Windows a `https://localhost/mcp` que debe responder 401 | `docker inspect` y `curl` desde Windows                               |
 | Errores 5xx                | Líneas del registrador con estado `5xx`, eventos `error_interno`, `error_pool_base_de_datos` y `auditoria_fallida`, y respuestas 5xx de la sonda HTTPS                 | `docker logs` de `app`; sonda                                         |
 | Respuestas 429             | Líneas del registrador con estado `429`; con el cambio propuesto en la sección 4, también el evento `limite_superado` con el límite concreto                            | `docker logs` de `app`                                                |
-| Fallos de autenticación    | Líneas `POST /mcp 401` (se excluye `GET /mcp 401`, que es el `healthcheck`), eventos `token_rechazado` y líneas `LOGIN_ERROR` de Keycloak (solo el número)                | `docker logs` de `app` y de `keycloak`                                |
+| Fallos de autenticación    | Líneas `POST /mcp 401` (se excluye `GET /mcp 401`, que es el `healthcheck`), eventos `token_rechazado` y líneas `LOGIN_ERROR` de Keycloak (solo el número). Implementado: toda línea con 401 en `/mcp` salvo el `healthcheck` (sección 4.1) | `docker logs` de `app` y de `keycloak`                                |
 
 ### 2.2 Umbrales y ventanas
 
@@ -164,6 +164,85 @@ Cada cambio sigue TDD: primero la prueba en rojo, después el código mínimo.
 
 Además, al terminar: actualizar `docs/runbooks/*` (las líneas «Pendiente (B1)»), `docs/configuracion.md` y el `## Log` de la parte. Pasar Snyk sobre el código nuevo (CLAUDE.md global).
 
+### 4.1 Lo implementado y desviaciones
+
+| #   | Estado                                    | Dónde                                                                                                                                                                       |
+| --- | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Hecho (`fd04627`)                         | `src/mcp/audited-tool.ts`                                                                                                                                                   |
+| 2   | Hecho                                     | `index.ts` declara `logging: { enabled: true, level: "info" }`; `src/config/production-config.ts` detiene el arranque en producción si `MCP_USE_LOG_LEVEL` no está vacía ni vale `info` |
+| 3   | Hecho                                     | `src/http/rate-limit.ts` escribe `{"evento":"limite_superado","nivel":"aviso","limite":…}` con `writeInternalLog`, una vez por respuesta 429                                |
+| 4   | Hecho                                     | `scripts/monitorizacion/senales.ts` (lógica pura, con pruebas), `vigilar.ts` (E/S) y `avisar.ps1`                                                                           |
+| 5   | Hecho                                     | `deploy/pruebas/docker-compose.alertas.yml`                                                                                                                                 |
+| 6   | Pendiente del plazo que fije el responsable | —                                                                                                                                                                         |
+
+Desviaciones respecto a la propuesta, comprobadas en el código de mcp-use 2.12.3 (`formatRequestLogLine` y `describeRequest` en `node_modules/mcp-use/dist/index-node.js`):
+
+- **Las llamadas MCP con 401 no se registran como `POST /mcp 401`.** Cuando el cuerpo es JSON-RPC, el registrador escribe el método JSON-RPC en lugar del HTTP: `tools/call listar_tareas /mcp 401 client=unknown 1ms ERROR (HTTP 401)`. Solo un `POST` sin cuerpo JSON-RPC sale como `POST /mcp 401`. El vigilante cuenta **toda línea con 401 en `/mcp`** salvo la forma exacta del `healthcheck`, `GET /mcp 401 <n>ms`. La sonda HTTPS del vigilante también hace `GET /mcp` y queda excluida por la misma regla.
+- **429 sin contar dos veces.** Cada 429 deja una línea del registrador y un evento `limite_superado`. La alerta usa el mayor de los dos recuentos, no la suma.
+- **Autenticación sí suma**, como proponía la sección 2.2: un token presente pero inválido deja una línea 401 y además un `token_rechazado`, así que cuenta dos veces. Por eso el caso 6 de la prueba controlada espera «12 o más».
+- **`docker logs` sin `--timestamps`.** El vigilante solo cuenta líneas dentro de la ventana de `--since` y no necesita la hora de cada una.
+- **`MCP_USE_LOG_LEVEL` en producción solo admite el valor exacto `info`** (o no fijarla). mcp-use pasa el valor a minúsculas, así que `INFO` sería equivalente, pero se rechaza para no admitir variantes.
+- **El evento `limite_superado` se inyecta con un parámetro opcional** de las tres funciones de `rate-limit.ts`, que por defecto usa `writeInternalLog` (como `tool-errors.ts`). `index.ts` no necesita pasarlo.
+- **`docs/configuracion.md` no se ha tocado** en esta tarea, porque otra tarea la estaba editando a la vez. Falta añadir allí la fila de `MCP_USE_LOG_LEVEL`.
+
+Riesgo residual: en las líneas del registrador, el «sujeto» (nombre de herramienta) y el `client=` los elige quien llama, y el registrador anota la petición antes de comprobar el token. Alguien sin token podría disfrazar el estado de **su propia** línea o inventar uno. Cada línea cuenta una sola vez, y un JSON incrustado en el sujeto no se toma como evento interno. Los eventos `token_rechazado`, `error_interno` y `limite_superado` los escribe el propio código y son la parte fiable de la señal.
+
+### 4.2 Cómo ejecutar el vigilante
+
+Requisitos: el Node de Windows (22.18 o posterior; el equipo tiene 22.20.0, que ejecuta TypeScript directamente, verificado), Docker Desktop en marcha y el proyecto elegido arrancado. Desde Git Bash, en la raíz del repositorio:
+
+```
+node scripts/monitorizacion/vigilar.ts --proyecto mcp-app-pruebas --simulacro
+```
+
+Opciones:
+
+| Opción                 | Valor por defecto           | Qué hace                                                                                                                                                      |
+| ---------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--proyecto`           | **ninguno: obligatoria**    | `mcp-app-produccion` o `mcp-app-pruebas`. Sin valor por defecto, para que una prueba no caiga nunca en la producción local                                     |
+| `--ventana`            | `5m`                        | Ventana de `docker logs --since` (número y `s`, `m` o `h`)                                                                                                     |
+| `--dir`                | `C:/mcp-app-monitorizacion` | Carpeta del CSV (`recuentos-<proyecto>.csv`) y de la raíz pública de la autoridad local de Caddy (`caddy-raiz-<proyecto>.crt`). Se niega a escribir dentro del repositorio |
+| `--umbrales`           | los de la sección 2.2       | JSON con los umbrales que cambian, por ejemplo `{"loginError": 3}`. Claves: `errores5xx`, `respuestas429`, `escriturasDia`, `autenticacion`, `loginError`; enteros positivos |
+| `--simulacro`          | desactivado                 | Muestra la fila de recuentos y las alertas, pero no escribe el CSV ni avisa                                                                                   |
+
+Qué hace en cada ejecución:
+
+1. lee `docker logs --since <ventana>` de `<proyecto>-app-1` y `<proyecto>-keycloak-1`;
+2. lee `docker inspect --format` de `caddy`, `app`, `keycloak` y `db`: solo el estado y la salud, nunca el JSON completo, que incluye las variables de entorno;
+3. copia la raíz de la autoridad local del Caddy del proyecto, como `scripts/pruebas/zap-api.sh`, y hace `GET https://localhost/mcp` verificando TLS con ella; espera 401;
+4. cuenta las señales y las compara con los umbrales;
+5. si no es un simulacro, añade una fila al CSV y, si hay alertas, lanza `avisar.ps1`.
+
+En la consola solo aparecen la cabecera del CSV, la fila de recuentos y las alertas (nombres de señales y números). Un error inesperado sale como «El vigilante no pudo completar la evaluación.», sin detalle.
+
+`avisar.ps1` se lanza con `powershell.exe -ExecutionPolicy Bypass -File …`. Ese ajuste vale solo para ese proceso y ese script del repositorio; no cambia la política de ejecución del equipo. El script intenta una notificación de Windows y, si falla, usa `msg.exe`. En esta sesión se ejecutó una vez con un mensaje de prueba y terminó sin error; que la notificación se viera en pantalla lo confirma el responsable.
+
+### 4.3 Registrar la tarea programada (lo hace el responsable)
+
+En una ventana de PowerShell **sin** elevar, con el usuario que trabaja en el equipo. La tarea vigila la producción local cada 5 minutos y solo se ejecuta con la sesión iniciada, porque las notificaciones necesitan el escritorio del usuario:
+
+```powershell
+$accion = New-ScheduledTaskAction -Execute 'C:\Program Files\nodejs\node.exe' `
+  -Argument 'C:\dev_spec\MCP_APP\scripts\monitorizacion\vigilar.ts --proyecto mcp-app-produccion' `
+  -WorkingDirectory 'C:\dev_spec\MCP_APP'
+$disparador = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 5)
+$ajustes = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes 2) `
+  -MultipleInstances IgnoreNew -StartWhenAvailable
+$principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited
+Register-ScheduledTask -TaskName 'MCP App - vigilante' -Action $accion -Trigger $disparador `
+  -Settings $ajustes -Principal $principal
+```
+
+Comprobaciones (no verificadas en este equipo; se hacen al registrarla):
+
+- `Get-ScheduledTaskInfo -TaskName 'MCP App - vigilante'`: `LastTaskResult` debe ser 0 tras la primera ejecución.
+- Tras 5 minutos aparece una fila nueva en `C:\mcp-app-monitorizacion\recuentos-mcp-app-produccion.csv`.
+- Es posible que una ventana de consola aparezca un instante en cada ejecución.
+
+Para pausarla: `Disable-ScheduledTask -TaskName 'MCP App - vigilante'`. Para quitarla: `Unregister-ScheduledTask -TaskName 'MCP App - vigilante'`.
+
+La tarea vigila solo la producción local. Durante la prueba controlada, con la producción apagada, se pausa y el vigilante se ejecuta a mano contra `mcp-app-pruebas` (sección 5).
+
 ## 5. Prueba controlada
 
 Siempre en el entorno de pruebas (`mcp-app-pruebas`), **nunca en la producción local**, que debe estar apagada (comparten puertos). Abreviatura `dcp` de `docs/runbooks/README.md`, pero con la superposición de alertas en lugar de la de ZAP:
@@ -176,6 +255,20 @@ Límites propuestos para la superposición: general 10/min, por persona 5/min, e
 
 El token se obtiene como en `scripts/pruebas/zap/preparar.py` (cliente `zap-pruebas`, L4). Se guarda en una variable y nunca se muestra. El comando exacto está **pendiente de escribir y verificar**. Solo se usan los usuarios ficticios pepe y luis.
 
+Preparación:
+
+1. Pausar la tarea programada (`Disable-ScheduledTask -TaskName 'MCP App - vigilante'`) y apagar la producción local.
+2. Arrancar el entorno de pruebas con `dcpa up -d`, que usa `deploy/pruebas/docker-compose.alertas.yml` en lugar de la superposición de ZAP.
+3. Tras cada paso de la tabla, ejecutar el vigilante a mano con una carpeta de evidencias propia (en Git Bash, desde la raíz del repositorio):
+
+```
+node scripts/monitorizacion/vigilar.ts --proyecto mcp-app-pruebas --dir C:/mcp-app-monitorizacion/prueba-AAAAMMDD
+```
+
+«Servicio caído» exige dos evaluaciones seguidas: en los pasos 1 y 2 se ejecuta dos veces.
+
+Al terminar, volver a arrancar las pruebas sin `docker-compose.alertas.yml`, arrancar la producción local y reactivar la tarea (`Enable-ScheduledTask -TaskName 'MCP App - vigilante'`).
+
 | #   | Señal                    | Cómo se provoca                                                                                                                                                                                                       | Alerta esperada                                       | Vuelta al estado normal                                                                                     |
 | --- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | 1   | Salud                    | `dcpa stop keycloak`                                                                                                                                                                                                  | «Servicio caído: keycloak» en la segunda evaluación   | `dcpa start keycloak` y esperar a `healthy`                                                                 |
@@ -183,7 +276,7 @@ El token se obtiene como en `scripts/pruebas/zap/preparar.py` (cliente `zap-prue
 | 3   | 5xx interno              | `dcpa stop db` y una llamada a `listar_tareas` con el token de pepe                                                                                                                                                   | «5xx: 1» (evento `error_interno`)                     | `dcpa start db`; comprobar que la aplicación vuelve a responder                                             |
 | 4   | 429                      | Diez `POST /mcp` de `tools/list` con el token de pepe en menos de un minuto (supera 5/min por persona)                                                                                                                | «429: 5» o más; con el cambio 3, `limite: persona`    | Esperar un minuto                                                                                           |
 | 5   | 429 del límite diario    | Seis llamadas a `crear_tarea` con el token de pepe, espaciadas para no tocar el límite por minuto                                                                                                                     | «429 de escrituras diarias: 1» a la primera           | `dcpa restart app` (los contadores están en memoria); borrar las tareas de prueba                          |
-| 6   | Fallos de autenticación  | Doce `POST /mcp` con `Authorization: Bearer x` y sin cabecera                                                                                                                                                         | «Autenticación: 12»                                   | Ninguna                                                                                                     |
+| 6   | Fallos de autenticación  | Doce `POST /mcp` con `Authorization: Bearer x` y sin cabecera                                                                                                                                                         | «Autenticación: 12» o más (un token inválido cuenta dos veces, sección 4.1) | Ninguna                                                                                                     |
 | 7   | Inicio de sesión fallido | Seis inicios de sesión de pepe con una contraseña errónea en la página de Keycloak de pruebas                                                                                                                          | «Inicios de sesión fallidos: 6»                       | Si la protección contra fuerza bruta bloquea a pepe, desbloquearlo con el «bloque kcadm» (acción no verificada en este stack) |
 
 Evidencias:
@@ -194,6 +287,8 @@ Evidencias:
 - **Prueba negativa.** Una ventana de 5 minutos de uso normal del widget, sin ninguna alerta.
 
 ## 6. Decisiones del responsable
+
+Tomadas en L13: opción A, corrección 1, cambios 2 a 5 y los umbrales como punto de partida. Pendientes: el plazo de la rotación de registros (cambio 6), el registro de la tarea programada y el momento de la prueba controlada.
 
 1. **Opción.** Aprobar la opción A, o elegir otra.
 2. **Cambios en el equipo.** Aprobar la tarea programada de Windows y la carpeta de evidencias fuera del repositorio. No hay herramientas ni imágenes nuevas en la opción A.

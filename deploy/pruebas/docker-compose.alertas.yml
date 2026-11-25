@@ -1,0 +1,14 @@
+# Ajustes del ENTORNO DE PRUEBAS para la prueba controlada de alertas (Parte 9, B1; docs/monitorizacion.md,
+# sección 5). Nunca en la producción local. Baja los límites de peticiones de la aplicación para poder
+# provocar respuestas 429 con unas pocas llamadas; con los de ZAP (100000) no se puede.
+# Se usa EN LUGAR de docker-compose.zap.yml, nunca junto a ella. Arranque, desde la raíz del repositorio
+# (Git Bash):
+#   docker compose -p mcp-app-pruebas --env-file /c/mcp-app-pruebas/.env.pruebas \
+#     -f deploy/docker-compose.yml -f deploy/pruebas/docker-compose.alertas.yml up -d
+services:
+  app:
+    environment:
+      RATE_LIMIT_PER_MINUTE: "10"
+      PERSON_RATE_LIMIT_PER_MINUTE: "5"
+      WRITE_LIMIT_PER_MINUTE: "2"
+      WRITE_LIMIT_PER_DAY: "5"

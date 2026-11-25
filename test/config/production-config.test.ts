@@ -36,6 +36,29 @@ describe("C2: configuración de producción", () => {
     }).toThrow(`El servidor no está configurado: ${variable}.`);
   });
 
+  // Parte 9, B1 (docs/monitorizacion.md, cambio 2): en `debug` o `trace` el registrador de mcp-use añade
+  // entradas, salidas y cuerpos (contenido de tareas). En producción solo se admite `info` o no fijarla.
+  it.each(["debug", "trace", "DEBUG", "cualquiera"])(
+    "en producción rechaza MCP_USE_LOG_LEVEL = %s",
+    (valor) => {
+      expect(() => {
+        assertProductionReady({ ...PRODUCCION, MCP_USE_LOG_LEVEL: valor });
+      }).toThrow("El servidor no está configurado: MCP_USE_LOG_LEVEL.");
+    },
+  );
+
+  it.each([undefined, "", "info"])("en producción admite MCP_USE_LOG_LEVEL = %s", (valor) => {
+    expect(() => {
+      assertProductionReady({ ...PRODUCCION, MCP_USE_LOG_LEVEL: valor });
+    }).not.toThrow();
+  });
+
+  it("fuera de producción MCP_USE_LOG_LEVEL=debug sigue permitido", () => {
+    expect(() => {
+      assertProductionReady({ NODE_ENV: "development", MCP_USE_LOG_LEVEL: "debug" });
+    }).not.toThrow();
+  });
+
   it("el mensaje no repite el valor recibido", () => {
     expect(() => {
       assertProductionReady({ ...PRODUCCION, OAUTH_ISSUER: "http://emisor-sintetico.invalid" });
