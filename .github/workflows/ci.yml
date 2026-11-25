@@ -129,12 +129,33 @@ jobs:
           mv "$RUNNER_TEMP/image.tar" "$RUNNER_TEMP/scan/image.tar"
           cp .trivyignore.yaml "$RUNNER_TEMP/scan/.trivyignore.yaml"
 
+      # Part 9 (B2): cache Trivy's vulnerability database so a network hiccup while downloading it does not
+      # fail CI (Part 8 PR B warnings R3-trivy-db-network-flake, R4-trivy-db-download-no-cache). The key
+      # changes daily; on a miss the previous day's copy is restored and Trivy still refreshes it when it
+      # is out of date (no --skip-db-update). Trivy runs as the runner user so the cached files stay
+      # readable when actions/cache saves them.
+      - name: Prepare the Trivy database cache
+        id: trivy-db
+        run: |
+          mkdir -p "$RUNNER_TEMP/trivy-cache"
+          echo "date=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the Trivy database cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/trivy-cache
+          key: trivy-db-${{ runner.os }}-${{ steps.trivy-db.outputs.date }}
+          restore-keys: |
+            trivy-db-${{ runner.os }}-
+
       - name: Scan the image (Trivy, high and critical)
         run: >-
           docker run --rm --network bridge
+          --user "$(id -u):$(id -g)"
           --volume "$RUNNER_TEMP/scan:/scan:ro"
+          --volume "$RUNNER_TEMP/trivy-cache:/cache"
           aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
-          image --quiet --scanners vuln --severity HIGH,CRITICAL --exit-code 1
+          image --quiet --cache-dir /cache --scanners vuln --severity HIGH,CRITICAL --exit-code 1
           --ignorefile /scan/.trivyignore.yaml --input /scan/image.tar
 
   semgrep:

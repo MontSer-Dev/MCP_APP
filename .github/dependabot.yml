@@ -1,0 +1,78 @@
+# Dependabot (Plan V5, Parte 9, B2): revisión semanal de todas las dependencias del repositorio.
+# Procedimiento de revisión de sus PR: docs/mantenimiento.md. Los cambios en este fichero requieren
+# revisión humana (CLAUDE.md), igual que los workflows de la CI.
+#
+# Decisiones comunes a todos los bloques:
+# - Revisión semanal, los lunes a las 06:00 hora de Madrid, para tener las PR al empezar la semana.
+# - Límite de PR abiertas por ecosistema. Solo limita las actualizaciones de versión: las de seguridad
+#   tienen su propio límite fijo de GitHub (10) y no se ven afectadas.
+# - Sin agrupaciones: cada dependencia llega en su propia PR, para leer su registro de cambios y, si
+#   rompe algo, descartarla sin arrastrar otras. Las actualizaciones de seguridad nunca se agrupan.
+# - Prefijos de Conventional Commits en los mensajes (CLAUDE.md).
+version: 2
+updates:
+  # npm: dependencias de package.json y package-lock.json. Las versiones están fijadas exactas (sin ^ ni ~,
+  # .npmrc save-exact=true). Con `increase`, Dependabot sustituye la versión exacta por la nueva versión
+  # exacta (1.2.3 pasa a 1.2.4) en package.json y en el lockfile; nunca la convierte en un rango.
+  # mcp-use y sus paquetes auditados cambian de versión con PR propia: test/characterization/mcp-use/
+  # audited-versions.test.ts falla a propósito y obliga a repetir la caracterización antes de aceptarla.
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: "Europe/Madrid"
+    versioning-strategy: increase
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(deps)"
+      prefix-development: "chore(dev-deps)"
+
+  # GitHub Actions de .github/workflows. Están fijadas por SHA completo con la etiqueta en un comentario
+  # (`@<sha> # vX.Y.Z`); Dependabot actualiza el SHA y el comentario a la vez, y la fijación por SHA se
+  # mantiene.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: "Europe/Madrid"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "ci(deps)"
+
+  # Imágenes base de los Dockerfile: producción (/), contenedor de desarrollo (/.devcontainer) y Keycloak
+  # de producción (/deploy/keycloak). Están fijadas por etiqueta y digest (`imagen:etiqueta@sha256:...`);
+  # Dependabot actualiza los dos a la vez.
+  - package-ecosystem: "docker"
+    directories:
+      - "/"
+      - "/.devcontainer"
+      - "/deploy/keycloak"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: "Europe/Madrid"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(deps)"
+
+  # Imágenes de los ficheros compose: producción local (/deploy: Caddy y PostgreSQL) y servicios del
+  # contenedor de desarrollo (/.devcontainer: PostgreSQL y Keycloak). También por etiqueta y digest.
+  # La imagen de PostgreSQL de la CI (.github/workflows/ci.yml) es la misma que la de
+  # .devcontainer/docker-compose.yml: al aceptar una PR que la cambie, actualizar también la de la CI.
+  - package-ecosystem: "docker-compose"
+    directories:
+      - "/deploy"
+      - "/.devcontainer"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: "Europe/Madrid"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(deps)"

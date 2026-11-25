@@ -1,7 +1,7 @@
 # Parte 9: Verificación final y operación
 
 Objetivo: atacar el servidor como lo haría alguien de fuera, probarlo en los clientes reales y dejar preparada la operación (monitorización, mantenimiento y runbooks). Fuente de verdad: `docs/plan/Plan_MCP_App_V5.md` (sección «Parte 9», refuerzos V3 y V4).
-Rama: `stacked-to-main` en tres PR: A `parte-09/verificacion` (A1–A4), B `parte-09/operacion` (B1–B3), C `parte-09/laboratorio` (C1–C3). Claude web (y ChatGPT, si también exige una URL pública) queda para el final (L2). Ejecutor de pruebas: Vitest. Paradas tras cada paso del prompt del plan y en las decisiones bloqueantes (L2).
+Rama: una sola PR desde `parte-09/verificacion`, con commits por unidad (L9; sustituye a las tres PR encadenadas de L2). Claude web (y ChatGPT, si también exige una URL pública) queda para el final (L2). Ejecutor de pruebas: Vitest. Paradas tras cada paso del prompt del plan y en las decisiones bloqueantes (L2).
 Estado: plan aprobado (L2); PR A en curso en `parte-09/verificacion`.
 
 ## Specs
@@ -36,13 +36,13 @@ Los requisitos citan el plan literalmente. Precedencia (del plan): «decisiones 
 | ID | Specs | Ruta | Tarea | Estado | Commit |
 |---|---|---|---|---|---|
 | A1 | S2.1, S3.1, S4 | inline | OWASP ZAP (análisis base y de API) contra un entorno de pruebas local, separado de la producción local; correcciones con TDD. Informe: `docs/seguridad/zap-parte-09.md` | hecha, con cobertura parcial de inyecciones aceptada como riesgo residual (L8) | 01cd3b8 y los dos siguientes de la rama |
-| A2 | S2.2, S3.2, S4 | inline | `docs/asvs-nivel1.md`, partiendo de `docs/seguridad/asvs-parte-06.md` y lo añadido en las Partes 7 y 8 | pendiente | — |
+| A2 | S2.2, S3.2, S4 | inline | `docs/asvs-nivel1.md`, partiendo de `docs/seguridad/asvs-parte-06.md` y lo añadido en las Partes 7 y 8 | hecha (L10): 59 cumple, 28 parcial, 6 no cumple, 35 no aplica | a8dec1b |
 | A3 | S2.5, S3.4 | inline | Prueba de carga sencilla en el entorno de pruebas y ajuste de los límites de peticiones | pendiente | — |
 | A4 | S9 | inline | Pendientes del borde: HSTS, límites de memoria y de cliente en Caddy, comodín del logout; y los avisos de ZAP asignados a A4 (X-Content-Type-Options, CORP/COOP/COEP, Permissions-Policy, 200 vacío con otro `Host`) | pendiente | — |
 | B1 | S2.6, S3.5, S4 | inline | Monitorización mínima y alertas (5xx, 429, fallos de autenticación) sin datos sensibles; prueba controlada | pendiente | — |
-| B2 | S2.7, S9 | inline | Dependabot semanal, revisión mensual de mcp-use y de la especificación MCP, caché de Trivy | pendiente | — |
-| B3 | S2.8, S3.6, S4, S6 | inline | Runbooks en `docs/runbooks/` (los 3 del plan y los 4 del refuerzo V3) y ensayo de al menos uno | pendiente | — |
-| C1 | S5, S6, S7 | inline | Dos servidores MCP ficticios de laboratorio (uno con metadatos manipulados) | pendiente | — |
+| B2 | S2.7, S9 | inline | Dependabot semanal, revisión mensual de mcp-use y de la especificación MCP, caché de Trivy | hecha; diff de CI aprobado (L11) | (commit de B2) |
+| B3 | S2.8, S3.6, S4, S6 | inline | Runbooks en `docs/runbooks/` (los 3 del plan y los 4 del refuerzo V3) y ensayo de al menos uno | redactada; falta el ensayo con el responsable (L10) | 45744fe |
+| C1 | S5, S6, S7 | inline | Dos servidores MCP ficticios de laboratorio (uno con metadatos manipulados) | hecha (L10): servidores `externo` y `metadatos` por stdio en el contenedor | b11f966 |
 | C2 | S2.3, S2.4, S3.3, S5, S6 | inline | Guion y ejecución del laboratorio con pepe y luis en Claude Desktop, con evidencias | pendiente | — |
 | C3 | S4, S5, S8 | inline | Matriz V4, puertas técnica, privacidad-jurídica y operativa, riesgos residuales aceptados y cierre | pendiente | — |
 | Z1 | S2.3, S2.4, S4 | — | Claude web (y ChatGPT, si exige URL pública) con dos usuarios aislados | pendiente hasta tener URL pública (L2) | — |
@@ -71,3 +71,24 @@ Los requisitos citan el plan literalmente. Precedencia (del plan): «decisiones 
 - **L6 (2026-11-25, límite de escrituras):** el primer análisis de API agotó el cupo diario de escrituras (200), que se le había pasado por alto al agente, y se quedó colgado 4 horas. Respuesta del responsable: «Sí, sube el límite de escrituras solo en pruebas». Ahora también suben `WRITE_LIMIT_PER_MINUTE` y `WRITE_LIMIT_PER_DAY`, y ZAP tiene topes de tiempo (`scripts/pruebas/zap/zap.conf`).
 - **L7 (2026-11-25, análisis de API):** 0 FAIL y 5 avisos bajos. El aislamiento se mantiene: la tarea de luis atacada con el token de pepe quedó intacta. Las cargas se guardan literalmente. Siete reglas de inyección se saltan por agotamiento de conexiones en ZAP, de forma repetible. Hipótesis descartadas: SSE (reemplazo del `Content-Type` sin efecto), una carga concreta (55 cargas sin cuelgue) y fuga de conexiones a la base (el servidor responde al terminar). Snyk dio 0 avisos tras verificar TLS contra la raíz de Caddy.
 - **L8 (2026-11-25, decisión):** ante las opciones «experimento con solo las reglas de inyección» o «cerrar A1 con cobertura parcial», el responsable eligió: «2.» Informe y triaje en `docs/seguridad/zap-parte-09.md`. Las cabeceras del borde pasan a A4. El riesgo residual de inyección queda pendiente de aceptación explícita en C3.
+- **L9 (2026-11-25, reparto en agentes y entrega única):**
+  - Petición del responsable: «puedes lanzar cada parte por agents diferentes. Y despues hacemos un commit de toda la parte 9?»
+  - Propuesta: commits por unidad (CLAUDE.md: «Commits pequeños») y **una sola PR** para toda la Parte 9 en `parte-09/verificacion`, en lugar de las tres PR encadenadas de L2. Se lanzan en paralelo A2, B2, B3 (solo la redacción) y C1, cada una con su propia superficie de ficheros; el orquestador revisa los diffs, ejecuta las pruebas y hace los commits en el contenedor.
+  - **Esperan la intervención del responsable:**
+    - A3 y B1, por las herramientas nuevas;
+    - A4 y el diff de la CI de B2, por ser configuración de seguridad;
+    - C2, el ensayo de B3, la prueba de alertas de B1 y la aceptación de riesgos de C3, porque requieren su presencia.
+  - Respuesta: «sí».
+- **L10 (2026-11-25, resultado de los agentes):**
+  - **A2 (`a8dec1b`):** ASVS 4.0.3, los 128 requisitos de nivel 1, tomados del CSV oficial. Hallazgo nuevo: el realm de producción no tiene `passwordPolicy` (2.1.1 y 2.1.7), lo que queda como riesgo residual o como corrección posible en A4. Lo no comprobado de Keycloak se marca «Parcial».
+  - **B3 (`45744fe`):** los siete runbooks están redactados. Hechos del stack que recogen:
+    - las contraseñas de la base y de Keycloak solo se leen al inicializar, así que rotarlas exige cambiarlas en el servicio;
+    - el servidor verifica los JWT en local, así que revocar al momento exige desactivar la clave de firma y reiniciar la aplicación;
+    - `restaurar.sh` es un simulacro y no existe una recuperación en caliente ensayada;
+    - si se pierde el volumen, hay que restaurar antes la base `keycloak`.
+    Los comandos sin verificar van marcados en el texto. Falta el ensayo.
+  - **C1 (`b11f966`):** mcp-use 2.12.3 no tiene transporte stdio, así que hay un puente en proceso hacia `server.fetch`, con el registro de peticiones desactivado. Los servidores se ejecutan en el contenedor (`docker compose exec -T`), porque en Windows `node_modules` está vacío y Node es 22.20.0. `laboratorio` queda fuera de la imagen (`.dockerignore`) y entra en `tsconfig.json`.
+  - **B2:** Dependabot (npm, actions, docker y docker-compose; semanal; versiones exactas) y la caché de la base de Trivy con `actions/cache` v6.1.0, fijada por SHA y ejecutando Trivy con el usuario del runner. Pendiente de la aprobación del diff de la CI.
+  - El agente de B2 detectó vulnerabilidades altas en `caddy:2.11.9-alpine` (go-jose y x/net): se revisan en A4.
+  - **Comprobaciones:** 1061 pruebas, tsc y eslint en verde; Snyk sin avisos en `laboratorio` y `scripts/pruebas`.
+- **L11 (2026-11-25, aprobación de B2):** respuesta del responsable: «B2, si apruebo». El commit incluye `.github/dependabot.yml`, la caché de Trivy en `ci.yml`, `docs/mantenimiento.md` y `test/ci/mantenimiento.test.ts`. Riesgo: ítem 5 (CI). La comprobación definitiva será la primera ejecución real de la CI, porque el agente probó la caché en Windows, que no reproduce los permisos de Linux. El verificador independiente se hará al final de la parte, sobre todas las entregas juntas.
