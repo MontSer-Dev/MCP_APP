@@ -21,6 +21,11 @@ export class InMemorySessionRepository implements SessionRepository {
     this.#audit = audit;
   }
 
+  // Copia del estado actual, para el HoursUsage y el directorio de técnicos en memoria (Parte 12).
+  snapshot(): readonly WorkSession[] {
+    return [...this.#sessions.values()];
+  }
+
   #active(ownerId: string): WorkSession[] {
     return [...this.#sessions.values()].filter(
       (s) => s.ownerId === ownerId && s.deletedAt === null,

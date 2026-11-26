@@ -285,6 +285,54 @@ La migración también amplía los `CHECK` de `app.audit_changes` con las accion
 
 **Todavía no comprobado.** La ejecución real del comando contra PostgreSQL, el servicio `importar` de Docker (el perfil `operaciones` no se ha levantado) y un Excel real de Administración; ver la matriz de requisitos (XLS-001). Las horas no existen: el puerto `HoursUsage` lo simula la prueba y el servidor real siempre responde «sin horas» hasta la Parte 12 (`src/persistence/create-persistence.ts`).
 
+> **Nota (2026-11-26, Parte 12):** la última frase de «Todavía no comprobado», arriba («las horas no existen… el servidor real siempre responde "sin horas"»), ya no es cierta: `createPersistence` usa ahora `PostgresHoursUsage` (o `InMemoryHoursUsage`), que consultan las sesiones reales. Se deja el texto original.
+
+## Sesiones, horas y cronómetros (Parte 12)
+
+Esta sección describe lo que **existe y tiene pruebas automáticas** al cerrar el desarrollo de la Parte 12. Explicación del cálculo con ejemplos: `docs/horas-y-reparto.md`. Valoración de datos personales: `docs/privacidad/horas-parte-12.md`.
+
+**Módulos nuevos.** El dominio no importa nada de mcp-use, de PostgreSQL ni de Zod.
+
+| Módulo | Qué contiene |
+| ------ | ------------ |
+| `src/domain/time/` | `allocation.ts` (reparto del tiempo, función pura), `rounding.ts` (resto mayor), `madrid-time.ts` (día y mes de Madrid, partir por días), `session-review.ts` (marca de más de 10 h) |
+| `src/domain/sessions/` | `session.ts` (entidad y límite de 2), `session-service.ts` (iniciar, parar, corregir, anular), `session-repository.ts` (puerto), `session-change-record.ts` (antes y después de la auditoría) |
+| `src/domain/hours/` | `hours-service.ts` (`myDay`, `query`, `teamWeek`), `hours-types.ts`, `hours-ports.ts` (alias y directorio de técnicos) |
+| `src/mcp/` | `session-contracts.ts`, `hours-contracts.ts` y las siete herramientas en `src/mcp/tools/` (`start-task`, `stop-task`, `correct-session`, `cancel-session`, `query-hours`, `my-work`, `my-team`) con sus proyecciones (`session-projection.ts`, `hours-projection.ts`) |
+| `src/persistence/` | `postgres-session-repository.ts` y `in-memory-session-repository.ts`, `postgres-hours-usage.ts` y `in-memory-hours-usage.ts` (HoursUsage y directorio de técnicos), `postgres-alias-directory.ts` y `in-memory-alias-directory.ts` |
+| `views/mi-trabajo/`, `views/mi-equipo/` | Los dos widgets (React) |
+
+**Flujo de iniciar una tarea.** La herramienta valida la entrada con Zod (solo `tarea_id`) → toma el actor del contexto autenticado → el servicio de sesiones pregunta a `authorize` (acción `crear`, relación `propio`) → comprueba que la tarea es del técnico y no está borrada → pone la hora con el reloj del servidor → comprueba que el mes de esa fecha está abierto → el repositorio, en una transacción con un cerrojo por técnico, devuelve la sesión existente si la tarea ya estaba en marcha, rechaza si ya hay dos abiertas, o inserta. El envoltorio `audited` deja una entrada de auditoría de la herramienta.
+
+**Flujo de consultar horas.** La herramienta toma el actor → el servicio de horas pregunta a `authorize` con la acción `ver` y decide el ámbito (propio, equipo, todos, resumen) → carga las sesiones de cada técnico del ámbito en el rango → las parte por días de Madrid → reparte (`allocateTime`) **por técnico** → filtra por la ventana de visibilidad del responsable (se aplica al inicio de la sesión) → redondea con el resto mayor → devuelve solo campos autorizados (alias, horas, identificadores de catálogo). Nada del reparto se guarda.
+
+**Auditoría.** `audited` lee ahora, como recurso de la entrada de auditoría de herramientas, el campo `id`, `sesion_id` o `tarea_id` de los argumentos, y `sesion` entre lo creado (`src/mcp/audited-tool.ts`). Las correcciones y anulaciones escriben además en `app.audit_changes`, con el recurso `sesion`, en la misma transacción que el cambio (`src/domain/sessions/session-change-record.ts`).
+
+**Migración 010 (`migrations/app/010-work-sessions.sql`, aprobada por el responsable el 2026-11-26).** No toca datos existentes ni borra nada.
+
+1. **Tareas ampliadas.** Columnas opcionales `client_id`, `subclient_id`, `budget_id`, `project_id` y `block_id`, con claves ajenas. Dos restricciones únicas nuevas, `subclients (id, client_id)` y `budgets (id, client_id)`, permiten claves ajenas compuestas: un subcliente solo con su cliente y un presupuesto solo del mismo cliente. Dos `CHECK` exigen cliente si hay subcliente o presupuesto.
+2. **Tabla `app.work_sessions`.**
+
+| Columna | Contenido | Restricciones que impone la base |
+| ------- | --------- | -------------------------------- |
+| `id` | UUID de la sesión | Clave primaria |
+| `task_id` | Tarea | Clave ajena a `app.tasks` |
+| `owner_id` | Técnico propietario | — (la pertenencia la aplica el repositorio en cada consulta) |
+| `started_at`, `ended_at` | Inicio y fin reales, UTC (`timestamptz`); el fin es nulo mientras corre | `CHECK` fin posterior al inicio |
+| `created_at`, `updated_at`, `deleted_at` | Fechas técnicas; `deleted_at` es el borrado lógico | — |
+
+Un índice único parcial (`work_sessions_one_open_per_task`) impide dos sesiones abiertas de una misma tarea; un índice por `(owner_id, started_at, id)` acelera las consultas por técnico. El **máximo de 2 abiertas por técnico no lo expresa un índice**: lo aplica el repositorio dentro de una transacción con el cerrojo asesor por técnico (mismo patrón que el límite de tareas de la migración 007).
+
+3. **Auditoría.** El `CHECK` de `app.audit_changes` admite el recurso `sesion`.
+
+**Roles de PostgreSQL.** Se espera que la aplicación siga usando su rol sin `DELETE` (por eso la anulación es lógica); la prueba que lo comprueba para las cinco tablas del catálogo no cubre `work_sessions`, y **no se ha ejecutado ninguna prueba contra PostgreSQL al escribir esta sección**.
+
+**Cableado (`index.ts`).** `createSessionService` y `createHoursService` reciben la misma función `authorize` y `isMonthOpen` del servicio de periodos; las siete herramientas se registran con el mismo catálogo de herramientas y las cuatro de escritura entran en `WRITE_TOOLS` (`src/http/rate-limit.ts`). `iniciar_tarea` y `parar_tarea` quedan visibles para el modelo y la App; `corregir_sesion` y `anular_sesion`, solo App.
+
+**Catálogo de herramientas (MCP-004).** `src/security/tool-catalog.json` incluye ya las siete herramientas nuevas y `test/security/tool-catalog.test.ts` pasó al ejecutarla al escribir este documento (1 prueba). Según CLAUDE.md, los cambios a esquemas de herramientas requieren **revisión humana** del cambio del catálogo: esa revisión no consta aquí.
+
+**Todavía no comprobado.** Los widgets en Claude Desktop; el build de las vistas; la ejecución de las pruebas de PostgreSQL y de concurrencia; la prueba manual con el Keycloak de desarrollo; la medida de rendimiento del cálculo (se calcula al consultar, sin caché); el reloj real durante un cambio de hora. Ver la matriz de requisitos (filas con la Parte 12).
+
 ## Lo que la Parte 1 cambia en este diseño
 
 | Hallazgo de la Parte 1 | Consecuencia en la arquitectura |

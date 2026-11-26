@@ -20,7 +20,11 @@ async function arrancar(): Promise<TaskServer> {
   entornoOAuthDePrueba();
   vi.resetModules();
   const modulo = await import("../../index.ts");
-  modulo.default.__primeViews({ "lista-tareas": { kind: "inline", js: "", css: "" } });
+  modulo.default.__primeViews({
+    "lista-tareas": { kind: "inline", js: "", css: "" },
+    "mi-trabajo": { kind: "inline", js: "", css: "" },
+    "mi-equipo": { kind: "inline", js: "", css: "" },
+  });
   return modulo.default;
 }
 

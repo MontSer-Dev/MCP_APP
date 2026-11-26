@@ -23,7 +23,11 @@ async function arrancar(env: Record<string, string> = {}): Promise<TaskServer> {
   for (const [clave, valor] of Object.entries(env)) vi.stubEnv(clave, valor);
   vi.resetModules();
   const servidor = (await import("../../index.ts")).default;
-  servidor.__primeViews({ "lista-tareas": { kind: "inline", js: "", css: "" } });
+  servidor.__primeViews({
+    "lista-tareas": { kind: "inline", js: "", css: "" },
+    "mi-trabajo": { kind: "inline", js: "", css: "" },
+    "mi-equipo": { kind: "inline", js: "", css: "" },
+  });
   return servidor;
 }
 

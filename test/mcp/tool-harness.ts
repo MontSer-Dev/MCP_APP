@@ -9,6 +9,15 @@ import {
 } from "../../src/domain/task-service.ts";
 import type { TaskToolDeps } from "../../src/mcp/tools/deps.ts";
 import type { InternalLog } from "../../src/observability/internal-log.ts";
+import type { ChangeEvent } from "../../src/domain/audit-changes.ts";
+import {
+  newBlock,
+  newBudget,
+  newClient,
+  newProject,
+  newSubclient,
+} from "../../src/domain/catalog/entities.ts";
+import { InMemoryCatalogRepository } from "../../src/persistence/in-memory-catalog-repository.ts";
 import { InMemoryAuditLog } from "../../src/persistence/in-memory-audit-log.ts";
 import { InMemoryTaskRepository } from "../../src/persistence/in-memory-task-repository.ts";
 import { authorize } from "../../src/security/authorization.ts";
@@ -36,6 +45,70 @@ export function nuevoServicio(): TaskService {
   });
 }
 
+// Parte 12 (S5): catálogo sintético en memoria y un servicio de tareas que lo usa.
+export const CAT = {
+  clienteA: "a1000000-0000-4000-8000-000000000001",
+  clienteB: "a1000000-0000-4000-8000-000000000002",
+  subclienteA: "a2000000-0000-4000-8000-000000000001",
+  subclienteB: "a2000000-0000-4000-8000-000000000002",
+  presupuestoA: "a3000000-0000-4000-8000-000000000001",
+  presupuestoB: "a3000000-0000-4000-8000-000000000002",
+  proyecto: "a4000000-0000-4000-8000-000000000001",
+  bloque: "a5000000-0000-4000-8000-000000000001",
+} as const;
+
+export async function nuevoServicioConCatalogo(): Promise<TaskService> {
+  const catalog = new InMemoryCatalogRepository();
+  const evento: ChangeEvent = {
+    occurredAt: AHORA,
+    actor: ANA,
+    action: "crear",
+    resourceType: "cliente",
+    resource: null,
+    before: null,
+    after: null,
+    reason: null,
+    correlation: null,
+  };
+  await catalog.insertAudited("cliente", newClient(CAT.clienteA, "Cliente Alfa", AHORA), evento);
+  await catalog.insertAudited("cliente", newClient(CAT.clienteB, "Cliente Beta", AHORA), evento);
+  await catalog.insertAudited(
+    "subcliente",
+    newSubclient(CAT.subclienteA, CAT.clienteA, "Sub Alfa", AHORA),
+    evento,
+  );
+  await catalog.insertAudited(
+    "subcliente",
+    newSubclient(CAT.subclienteB, CAT.clienteB, "Sub Beta", AHORA),
+    evento,
+  );
+  await catalog.insertBudgetAudited(
+    newBudget(CAT.presupuestoA, "P-001", CAT.clienteA, null, AHORA),
+    evento,
+  );
+  await catalog.insertBudgetAudited(
+    newBudget(CAT.presupuestoB, "P-002", CAT.clienteB, null, AHORA),
+    evento,
+  );
+  await catalog.insertAudited(
+    "proyecto",
+    newProject(CAT.proyecto, "Proyecto Uno", null, AHORA),
+    evento,
+  );
+  await catalog.insertAudited(
+    "bloque",
+    newBlock(CAT.bloque, "Taller", "Bloque Uno", AHORA),
+    evento,
+  );
+  return createTaskService({
+    authorize,
+    isMonthOpen: mesAbierto,
+    repository: new InMemoryTaskRepository(),
+    catalog,
+    now: () => AHORA,
+  });
+}
+
 // Servidor con las herramientas indicadas; la identidad del contexto del servidor es ANA salvo que se diga.
 // La auditoría (Parte 6, C9) va en memoria salvo que la prueba pase la suya; `currentActor` e
 // `internalLog` permiten simular una identidad que falla y capturar el registro interno.
@@ -59,7 +132,11 @@ export function montar(
     });
   // Vista vacía ya «construida» (como en la Parte 1): listar_tareas lleva widget y mcp-use falla al montar
   // si la vista no está preparada. No afecta a las herramientas sin widget.
-  server.__primeViews({ "lista-tareas": { kind: "inline", js: "", css: "" } });
+  server.__primeViews({
+    "lista-tareas": { kind: "inline", js: "", css: "" },
+    "mi-trabajo": { kind: "inline", js: "", css: "" },
+    "mi-equipo": { kind: "inline", js: "", css: "" },
+  });
   return server;
 }
 
