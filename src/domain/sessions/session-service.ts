@@ -235,6 +235,12 @@ export function createSessionService(deps: SessionServiceDeps) {
       return after;
     },
 
+    // Comprobación previa a anular: la capa MCP la usa antes de emitir el permiso de un solo uso, para no
+    // emitirlo si la política no deja anular (rol, propiedad, mes abierto). No cambia ni audita nada.
+    async checkCancel(actor: SessionActor, sessionId: string): Promise<WorkSession> {
+      return findOwnedForWrite(actor, "anular", sessionId);
+    },
+
     // Anulación (borrado lógico) de una sesión propia, con auditoría en la misma transacción. El permiso
     // temporal de un solo uso, si se exige, es cosa de la capa MCP.
     async cancel(actor: SessionActor, sessionId: string): Promise<void> {

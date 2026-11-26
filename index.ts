@@ -221,7 +221,12 @@ const sessionDeps = { sessionService, currentActor, audit: persistence.audit };
 export const iniciarTarea = registerStartTask(server, sessionDeps);
 export const pararTarea = registerStopTask(server, sessionDeps);
 export const corregirSesion = registerCorrectSession(server, sessionDeps);
-export const anularSesion = registerCancelSession(server, sessionDeps);
+// anular_sesion uses the same single-use delete permit store as borrar_tarea and gestionar_presupuestos (the
+// resource type is part of what a permit is bound to, so a task or budget permit never cancels a session).
+export const anularSesion = registerCancelSession(server, {
+  ...sessionDeps,
+  permits: deletePermits,
+});
 
 // Part 12 (T8): consultar_horas, mi_trabajo (widget "Mi trabajo", technicians) and mi_equipo (widget "Mi equipo",
 // read-only, managers) are visible to the model and the App and need only the read scope. None of them writes.

@@ -198,3 +198,46 @@ describe("permisos por tipo de recurso", () => {
     expect(presupuestos.consume(OTRO, PRESUPUESTO, caducable, SESION)).toBe(false);
   });
 });
+
+// Sesiones de trabajo (Parte 12): anular_sesion usa este almacén con el prefijo propio «sesion»: un permiso de
+// tarea o de presupuesto no sirve para una sesión con el mismo identificador, ni al revés, y los tres conviven.
+describe("permisos de sesión de trabajo", () => {
+  const ID = TAREA;
+
+  it("un permiso de tarea o de presupuesto no sirve para una sesión, y queda gastado", () => {
+    const { permisos } = conReloj();
+    const sesiones = scopedDeletePermits(permisos, "sesion");
+    const presupuestos = scopedDeletePermits(permisos, "presupuesto");
+    const deTarea = permisos.issue(ANA, ID, SESION).token;
+    const dePresupuesto = presupuestos.issue(ANA, ID, SESION).token;
+
+    expect(sesiones.consume(ANA, ID, deTarea, SESION)).toBe(false);
+    expect(sesiones.consume(ANA, ID, dePresupuesto, SESION)).toBe(false);
+    expect(permisos.consume(ANA, ID, deTarea, SESION)).toBe(false);
+    expect(presupuestos.consume(ANA, ID, dePresupuesto, SESION)).toBe(false);
+  });
+
+  it("un permiso de sesión no sirve para una tarea ni para un presupuesto con el mismo identificador", () => {
+    const { permisos } = conReloj();
+    const sesiones = scopedDeletePermits(permisos, "sesion");
+    const presupuestos = scopedDeletePermits(permisos, "presupuesto");
+    const token = sesiones.issue(ANA, ID, SESION).token;
+
+    expect(permisos.consume(ANA, ID, token, SESION)).toBe(false);
+    expect(presupuestos.consume(ANA, ID, token, SESION)).toBe(false);
+    expect(sesiones.consume(ANA, ID, token, SESION)).toBe(false);
+  });
+
+  it("los tres permisos del mismo identificador conviven y cada uno solo sirve a lo suyo", () => {
+    const { permisos } = conReloj();
+    const sesiones = scopedDeletePermits(permisos, "sesion");
+    const presupuestos = scopedDeletePermits(permisos, "presupuesto");
+    const deTarea = permisos.issue(ANA, ID, SESION).token;
+    const dePresupuesto = presupuestos.issue(ANA, ID, SESION).token;
+    const deSesion = sesiones.issue(ANA, ID, SESION).token;
+
+    expect(sesiones.consume(ANA, ID, deSesion, SESION)).toBe(true);
+    expect(presupuestos.consume(ANA, ID, dePresupuesto, SESION)).toBe(true);
+    expect(permisos.consume(ANA, ID, deTarea, SESION)).toBe(true);
+  });
+});

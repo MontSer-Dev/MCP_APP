@@ -6,7 +6,7 @@ import type { Role } from "../../src/domain/authorization.ts";
 import { createSessionService } from "../../src/domain/sessions/session-service.ts";
 import type { SessionService } from "../../src/domain/sessions/session-service.ts";
 import type { Task } from "../../src/domain/task.ts";
-import type { SessionToolDeps } from "../../src/mcp/session-contracts.ts";
+import type { CancelSessionDeps } from "../../src/mcp/session-contracts.ts";
 import { registerCancelSession } from "../../src/mcp/tools/cancel-session.ts";
 import { registerCorrectSession } from "../../src/mcp/tools/correct-session.ts";
 import { registerStartTask } from "../../src/mcp/tools/start-task.ts";
@@ -18,6 +18,7 @@ import { InMemoryAuditLog } from "../../src/persistence/in-memory-audit-log.ts";
 import { InMemorySessionRepository } from "../../src/persistence/in-memory-session-repository.ts";
 import { InMemoryTaskRepository } from "../../src/persistence/in-memory-task-repository.ts";
 import { authorize } from "../../src/security/authorization.ts";
+import { createDeletePermits, type DeletePermits } from "../../src/security/delete-permits.ts";
 import { servidorProtegido } from "../auth/protected-server.ts";
 import { llamar } from "./tool-harness.ts";
 
@@ -55,6 +56,9 @@ export function mundoDeSesiones(
     now: () => reloj.ahora,
   });
   const sessionService = opciones.servicio?.(real) ?? real;
+  // Almacén de permisos de borrado compartido por todos los servidores del mundo (como en producción), con el
+  // mismo reloj controlable que las sesiones: avanzar `reloj.ahora` caduca los permisos.
+  const permits = createDeletePermits({ now: () => reloj.ahora });
 
   // Crea una tarea sintética del propietario y devuelve su identificador.
   async function tarea(n: number, ownerId: string = TECNICO_ID, titulo?: string): Promise<string> {
@@ -74,7 +78,7 @@ export function mundoDeSesiones(
     return task.id;
   }
 
-  return { auditChanges, sessions, reloj, sessionService, tarea };
+  return { auditChanges, sessions, reloj, sessionService, permits, tarea };
 }
 
 export type MundoDeSesiones = ReturnType<typeof mundoDeSesiones>;
@@ -87,11 +91,13 @@ export function servidorDeSesiones(
     readonly subject?: string;
     readonly audit?: AuditLog;
     readonly internalLog?: InternalLog;
+    readonly permits?: DeletePermits;
   } = {},
 ): { server: TaskServer; audit: AuditLog } {
   const audit = opciones.audit ?? new InMemoryAuditLog();
-  const deps: SessionToolDeps = {
+  const deps: CancelSessionDeps = {
     sessionService: mundo.sessionService,
+    permits: opciones.permits ?? mundo.permits,
     currentActor: () => Promise.resolve({ id: opciones.subject ?? TECNICO_ID, role }),
     audit,
     now: () => mundo.reloj.ahora,

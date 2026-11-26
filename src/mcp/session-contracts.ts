@@ -4,6 +4,7 @@
 // autenticado). Los identificadores los genera el servidor con randomUUID(): UUID v4.
 import { z } from "zod";
 import type { AuditLog } from "../domain/audit-log.ts";
+import type { DeletePermits } from "../security/delete-permits.ts";
 import type { SessionService } from "../domain/sessions/session-service.ts";
 import type { InternalLog } from "../observability/internal-log.ts";
 import type { CurrentActor } from "./tool-scopes.ts";
@@ -49,8 +50,28 @@ export const corregirSesionEntrada = z
   });
 export const corregirSesionSalida = z.strictObject({ sesion: sesionPublica });
 
-export const anularSesionEntrada = z.strictObject({ sesion_id: z.uuidv4() });
-export const anularSesionSalida = z.strictObject({
-  anulada: z.literal(true),
+// anular_sesion, solo App y en dos pasos (como borrar_tarea; CLAUDE.md: confirmación humana en interfaz confiable
+// para los borrados). Primer paso, sin `confirmacion`: el servidor comprueba con la política que se puede anular
+// y emite un permiso de un solo uso. Segundo paso, con el permiso: se anula. Ningún booleano «confirmado» se
+// acepta: no prueba intención. El permiso es opaco, en base64url, de al menos 256 bits (43 caracteres).
+const permisoDeBorrado = z.string().regex(/^[A-Za-z0-9_-]{43,128}$/);
+
+export const anularSesionEntrada = z.strictObject({
   sesion_id: z.uuidv4(),
+  confirmacion: permisoDeBorrado.optional(),
 });
+export const anularSesionSalida = z.discriminatedUnion("status", [
+  z.strictObject({
+    status: z.literal("confirmacion_requerida"),
+    confirmacion: permisoDeBorrado,
+    caduca_en: z.iso.datetime(),
+  }),
+  z.strictObject({ status: z.literal("anulada"), sesion_id: z.uuidv4() }),
+]);
+
+// anular_sesion, además, emite y gasta el permiso de un solo uso del borrado: el mismo almacén que borrar_tarea y
+// gestionar_presupuestos (el orquestador pasa el `deletePermits` compartido); el tipo de recurso «sesion» forma
+// parte de aquello a lo que queda ligado el permiso.
+export interface CancelSessionDeps extends SessionToolDeps {
+  readonly permits: DeletePermits;
+}

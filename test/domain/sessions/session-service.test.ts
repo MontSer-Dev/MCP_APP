@@ -610,3 +610,54 @@ describe("anular (S6.8, S8)", () => {
     expect(e.audit.events()).toHaveLength(1);
   });
 });
+
+// Comprobación previa al borrado: la capa MCP la usa antes de emitir el permiso de un solo uso, para no
+// emitirlo si no se puede anular. No cambia nada ni audita.
+describe("checkCancel (comprobación previa a anular)", () => {
+  it("devuelve la sesión propia sin anularla ni auditar", async () => {
+    const e = escenario();
+    await e.ready;
+    const abierta = await e.service.start(tecnico, { taskId: idDe(1) });
+
+    const comprobada = await e.service.checkCancel(tecnico, abierta.id);
+
+    expect(comprobada).toEqual(abierta);
+    expect(await e.sessions.findActiveById(abierta.id, TECNICO_ID)).toEqual(abierta);
+    expect(e.audit.events()).toEqual([]);
+  });
+
+  it.each(ROLES_SIN_ESCRITURA)("el rol %s no puede: no_autorizado", async (role) => {
+    const e = escenario([tarea(1, AJENO_ID)]);
+    await e.ready;
+    const propia = await e.service.start({ id: AJENO_ID, role: "tecnico" }, { taskId: idDe(1) });
+
+    await expect(e.service.checkCancel({ id: AJENO_ID, role }, propia.id)).rejects.toMatchObject({
+      code: "no_autorizado",
+    });
+  });
+
+  it("una sesión ajena, anulada o inexistente responde «no encontrada»", async () => {
+    const e = escenario([tarea(1, OTRO_ID)]);
+    await e.ready;
+    const deOtro = await e.service.start({ id: OTRO_ID, role: "tecnico" }, { taskId: idDe(1) });
+
+    await expect(e.service.checkCancel(tecnico, deOtro.id)).rejects.toMatchObject({
+      code: "no_encontrada",
+    });
+    await expect(
+      e.service.checkCancel(tecnico, "c0000000-bbbb-4ccc-8ddd-eeeeeeeeeeee"),
+    ).rejects.toMatchObject({ code: "no_encontrada" });
+  });
+
+  it("con el mes cerrado se deniega con el error genérico", async () => {
+    let abierto = true;
+    const e = escenario(undefined, () => Promise.resolve(abierto));
+    await e.ready;
+    const sesion = await e.service.start(tecnico, { taskId: idDe(1) });
+    abierto = false;
+
+    await expect(e.service.checkCancel(tecnico, sesion.id)).rejects.toMatchObject({
+      code: "no_autorizado",
+    });
+  });
+});
