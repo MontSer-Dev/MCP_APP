@@ -32,7 +32,7 @@ Es la advertencia literal del plan, y aquí se cumple tal cual:
 - **Roles:** en las Etapas 1 a 3 el servidor no usaba roles: cada persona solo accedía a lo suyo. Desde la Parte 10 el rol **sí** se lee del token (`realm_access.roles`, `roleFromClaims` en `src/auth/caller-role.ts`; ADR-005), y la función de autorización decide con él. Esto sustituye a lo que decía esta sección antes de la Parte 10, que suponía que el rol no iría en el token.
   - **Retirar un rol de Keycloak surte efecto cuando caduca el token de acceso ya emitido: como máximo 5 minutos** (`accessTokenLifespan` = 300 s). Hasta entonces, el token vigente conserva el rol retirado.
   - **Sin rol, o con dos roles de la aplicación, el servidor deniega todo.** Si al renovar el token la persona ya no tiene ningún rol conocido, o tiene más de uno, el rol es `null` y `authorize` deniega (`test/auth/role-claims.test.ts`, `test/security/permission-matrix.test.ts`).
-  - **No comprobado:** el comportamiento con un token real de Keycloak (la prueba de realm solo verifica los ficheros de configuración, `test/deploy/realm-roles.test.ts`). Se comprobará en Keycloak antes de usar datos reales.
+  - **Comprobado a mano el 2026-11-26, solo en el Keycloak de desarrollo:** con el realm importado, un usuario con `administracion` entra y no puede crear tareas. **No comprobado:** el contenido del token (no se inspeccionó) ni los realms de producción local y de pruebas (la prueba automática del realm solo verifica los ficheros, `test/deploy/realm-roles.test.ts`). Se comprobarán antes de usar datos reales.
   - Visión completa de qué ve cada rol: `docs/roles-y-permisos.md`.
 
 ## Escrituras sensibles
@@ -53,7 +53,7 @@ En la consola de administración de Keycloak (`http://localhost:8180/admin`, rea
 | Bloquear a una persona | **Users** → la persona → desactivar **Enabled** | Igual: como mucho 5 minutos |
 | Cerrar todas las sesiones | **Sessions** → **Sign out all active sessions** | Igual: como mucho 5 minutos |
 | Quitar el permiso de escritura a todos | **Clients** → `mcp-app-dev-cliente` → **Client scopes**: quitar `tareas:escribir` | Los tokens nuevos no lo traen: como mucho 5 minutos. En este realm los scopes son del cliente, no de cada persona; quitárselo a una sola exige roles (Parte 10) |
-| Quitar un rol a una persona (Parte 10) | **Users** → la persona → **Role mapping**: quitar el rol de realm (`tecnico`, `responsable`, `administracion` o `direccion`) | Como mucho 5 minutos: el token vigente conserva el rol hasta caducar; el siguiente no lo trae y el servidor deniega. Procedimiento no ensayado todavía en un Keycloak real |
+| Quitar un rol a una persona (Parte 10) | **Users** → la persona → **Role mapping**: quitar el rol de realm (`tecnico`, `responsable`, `administracion` o `direccion`) | Como mucho 5 minutos: el token vigente conserva el rol hasta caducar; el siguiente no lo trae y el servidor deniega. La asignación de roles se ensayó en el Keycloak de desarrollo (2026-11-26); la retirada de un rol, todavía no |
 | Emergencia: invalidar todos los tokens ya | **Realm settings** → **Keys**: crear una clave nueva y desactivar la antigua; después, **reiniciar el servidor MCP** | Inmediato tras el reinicio. Sin reiniciar, el servidor guarda las claves públicas hasta 10 minutos (caché de jose que usa mcp-use) |
 
 Ninguno de estos pasos pide ni muestra contraseñas o tokens.

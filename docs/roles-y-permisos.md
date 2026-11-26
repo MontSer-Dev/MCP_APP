@@ -114,7 +114,7 @@ El rol viaja en el token de acceso, y el servidor no consulta a Keycloak en cada
 
 `deploy/keycloak/realm-mcp-app.json` (producción local) y `.devcontainer/keycloak/realm-mcp-app-dev.json` (desarrollo) definen los cuatro roles de realm, un mapper que escribe `realm_access.roles` solo en el token de acceso y en la introspección, y el rol `tecnico` para los dos usuarios ficticios. `test/deploy/realm-roles.test.ts` lo comprueba sobre los dos ficheros.
 
-**No comprobado todavía:** la importación de esos realms en un Keycloak real y el contenido de un token real emitido con `realm_access.roles`. Hasta entonces, el lector del token (`roleFromClaims`) está probado con tokens sintéticos, y el comportamiento con un token real de Keycloak es una suposición razonable, no un hecho verificado.
+**Comprobado a mano el 2026-11-26, solo en el Keycloak de desarrollo:** el realm `mcp-app-dev` se importó con los cuatro roles y, con un usuario con `administracion`, el servidor deja entrar pero no crear tareas. **No comprobado todavía:** el contenido de un token real (no se inspeccionó), la retirada de un rol, y la importación de los realms de producción local y de pruebas. El lector del token (`roleFromClaims`) está probado con tokens sintéticos; con esos otros realms, el comportamiento es una suposición razonable, no un hecho verificado.
 
 ## Todavía no existe
 
@@ -127,6 +127,6 @@ Para que nadie dé por hecho algo que no está:
 | Interfaz administrativa fuera del chat (usuarios, roles, asociaciones, cierre y reapertura de mes) | por decidir | `TeamRepository` (`src/domain/team.ts`) y `PeriodService` (`src/domain/period-service.ts`) existen y están probados, pero nada los llama desde fuera de las pruebas, salvo que `index.ts` usa `periodService.isOpenFor` para saber si un mes está abierto. Hoy no hay forma de cerrar un mes ni de dar de alta una asociación desde la aplicación |
 | Consulta de detalle de Dirección | 11 o 12 | `requestDetail` (`src/domain/detail-access.ts`) existe y está probada, pero no hay herramienta que la use |
 | Presupuestos | por decidir | La función ya decide quién los ve y quién los gestiona; no hay herramienta ni datos de presupuestos |
-| Pruebas con un Keycloak real | 10 (cierre) | Importación del realm y token real con `realm_access.roles` sin comprobar (ver arriba) |
+| Pruebas con un Keycloak real | 10 (cierre) | Comprobado en el Keycloak de desarrollo (2026-11-26); pendientes el contenido del token, la retirada de un rol y los realms de producción local y de pruebas (ver arriba) |
 | Alias en el widget y nombre visible en el Excel | 11 a 13 | Fuera de esta parte |
 | Plazo de conservación de `app.audit_changes` y obligaciones del RGPD | 10 | Borradores en `docs/privacidad/rgpd-parte-10.md`, sin responsable ni fecha asignados |

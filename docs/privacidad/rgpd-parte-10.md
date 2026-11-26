@@ -145,7 +145,7 @@ Condición de salida, no tarea de desarrollo: no se cargan datos reales (de téc
 
 - la Parte 9 esté superada;
 - O-1 a O-6 tengan responsable y fecha, y estén cumplidas las que lo exijan antes de empezar;
-- se haya comprobado el rol con un token real de Keycloak (hoy sin comprobar, ver `docs/roles-y-permisos.md`).
+- se haya comprobado el rol con un token real de Keycloak (comprobado a mano en desarrollo el 2026-11-26; falta el realm de producción local, ver `docs/roles-y-permisos.md`).
 
 - Responsable: por asignar.
 - Fecha: por asignar.
