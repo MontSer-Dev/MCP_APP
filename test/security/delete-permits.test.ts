@@ -2,7 +2,7 @@
 // usuario y tarea, con caducidad de 2 minutos. Presentar un permiso lo gasta siempre, sea válido o no: no se
 // puede reintentar ni probar contra otra tarea (INT-002).
 import { describe, expect, it } from "vitest";
-import { createDeletePermits } from "../../src/security/delete-permits.ts";
+import { createDeletePermits, scopedDeletePermits } from "../../src/security/delete-permits.ts";
 
 const ANA = "0000aaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
 const OTRO = "1111aaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
@@ -133,5 +133,68 @@ describe("C9: permiso ligado a la sesión", () => {
     const { token } = permisos.issue(ANA, TAREA, SESION);
 
     expect(permisos.consume(ANA, TAREA, token, SESION)).toBe(true);
+  });
+});
+
+// Presupuestos (Parte 11): el borrado de presupuestos usa este mismo almacén, con el tipo de recurso como parte
+// de aquello a lo que queda ligado el permiso. Un permiso de tarea no sirve para un presupuesto con el mismo
+// identificador, ni al revés.
+describe("permisos por tipo de recurso", () => {
+  const PRESUPUESTO = TAREA;
+
+  it("un permiso del tipo indicado se emite y se gasta una sola vez", () => {
+    const { permisos } = conReloj();
+    const presupuestos = scopedDeletePermits(permisos, "presupuesto");
+    const { token, expiresAt } = presupuestos.issue(ANA, PRESUPUESTO, SESION);
+
+    expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(expiresAt.toISOString()).toBe("2026-11-22T10:02:00.000Z");
+    expect(presupuestos.consume(ANA, PRESUPUESTO, token, SESION)).toBe(true);
+    expect(presupuestos.consume(ANA, PRESUPUESTO, token, SESION)).toBe(false);
+  });
+
+  it("un permiso de tarea no sirve para un presupuesto con el mismo identificador, y queda gastado", () => {
+    const { permisos } = conReloj();
+    const presupuestos = scopedDeletePermits(permisos, "presupuesto");
+    const { token } = permisos.issue(ANA, PRESUPUESTO, SESION);
+
+    expect(presupuestos.consume(ANA, PRESUPUESTO, token, SESION)).toBe(false);
+    expect(permisos.consume(ANA, PRESUPUESTO, token, SESION)).toBe(false);
+  });
+
+  it("un permiso de presupuesto no sirve para una tarea con el mismo identificador, y queda gastado", () => {
+    const { permisos } = conReloj();
+    const presupuestos = scopedDeletePermits(permisos, "presupuesto");
+    const { token } = presupuestos.issue(ANA, PRESUPUESTO, SESION);
+
+    expect(permisos.consume(ANA, PRESUPUESTO, token, SESION)).toBe(false);
+    expect(presupuestos.consume(ANA, PRESUPUESTO, token, SESION)).toBe(false);
+  });
+
+  it("un permiso de tarea y uno de presupuesto del mismo identificador conviven", () => {
+    const { permisos } = conReloj();
+    const presupuestos = scopedDeletePermits(permisos, "presupuesto");
+    const deTarea = permisos.issue(ANA, PRESUPUESTO, SESION).token;
+    const dePresupuesto = presupuestos.issue(ANA, PRESUPUESTO, SESION).token;
+
+    expect(permisos.consume(ANA, PRESUPUESTO, deTarea, SESION)).toBe(true);
+    expect(presupuestos.consume(ANA, PRESUPUESTO, dePresupuesto, SESION)).toBe(true);
+  });
+
+  it("conserva la persona, la sesión, la caducidad y un solo permiso vivo por presupuesto", () => {
+    const { permisos, avanzar } = conReloj();
+    const presupuestos = scopedDeletePermits(permisos, "presupuesto");
+    const viejo = presupuestos.issue(ANA, PRESUPUESTO, SESION).token;
+    const nuevo = presupuestos.issue(ANA, PRESUPUESTO, SESION).token;
+    const deOtraPersona = presupuestos.issue(ANA, OTRA_TAREA, SESION).token;
+    const deOtraSesion = presupuestos.issue(OTRO, OTRA_TAREA, SESION).token;
+    const caducable = presupuestos.issue(OTRO, PRESUPUESTO, SESION).token;
+
+    expect(presupuestos.consume(ANA, PRESUPUESTO, viejo, SESION)).toBe(false);
+    expect(presupuestos.consume(OTRO, PRESUPUESTO, nuevo, SESION)).toBe(false);
+    expect(presupuestos.consume(OTRO, OTRA_TAREA, deOtraPersona, SESION)).toBe(false);
+    expect(presupuestos.consume(OTRO, OTRA_TAREA, deOtraSesion, OTRA_SESION)).toBe(false);
+    avanzar(120_001);
+    expect(presupuestos.consume(OTRO, PRESUPUESTO, caducable, SESION)).toBe(false);
   });
 });

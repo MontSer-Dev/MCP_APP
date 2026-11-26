@@ -6,7 +6,7 @@ import type { Role } from "../../src/domain/authorization.ts";
 import { createBudgetService } from "../../src/domain/catalog/budget-service.ts";
 import { createCatalogService } from "../../src/domain/catalog/catalog-service.ts";
 import type { HoursOwnerKind, HoursUsage } from "../../src/domain/catalog/catalog-repository.ts";
-import type { CatalogToolDeps } from "../../src/mcp/tools/deps.ts";
+import type { BudgetToolDeps, CatalogToolDeps } from "../../src/mcp/tools/deps.ts";
 import { registerListBudgets } from "../../src/mcp/tools/list-budgets.ts";
 import { registerManageBudgets } from "../../src/mcp/tools/manage-budgets.ts";
 import { registerManageCatalog } from "../../src/mcp/tools/manage-catalog.ts";
@@ -17,6 +17,7 @@ import { InMemoryAuditChanges } from "../../src/persistence/in-memory-audit-chan
 import { InMemoryAuditLog } from "../../src/persistence/in-memory-audit-log.ts";
 import { InMemoryCatalogRepository } from "../../src/persistence/in-memory-catalog-repository.ts";
 import { authorize } from "../../src/security/authorization.ts";
+import { createDeletePermits, type DeletePermits } from "../../src/security/delete-permits.ts";
 import { callModern } from "../characterization/mcp-use/harness.ts";
 import { conToken, servidorProtegido } from "../auth/protected-server.ts";
 import { AHORA, llamar } from "./tool-harness.ts";
@@ -62,7 +63,9 @@ export type Mundo = ReturnType<typeof mundo>;
 
 export const administrador = { id: ADMIN_ID, role: "administracion" as const };
 
-// Servidor con las cuatro herramientas; quien llama tiene el rol dado (null: token sin rol conocido).
+// Servidor con las cuatro herramientas; quien llama tiene el rol dado (null: token sin rol conocido). El borrado
+// de presupuestos usa el almacén de permisos `permits` (por defecto, uno propio con el reloj real); una prueba
+// puede pasar el suyo para controlar el reloj o compartirlo con `borrar_tarea`.
 export function servidorComo(
   elMundo: Mundo,
   role: Role | null,
@@ -70,8 +73,10 @@ export function servidorComo(
     readonly subject?: string;
     readonly audit?: AuditLog;
     readonly internalLog?: InternalLog;
+    readonly permits?: DeletePermits;
   } = {},
-): { server: TaskServer; audit: AuditLog } {
+): { server: TaskServer; audit: AuditLog; permits: DeletePermits } {
+  const permits = opciones.permits ?? createDeletePermits();
   const audit = opciones.audit ?? new InMemoryAuditLog();
   const deps: CatalogToolDeps = {
     catalogService: elMundo.catalogService,
@@ -84,8 +89,9 @@ export function servidorComo(
   registerSearchClients(server, deps);
   registerListBudgets(server, deps);
   registerManageCatalog(server, deps);
-  registerManageBudgets(server, deps);
-  return { server, audit };
+  const budgetDeps: BudgetToolDeps = { ...deps, permits };
+  registerManageBudgets(server, budgetDeps);
+  return { server, audit, permits };
 }
 
 // Siembra un cliente como Administración y devuelve su identificador.

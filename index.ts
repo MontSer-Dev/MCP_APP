@@ -174,7 +174,10 @@ export const listarTareas = registerListTasks(server, deps);
 export const crearTarea = registerCreateTask(server, deps);
 export const completarTarea = registerCompleteTask(server, deps);
 export const editarTarea = registerEditTask(server, deps);
-export const borrarTarea = registerDeleteTask(server, { ...deps, permits: createDeletePermits() });
+// One permit store shared by borrar_tarea and gestionar_presupuestos: the resource type is part of what a permit
+// is bound to, so a task permit never deletes a budget or the other way round.
+const deletePermits = createDeletePermits();
+export const borrarTarea = registerDeleteTask(server, { ...deps, permits: deletePermits });
 
 // Part 11 (T7): buscar_clientes and listar_presupuestos are visible to the model and the App (read scope);
 // gestionar_catalogo (any known role) and gestionar_presupuestos (administration only) are App-only writes.
@@ -183,6 +186,9 @@ const catalogDeps = { catalogService, budgetService, currentActor, audit: persis
 export const buscarClientes = registerSearchClients(server, catalogDeps);
 export const listarPresupuestos = registerListBudgets(server, catalogDeps);
 export const gestionarCatalogo = registerManageCatalog(server, catalogDeps);
-export const gestionarPresupuestos = registerManageBudgets(server, catalogDeps);
+export const gestionarPresupuestos = registerManageBudgets(server, {
+  ...catalogDeps,
+  permits: deletePermits,
+});
 
 export default server;

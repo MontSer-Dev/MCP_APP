@@ -9,6 +9,7 @@
 //   createBudget(actor, { number, clientId, projectId? })       -> Budget   (solo Administración)
 //   editBudget(actor, id, { number?, clientId?, projectId?, status? }) -> Budget (solo Administración)
 //   deactivateBudget / reactivateBudget (actor, id)             -> Budget   (solo Administración)
+//   checkDeleteBudget(actor, id)                                -> void     (misma política que borrar, sin borrar)
 //   deleteBudget(actor, id)                                     -> void     (solo Administración, D10)
 // Errores: DomainError con `entrada_invalida`, `no_encontrada` y `no_autorizado`.
 //
@@ -107,6 +108,17 @@ export function createBudgetService(deps: BudgetServiceDeps) {
     return next;
   }
 
+  // Política del borrado, común a la comprobación previa y al borrado: autorización, existencia y sin horas.
+  async function loadDeletable(actor: CatalogActor, id: string): Promise<Budget> {
+    allowManage(actor);
+    const current = await repository.findBudget(id);
+    if (current === null) throw notFound("El presupuesto no existe.");
+    if (await hoursUsage.hasHours("presupuesto", id)) {
+      throw invalid("El presupuesto tiene horas registradas: desactívalo en lugar de borrarlo.");
+    }
+    return current;
+  }
+
   return {
     async listBudgets(actor: CatalogActor, filter: BudgetListFilter): Promise<BudgetSummary[]> {
       assertAllowed(authorize, actor, "presupuesto_ver");
@@ -184,14 +196,15 @@ export function createBudgetService(deps: BudgetServiceDeps) {
       return setActive(actor, id, true);
     },
 
+    // Comprobación previa del borrado, sin borrar ni auditar nada: la usa la capa MCP antes de emitir el permiso
+    // de un solo uso, para que solo reciba permiso quien puede borrar un presupuesto que se puede borrar.
+    async checkDeleteBudget(actor: CatalogActor, id: string): Promise<void> {
+      await loadDeletable(actor, id);
+    },
+
     // D10 y D12: se puede borrar un presupuesto, nunca uno con horas.
     async deleteBudget(actor: CatalogActor, id: string): Promise<void> {
-      allowManage(actor);
-      const current = await repository.findBudget(id);
-      if (current === null) throw notFound("El presupuesto no existe.");
-      if (await hoursUsage.hasHours("presupuesto", id)) {
-        throw invalid("El presupuesto tiene horas registradas: desactívalo en lugar de borrarlo.");
-      }
+      const current = await loadDeletable(actor, id);
       const event = auditEvent(
         actor,
         now(),

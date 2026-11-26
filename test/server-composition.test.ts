@@ -282,6 +282,34 @@ describe("Parte 11: catálogos y presupuestos con el servidor real", () => {
     },
   );
 
+  it("borrar un presupuesto exige el permiso de un solo uso, con el servidor real", async () => {
+    const servidor = await arrancar();
+    const creado = await crearCliente(servidor, "tecnico", "Taller Norte");
+    const cliente = salida(creado)?.entidad?.id ?? "";
+    const admin = (args: Record<string, unknown>) =>
+      llamar(servidor, "gestionar_presupuestos", args, "sintetico-luis", ["administracion"]);
+    const nuevo = await admin({ operacion: "crear", numero: "PRE-2026-0417", cliente_id: cliente });
+    const id = (nuevo.result?.structuredContent as { presupuesto: { id: string } }).presupuesto.id;
+
+    const paso1 = await admin({ operacion: "borrar", id });
+    const confirmacion = (paso1.result?.structuredContent as { confirmacion?: string })
+      .confirmacion;
+    const tecnico = await llamar(
+      servidor,
+      "gestionar_presupuestos",
+      { operacion: "borrar", id },
+      "sintetico-ana",
+      ["tecnico"],
+    );
+    const paso2 = await admin({ operacion: "borrar", id, confirmacion });
+    const repetido = await admin({ operacion: "borrar", id, confirmacion });
+
+    expect(salida(paso1)?.status).toBe("confirmacion_requerida");
+    expect(codigo(tecnico)).toBe("no_autorizado");
+    expect(salida(paso2)?.status).toBe("borrado");
+    expect(codigo(repetido)).toBe("confirmacion_requerida");
+  });
+
   it("un token sin rol no puede nada de catálogos ni de presupuestos (no_autorizado)", async () => {
     const servidor = await arrancar();
     const id = "6b3f1d94-2a07-4c58-8e1b-d4c9a0f57e32";

@@ -31,6 +31,14 @@ export class ToolFailure extends Error {
   }
 }
 
+// Un permiso de borrado caducado, reutilizado, de otra persona, de otro recurso o sesión, o inventado: el mismo
+// mensaje para todos, para no revelar cuál de las causas es (C5; igual que borrar_tarea).
+export const permisoDeBorradoNoValido = (): ToolFailure =>
+  new ToolFailure(
+    "confirmacion_requerida",
+    "La confirmación ha caducado o no es válida. Vuelve a intentarlo.",
+  );
+
 // Parte 6, C8 (S2.7): un error interno lleva un identificador de correlación en el mensaje genérico y el
 // mismo en el registro interno, con el tipo y la traza pero sin el mensaje original (puede contener datos).
 export interface ToolErrorDeps {

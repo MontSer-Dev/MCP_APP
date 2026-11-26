@@ -317,7 +317,8 @@ export const gestionarCatalogoSalida = z.discriminatedUnion("status", [
 
 // gestionar_presupuestos (solo App, solo Administración): la autorización la decide `presupuesto_gestionar`
 // en el servicio. Mismo diseño que gestionar_catalogo.
-type CampoDePresupuesto = "id" | "numero" | "cliente_id" | "proyecto_id" | "estado";
+type CampoDePresupuesto =
+  "id" | "numero" | "cliente_id" | "proyecto_id" | "estado" | "confirmacion";
 
 const CAMPOS_DE_PRESUPUESTO: readonly CampoDePresupuesto[] = [
   "id",
@@ -325,6 +326,7 @@ const CAMPOS_DE_PRESUPUESTO: readonly CampoDePresupuesto[] = [
   "cliente_id",
   "proyecto_id",
   "estado",
+  "confirmacion",
 ];
 
 const PERMITIDOS_DE_PRESUPUESTO: Record<
@@ -335,7 +337,8 @@ const PERMITIDOS_DE_PRESUPUESTO: Record<
   editar: { requeridos: ["id"], opcionales: ["numero", "cliente_id", "proyecto_id", "estado"] },
   desactivar: { requeridos: ["id"], opcionales: [] },
   reactivar: { requeridos: ["id"], opcionales: [] },
-  borrar: { requeridos: ["id"], opcionales: [] },
+  // El permiso de un solo uso solo tiene sentido al borrar (segundo paso); sin él, es el primer paso.
+  borrar: { requeridos: ["id"], opcionales: ["confirmacion"] },
 };
 
 export const gestionarPresupuestosEntrada = z
@@ -347,6 +350,7 @@ export const gestionarPresupuestosEntrada = z
     // null solo vale al editar: desvincula el presupuesto de su proyecto.
     proyecto_id: z.uuidv4().nullable().optional(),
     estado: estadoAbiertoCerrado.optional(),
+    confirmacion: permisoDeBorrado.optional(),
   })
   .superRefine((entrada, contexto) => {
     const permitidos = PERMITIDOS_DE_PRESUPUESTO[entrada.operacion];
@@ -368,4 +372,10 @@ export const gestionarPresupuestosEntrada = z
 export const gestionarPresupuestosSalida = z.discriminatedUnion("status", [
   z.strictObject({ status: z.literal("guardado"), presupuesto: presupuestoPublico }),
   z.strictObject({ status: z.literal("borrado"), id: z.uuidv4() }),
+  // Primer paso del borrado: el permiso de un solo uso (mismo formato que el de borrar_tarea).
+  z.strictObject({
+    status: z.literal("confirmacion_requerida"),
+    confirmacion: permisoDeBorrado,
+    caduca_en: z.iso.datetime(),
+  }),
 ]);

@@ -1180,7 +1180,7 @@
   },
   {
     "name": "gestionar_presupuestos",
-    "description": "Crea, edita, desactiva, reactiva o borra presupuestos. Solo Administración; un presupuesto con horas no se borra, se desactiva.",
+    "description": "Crea, edita, desactiva, reactiva o borra presupuestos. Solo Administración; un presupuesto con horas no se borra, se desactiva. Borrar va en dos pasos: pide un permiso y lo confirma la persona en la App.",
     "inputSchema": {
       "type": "object",
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1219,6 +1219,10 @@
         "estado": {
           "type": "string",
           "enum": ["abierto", "cerrado"]
+        },
+        "confirmacion": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{43,128}$"
         }
       },
       "required": ["operacion"],
@@ -1311,6 +1315,26 @@
             }
           },
           "required": ["status", "id"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "const": "confirmacion_requerida"
+            },
+            "confirmacion": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{43,128}$"
+            },
+            "caduca_en": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            }
+          },
+          "required": ["status", "confirmacion", "caduca_en"],
           "additionalProperties": false
         }
       ]

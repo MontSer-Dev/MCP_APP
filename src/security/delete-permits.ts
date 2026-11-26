@@ -82,3 +82,17 @@ export function createDeletePermits(deps: { readonly now?: () => Date } = {}): D
     },
   };
 }
+
+// Parte 11: el borrado de presupuestos usa este mismo almacén, pero el tipo de recurso forma parte de aquello a
+// lo que queda ligado el permiso: uno de tarea no sirve para un presupuesto con el mismo identificador, ni al
+// revés. Los recursos de tarea van sin prefijo (su identificador es un UUID); los demás llevan «tipo:», que un
+// UUID nunca contiene, así que las dos claves no pueden coincidir. Comparte almacén, caducidad (2 minutos),
+// un solo uso y ligado a persona y sesión con `borrar_tarea`; solo cambia la clave del recurso.
+export function scopedDeletePermits(permits: DeletePermits, kind: string): DeletePermits {
+  const recurso = (id: string): string => `${kind}:${id}`;
+  return {
+    issue: (subject, id, session) => permits.issue(subject, recurso(id), session),
+    consume: (subject, id, token, session) => permits.consume(subject, recurso(id), token, session),
+    outstanding: () => permits.outstanding(),
+  };
+}

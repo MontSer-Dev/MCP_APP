@@ -371,6 +371,50 @@ describe("borrar y desactivar presupuestos (prueba 9; D10, D12)", () => {
   });
 });
 
+// Comprobación previa del borrado (permiso de un solo uso en la capa MCP): misma política que deleteBudget,
+// pero sin borrar ni auditar nada.
+describe("checkDeleteBudget: comprobación previa sin borrar", () => {
+  it("Administración con un presupuesto sin horas pasa, y no borra ni audita", async () => {
+    const { auditLog, budgets, client } = await montar();
+    const budget = await budgets.createBudget(admin, { number: "A", clientId: client.id });
+    const events = auditLog.events.length;
+
+    await expect(budgets.checkDeleteBudget(admin, budget.id)).resolves.toBeUndefined();
+
+    expect(auditLog.events).toHaveLength(events);
+    expect(await budgets.listBudgets(admin, { includeInactive: true })).toHaveLength(1);
+  });
+
+  it.each([...ROLES.filter((r) => r !== "administracion"), null])(
+    "el rol %s recibe no_autorizado sin que se pregunte por las horas",
+    async (role) => {
+      const { budgets, client, hours } = await montar();
+      const budget = await budgets.createBudget(admin, { number: "A", clientId: client.id });
+
+      await rejectsWith(budgets.checkDeleteBudget(actorOf(role), budget.id), "no_autorizado");
+
+      expect(hours.asked).toEqual([]);
+    },
+  );
+
+  it("un presupuesto que no existe responde no_encontrada", async () => {
+    const { budgets } = await montar();
+
+    await rejectsWith(budgets.checkDeleteBudget(admin, randomUUID()), "no_encontrada");
+  });
+
+  it("uno con horas se rechaza indicando que se desactive", async () => {
+    const { budgets, client, hours } = await montar();
+    const budget = await budgets.createBudget(admin, { number: "A", clientId: client.id });
+    hours.withHours.add(budget.id);
+
+    await expect(budgets.checkDeleteBudget(admin, budget.id)).rejects.toMatchObject({
+      code: "entrada_invalida",
+      message: expect.stringContaining("desactív") as unknown,
+    });
+  });
+});
+
 describe("auditoría de presupuestos (S4)", () => {
   it("crear y editar dejan eventos del actor con los campos que cambian", async () => {
     const { auditLog, budgets, client } = await montar();
