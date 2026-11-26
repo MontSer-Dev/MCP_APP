@@ -277,6 +277,45 @@ services:
     security_opt:
       - no-new-privileges:true
 
+  # Importación de catálogos (Parte 11, T8). Canal administrativo local, FUERA del servidor MCP: no hay ruta ni
+  # herramienta de subida de ficheros. Usa la imagen de la aplicación (Node ejecuta TypeScript) con el rol de la
+  # aplicación, que solo tiene INSERT, SELECT y UPDATE. El Excel vive en una carpeta de Windows FUERA del
+  # repositorio (IMPORTAR_DIR), montada en solo lectura: el comando solo lee el fichero y no lo guarda.
+  # Lanzamiento (primero en seco; ver docs/importacion-catalogos.md):
+  #   docker compose --env-file ... -f deploy/docker-compose.yml --profile operaciones run --rm importar /importar/catalogos.xlsx
+  importar:
+    image: mcp-app:produccion
+    # La construye el servicio app; nunca se descarga de un registro.
+    pull_policy: never
+    profiles: [operaciones]
+    user: "65532:65532"
+    entrypoint: ["/nodejs/bin/node", "src/import/main.ts"]
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: mcp_app
+      APP_DB_USER: ${APP_DB_USER:?falta APP_DB_USER}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?falta APP_DB_PASSWORD}
+    volumes:
+      - ${IMPORTAR_DIR:-C:/mcp-app-importar}:/importar:ro
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    memswap_limit: 256m
+    pids_limit: 64
+    # Es una operación puntual: sin la comprobación de salud del servidor (que heredaría de la imagen).
+    healthcheck:
+      disable: true
+    networks:
+      - interna
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
 networks:
   borde: {}
   interna:
