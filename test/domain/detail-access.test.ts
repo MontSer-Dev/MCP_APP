@@ -8,7 +8,7 @@ import { DomainError } from "../../src/domain/errors.ts";
 import { InMemoryAuditChanges } from "../../src/persistence/in-memory-audit-changes.ts";
 import { authorize } from "../../src/security/authorization.ts";
 
-const ACTOR_ID = "11111111-1111-4111-8111-111111111111";
+const ACTOR_ID = "3c5e7a21-9b4d-4f68-a1c3-0d2e8f6b7a94";
 const NOW = new Date("2026-11-26T12:00:00.000Z");
 
 function build(auditLog: AuditChangeLog = new InMemoryAuditChanges()) {

@@ -7,7 +7,7 @@ import type { Task } from "../../src/domain/task.ts";
 
 const tarea = (extra: Partial<Task> = {}): Task => ({
   id: "t-1",
-  ownerId: "11111111-1111-4111-8111-111111111111",
+  ownerId: "3c5e7a21-9b4d-4f68-a1c3-0d2e8f6b7a94",
   title: "Revisar informe",
   description: "Detalle sintético",
   priority: "media",
