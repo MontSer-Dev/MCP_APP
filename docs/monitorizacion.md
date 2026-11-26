@@ -311,3 +311,12 @@ Si se eligiera la opción B o la C: aprobar cada imagen con su versión y digest
 | [Token comprometido](runbooks/token-comprometido.md), «el realm no guarda eventos de inicio de sesión de Keycloak» (sin tarea)                                                            | No lo cubre B1: el vigilante solo cuenta `LOGIN_ERROR`. Guardar eventos en la base de Keycloak almacenaría nombre de usuario e IP y necesita un plazo de retención propio |
 | [Fuga contextual a la IA](runbooks/fuga-contextual-ia.md), «las alertas no detectan fugas de contenido»                                                                                  | Fuera de alcance: ninguna señal de B1 mira contenido, y no debe hacerlo                                                                                                  |
 | [Compromiso de skill o CI](runbooks/compromiso-skill-ci.md), «las alertas no cubren la cadena de suministro»                                                                             | Fuera de alcance: lo cubren B2, la CI y la revisión                                                                                                                      |
+
+## Nota de la Parte 12 (2026-11-26)
+
+Afecta a la fila «Auditoría de escrituras» de la tabla de fuentes, que se deja tal como estaba:
+
+- Las herramientas de escritura que auditan son ahora **diez**, no seis: se añaden `iniciar_tarea`, `parar_tarea`, `corregir_sesion` y `anular_sesion` (`src/mcp/audited-tool.ts`, `src/http/rate-limit.ts`).
+- El **recurso** de cada entrada es el campo `id`, `sesion_id` o `tarea_id` de los argumentos, y `sesion` entre lo creado. Siguen siendo identificadores, nunca nombres ni textos de tareas.
+- Las correcciones y anulaciones escriben además en `app.audit_changes` (recurso `sesion`) con los instantes anterior y nuevo; esa tabla tampoco la usa la monitorización.
+- Las señales y los umbrales de este documento **no se han cambiado** y no hay una señal nueva para los cronómetros olvidados (más de 10 horas): solo se avisa en los widgets. El hallazgo de `auditoria_fallida` y su propuesta de corrección siguen como estaban; no se ha comprobado aquí si se aplicó.

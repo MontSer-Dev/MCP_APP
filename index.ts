@@ -11,6 +11,9 @@ import { SERVER_INFO } from "./src/config/server-info.js";
 import { createBudgetService } from "./src/domain/catalog/budget-service.js";
 import { createCatalogService } from "./src/domain/catalog/catalog-service.js";
 import { createPeriodService } from "./src/domain/period-service.js";
+import { createSessionService } from "./src/domain/sessions/session-service.js";
+import { createDetailAccess } from "./src/domain/detail-access.js";
+import { createHoursService } from "./src/domain/hours/hours-service.js";
 import { createTaskService } from "./src/domain/task-service.js";
 import { registerBodyLimit } from "./src/http/body-limit.js";
 import { registerResponseHeaders } from "./src/http/cache-headers.js";
@@ -20,15 +23,22 @@ import {
   registerServerRateLimit,
   registerWriteRateLimit,
 } from "./src/http/rate-limit.js";
+import { registerCancelSession } from "./src/mcp/tools/cancel-session.js";
 import { registerCompleteTask } from "./src/mcp/tools/complete-task.js";
+import { registerCorrectSession } from "./src/mcp/tools/correct-session.js";
 import { registerCreateTask } from "./src/mcp/tools/create-task.js";
 import { registerDeleteTask } from "./src/mcp/tools/delete-task.js";
 import { registerEditTask } from "./src/mcp/tools/edit-task.js";
 import { registerListBudgets } from "./src/mcp/tools/list-budgets.js";
 import { registerListTasks } from "./src/mcp/tools/list-tasks.js";
+import { registerMyTeam } from "./src/mcp/tools/my-team.js";
+import { registerMyWork } from "./src/mcp/tools/my-work.js";
+import { registerQueryHours } from "./src/mcp/tools/query-hours.js";
 import { registerManageBudgets } from "./src/mcp/tools/manage-budgets.js";
 import { registerManageCatalog } from "./src/mcp/tools/manage-catalog.js";
 import { registerSearchClients } from "./src/mcp/tools/search-clients.js";
+import { registerStartTask } from "./src/mcp/tools/start-task.js";
+import { registerStopTask } from "./src/mcp/tools/stop-task.js";
 import { createCurrentActor } from "./src/mcp/tool-scopes.js";
 import { createPersistence } from "./src/persistence/create-persistence.js";
 import { authorize } from "./src/security/authorization.js";
@@ -108,6 +118,18 @@ const taskService = createTaskService({
   authorize,
   isMonthOpen: (date) => periodService.isOpenFor(date),
   repository: persistence.repository,
+  // Part 12 (S5): a task can be linked to a client, subclient, budget, project and block; the service checks
+  // each link against the catalog (without it, any link is refused).
+  catalog: persistence.catalog,
+});
+
+// Part 12 (T1, T2, T7): work sessions. The server clock sets every start and stop; at most two sessions open per
+// technician; a closed month blocks every change. The session service asks the same authorization function.
+const sessionService = createSessionService({
+  authorize,
+  isMonthOpen: (date) => periodService.isOpenFor(date),
+  sessions: persistence.sessions,
+  tasks: persistence.repository,
 });
 
 // Part 11 (T7): catalogs and budgets. Both services ask the same authorization function; the budget service
@@ -178,6 +200,40 @@ export const editarTarea = registerEditTask(server, deps);
 // is bound to, so a task permit never deletes a budget or the other way round.
 const deletePermits = createDeletePermits();
 export const borrarTarea = registerDeleteTask(server, { ...deps, permits: deletePermits });
+
+// Part 12 (T8): hours. The service resolves the scope with the same authorization function: a technician sees
+// only their own, a manager their team on the dates they were in charge, administration everything, and
+// management only summaries unless it states a reason, which is audited (D2). Only the alias reaches the chat (D5).
+const hoursService = createHoursService({
+  authorize,
+  sessions: persistence.sessions,
+  tasks: persistence.repository,
+  team: persistence.team,
+  directory: persistence.technicians,
+  aliases: persistence.aliases,
+  detailAccess: createDetailAccess({ authorizer: authorize, auditLog: persistence.auditChanges }),
+});
+
+// Part 12 (T8): iniciar_tarea and parar_tarea are visible to the model and the App (bounded writes, D7, no
+// confirmation); corregir_sesion and anular_sesion are App-only. Only the owning technician can use them: the
+// session service denies every other role, and a session of someone else answers "not found".
+const sessionDeps = { sessionService, currentActor, audit: persistence.audit };
+export const iniciarTarea = registerStartTask(server, sessionDeps);
+export const pararTarea = registerStopTask(server, sessionDeps);
+export const corregirSesion = registerCorrectSession(server, sessionDeps);
+// anular_sesion uses the same single-use delete permit store as borrar_tarea and gestionar_presupuestos (the
+// resource type is part of what a permit is bound to, so a task or budget permit never cancels a session).
+export const anularSesion = registerCancelSession(server, {
+  ...sessionDeps,
+  permits: deletePermits,
+});
+
+// Part 12 (T8): consultar_horas, mi_trabajo (widget "Mi trabajo", technicians) and mi_equipo (widget "Mi equipo",
+// read-only, managers) are visible to the model and the App and need only the read scope. None of them writes.
+const hoursDeps = { hoursService, taskService, currentActor, audit: persistence.audit };
+export const consultarHoras = registerQueryHours(server, hoursDeps);
+export const miTrabajo = registerMyWork(server, hoursDeps);
+export const miEquipo = registerMyTeam(server, hoursDeps);
 
 // Part 11 (T7): buscar_clientes and listar_presupuestos are visible to the model and the App (read scope);
 // gestionar_catalogo (any known role) and gestionar_presupuestos (administration only) are App-only writes.

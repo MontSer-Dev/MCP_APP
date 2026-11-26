@@ -58,7 +58,11 @@ async function arrancarEspiado(): Promise<{
   entornoOAuthDePrueba();
   vi.resetModules();
   const modulo = await import("../../index.ts");
-  modulo.default.__primeViews({ "lista-tareas": { kind: "inline", js: "", css: "" } });
+  modulo.default.__primeViews({
+    "lista-tareas": { kind: "inline", js: "", css: "" },
+    "mi-trabajo": { kind: "inline", js: "", css: "" },
+    "mi-equipo": { kind: "inline", js: "", css: "" },
+  });
   const { InMemoryAuditLog } = await import("../../src/persistence/in-memory-audit-log.ts");
   // Sin mockImplementation, el espía deja pasar la llamada y guarda los eventos recibidos.
   const auditoria = vi.spyOn(InMemoryAuditLog.prototype, "record");

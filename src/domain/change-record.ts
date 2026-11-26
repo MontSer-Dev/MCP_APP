@@ -3,18 +3,28 @@
 // solo se guardan los campos que cambian (nunca la tarea entera), jamás el propietario ni otros datos, y la
 // entrada tiene un plazo de conservación que fijan las obligaciones del RGPD (S7).
 import type { ChangeValues } from "./audit-changes.ts";
-import type { Task } from "./task.ts";
+import { LINK_FIELDS, type Task } from "./task.ts";
 
-const AUDITED_FIELDS = ["title", "description", "priority", "status", "dueDate"] as const;
+const BASE_FIELDS = ["title", "description", "priority", "status", "dueDate"] as const;
+// Parte 12 (S5): los vínculos con el catálogo se auditan como el resto. Ausente equivale a null.
+const AUDITED_FIELDS = [...BASE_FIELDS, ...LINK_FIELDS] as const;
 
 export interface RecordedChange {
   readonly before: ChangeValues;
   readonly after: ChangeValues | null;
 }
 
+const valueOf = (task: Task, field: (typeof AUDITED_FIELDS)[number]): string | null =>
+  task[field] ?? null;
+
+// Los vínculos solo se incluyen si la tarea los tiene: una tarea sin cliente se audita igual que antes.
 function pick(task: Task): ChangeValues {
   const values: Record<string, string | null> = {};
-  for (const field of AUDITED_FIELDS) values[field] = task[field];
+  for (const field of BASE_FIELDS) values[field] = task[field];
+  for (const field of LINK_FIELDS) {
+    const value = task[field];
+    if (value !== undefined) values[field] = value;
+  }
   return values;
 }
 
@@ -23,9 +33,11 @@ export function taskChange(before: Task, after: Task): RecordedChange | null {
   const previous: Record<string, string | null> = {};
   const next: Record<string, string | null> = {};
   for (const field of AUDITED_FIELDS) {
-    if (before[field] === after[field]) continue;
-    previous[field] = before[field];
-    next[field] = after[field];
+    const previousValue = valueOf(before, field);
+    const nextValue = valueOf(after, field);
+    if (previousValue === nextValue) continue;
+    previous[field] = previousValue;
+    next[field] = nextValue;
   }
   return Object.keys(next).length === 0 ? null : { before: previous, after: next };
 }

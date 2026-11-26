@@ -1,13 +1,17 @@
 // Reglas de los campos de una tarea (modelo de datos de docs/arquitectura.md). Se comprueban aquí aunque
 // los contratos Zod ya las validen en la entrada: defensa en profundidad.
+import { type Budget } from "./catalog/entities.ts";
 import { DomainError } from "./errors.ts";
 import {
+  LINK_FIELDS,
+  type LinkField,
   type NewTaskInput,
   PRIORITIES,
   type Priority,
   type Status,
   STATUSES,
   type TaskChanges,
+  type TaskLinks,
 } from "./task.ts";
 
 export const MAX_TITLE_LENGTH = 120;
@@ -57,6 +61,49 @@ export function validDueDate(dueDate: string | undefined): string | null {
   return dueDate;
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const LINK_LABEL: Record<LinkField, string> = {
+  clientId: "El cliente",
+  subclientId: "El subcliente",
+  budgetId: "El presupuesto",
+  projectId: "El proyecto",
+  blockId: "El bloque",
+};
+
+// Parte 12 (S5): un identificador del catálogo es un UUID. Defensa en profundidad: el contrato Zod ya lo exige.
+export function validLinkId(field: LinkField, value: unknown): string {
+  if (typeof value !== "string" || !UUID.test(value)) {
+    throw invalid(`${LINK_LABEL[field]} no es válido.`);
+  }
+  return value;
+}
+
+// Vínculos de una tarea nueva: solo los presentes, validados. Ausente (o undefined) significa «sin vínculo».
+export function validNewLinks(input: TaskLinks): TaskLinks {
+  const links: { -readonly [K in LinkField]?: string } = {};
+  for (const field of LINK_FIELDS) {
+    const value = input[field];
+    if (value !== undefined) links[field] = validLinkId(field, value);
+  }
+  return links;
+}
+
+// Parte 12 (prueba 10): un presupuesto solo se usa con SU cliente. `budget` es lo que se encontró por su
+// identificador (`null` si no existe): uno inexistente y uno de otro cliente se rechazan igual.
+export function assertBudgetBelongsToClient(clientId: string, budget: Budget | null): void {
+  if (budget?.clientId !== clientId) {
+    throw invalid("El presupuesto no pertenece al cliente indicado.");
+  }
+}
+
+// Un subcliente o un presupuesto no existen sin su cliente (la base también lo garantiza).
+export function assertLinksHaveClient(links: TaskLinks): void {
+  if (links.clientId !== undefined) return;
+  if (links.subclientId !== undefined) throw invalid("El subcliente exige indicar el cliente.");
+  if (links.budgetId !== undefined) throw invalid("El presupuesto exige indicar el cliente.");
+}
+
 // Valida todos los campos que escribe la persona antes de construir nada.
 export function validNewTask(input: NewTaskInput) {
   return {
@@ -64,11 +111,13 @@ export function validNewTask(input: NewTaskInput) {
     description: validDescription(input.description),
     priority: validPriority(input.priority),
     dueDate: validDueDate(input.dueDate),
+    links: validNewLinks(input),
   };
 }
 
-// Valida los cambios de una edición con las mismas reglas que al crear. null vacía la descripción o la
-// fecha límite; tiene que llegar al menos un cambio.
+// Valida los cambios de una edición con las mismas reglas que al crear. null vacía la descripción, la
+// fecha límite o un vínculo del catálogo; tiene que llegar al menos un cambio. Los vínculos van aparte
+// (`links`, con null donde se vacían): no son campos de la tarea hasta que el servicio los comprueba.
 export function validChanges(changes: TaskChanges) {
   const fields: {
     title?: string;
@@ -85,8 +134,15 @@ export function validChanges(changes: TaskChanges) {
   if (changes.dueDate !== undefined) {
     fields.dueDate = changes.dueDate === null ? null : validDueDate(changes.dueDate);
   }
-  if (Object.keys(fields).length === 0) throw invalid("Indica al menos un campo que cambiar.");
-  return fields;
+  const links: { -readonly [K in LinkField]?: string | null } = {};
+  for (const field of LINK_FIELDS) {
+    const value = changes[field];
+    if (value !== undefined) links[field] = value === null ? null : validLinkId(field, value);
+  }
+  if (Object.keys(fields).length === 0 && Object.keys(links).length === 0) {
+    throw invalid("Indica al menos un campo que cambiar.");
+  }
+  return { fields, links };
 }
 
 export function validStatus(status: Status): Status {

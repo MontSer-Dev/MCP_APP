@@ -11,7 +11,7 @@
 // - Por persona (Parte 7, C9): peticiones por minuto de cada persona, menor que el general para que una
 //   sola no agote el cupo común. Se registra antes que el general (index.ts): lo que rechaza no gasta
 //   cupo común. La persona sale del token ya verificado (`subjectOf`).
-// - Escrituras por persona: por minuto y al día, sobre las seis herramientas que cambian datos (`WRITE_TOOLS`), aunque
+// - Escrituras por persona: por minuto y al día, sobre las diez herramientas que cambian datos (`WRITE_TOOLS`), aunque
 //   no se haya llegado al límite general. La persona sale del token ya verificado (`subjectOf`, Parte 7),
 //   nunca de los argumentos ni de una cabecera sin verificar; el widget y el modelo pasan por el mismo
 //   control. Sin identidad verificable no se cuenta: mcp-use ya ha rechazado esa petición con 401.
@@ -39,6 +39,11 @@ export const WRITE_TOOLS: ReadonlySet<string> = new Set([
   // Parte 11: escrituras de catálogos y presupuestos. La lista es cerrada: una herramienta de escritura que no
   // esté aquí se salta los límites de escrituras por minuto y por día.
   "gestionar_catalogo",
+  // Parte 12: iniciar y parar son escrituras acotadas (D7); corregir y anular son solo de la App.
+  "iniciar_tarea",
+  "parar_tarea",
+  "corregir_sesion",
+  "anular_sesion",
   "gestionar_presupuestos",
 ]);
 

@@ -131,10 +131,39 @@ Consecuencia práctica: hoy un responsable, Administración o Dirección que lla
 
 Los roles distintos del técnico (y un token sin rol) reciben `no_autorizado` en las cuatro escrituras, y la tarea no cambia. Lo fija `test/mcp/write-abuse.test.ts` («los roles distintos del técnico no escriben por ninguna herramienta») y `test/domain/task-month-audit.test.ts` («los roles distintos del técnico no escriben tareas por ninguna operación», «sin rol tampoco se lee nada»).
 
+## Sesiones y horas (Parte 12)
+
+Qué puede hacer cada rol con las sesiones (cronómetros) y las horas. Lo decide **solo** la función de autorización (`src/security/authorization.ts`); los servicios de sesiones y de horas no comprueban roles por su cuenta. Explicación del cálculo: `docs/horas-y-reparto.md`.
+
+| Acción | Técnico | Responsable | Administración | Dirección | Rol nulo |
+| ------ | ------- | ----------- | -------------- | --------- | -------- |
+| Iniciar y parar un cronómetro (`iniciar_tarea`, `parar_tarea`) | Sí, solo sus tareas, mes abierto | Deniega | Deniega | Deniega | Deniega |
+| Corregir o anular una sesión (`corregir_sesion`, `anular_sesion`, solo App) | Sí, solo las suyas, mes abierto | Deniega | Deniega | Deniega | Deniega |
+| Abrir «Mi trabajo» (`mi_trabajo`) | Sí, lo suyo | Sí, lo suyo (su propio ámbito `propio`) | Sí, lo suyo | Sí, lo suyo | Deniega |
+| Abrir «Mi equipo» (`mi_equipo`, solo lectura) | Deniega | Sí, su equipo en las fechas a su cargo | Sí, todos los técnicos con sesiones | Deniega | Deniega |
+| Consultar horas (`consultar_horas`) | Lo suyo | Su equipo en las fechas a su cargo, y lo suyo | Todo | Resumen sin técnicos; el detalle por técnico solo indicando un motivo, que se audita | Deniega |
+
+Notas, con la evidencia:
+
+- **Escritura solo del técnico propietario (D8) y solo con el mes abierto (D11).** Iniciar usa la acción `crear`, parar y corregir usan `corregir`, anular usa `borrar`, siempre con relación `propio`. El mes que cuenta es el de Madrid en que **empezó** la sesión. Pruebas automáticas: `test/domain/sessions/session-service.test.ts` («pruebas de abuso: solo el técnico propietario escribe sesiones (S6.9, D8)» y «mes cerrado (D11)») y los bloques de abuso de `test/mcp/start-task.test.ts`, `stop-task.test.ts`, `correct-session.test.ts` y `cancel-session.test.ts`.
+- **Nota (2026-11-26):** `anular_sesion` exige ahora el permiso de un solo uso en dos pasos (como `borrar_tarea`), y `corregir_sesion` rechaza duraciones de más de 7 días (tope de seguridad del orquestador, no del plan). Ver `docs/horas-y-reparto.md`. Ningún widget llama todavía a estas dos herramientas (no comprobado).
+- **Cierre de mes y sesiones.** Solo Administración cierra el mes (`cerrar_mes`); al hacerlo se cierran las sesiones abiertas que empezaron en él y reabrir no las reabre. Todavía no hay herramienta MCP de cerrar mes: solo el servicio y sus pruebas automáticas (`test/domain/period-close-sessions.test.ts`).
+- **La acción `cronometro` de la matriz no se usa.** El servicio de sesiones no la pregunta; usa `crear`, `corregir` y `borrar`. El resultado para cada rol es el mismo (solo el técnico propietario).
+- **Una sesión o tarea ajena responde «no encontrada»,** igual que una que no existe.
+- **`mi_trabajo`** siempre pregunta por el ámbito `propio` del solicitante: aunque la función devolviera uno más amplio, solo se leen las sesiones y tareas del propio solicitante. Un responsable, Administración o Dirección que lo abra verá sus propias sesiones (normalmente ninguna, porque no pueden iniciarlas). `test/mcp/hours-abuse.test.ts` («mi_trabajo solo enseña cronómetros y tareas propios, nunca los de otro técnico»).
+- **`mi_equipo` para Administración** sale del código (la función devuelve el ámbito `todos`) y no tiene una prueba propia por herramienta. Técnico, Dirección y rol nulo reciben `no_autorizado` (`test/mcp/my-team.test.ts`, `test/domain/hours/hours-abuse.test.ts`).
+- **Responsable:** ve a un técnico solo desde la fecha en que está a su cargo y hasta la de cierre (intervalo semiabierto); la ventana se aplica al **inicio** de la sesión (supuesto del servicio de horas). `test/domain/hours/hours-abuse.test.ts` («un responsable solo ve a su equipo, y desde la fecha en que está a su cargo» y «un técnico que deja el equipo deja de verse…»).
+- **Dirección (D2):** sin motivo, solo resúmenes; con motivo, detalle con alias y consulta auditada; si la auditoría falla, no hay detalle (`test/domain/hours/hours-abuse.test.ts`, bloque «dirección (D2)»).
+- **Presupuestos, clientes, proyectos y bloques:** no cambian respecto a la Parte 11. Vincular una tarea a un presupuesto de otro cliente se rechaza (`test/domain/task-catalog-links.test.ts`).
+- **«Solo App» es una promesa del host, no un control** (igual que en la Parte 11): `corregir_sesion` y `anular_sesion` pasan por la misma autorización lo llame quien lo llame.
+- **No comprobado:** con tokens reales de un Keycloak (el rol sale de `realm_access.roles`) ni con los widgets en un cliente real.
+
 ## Cierre de mes (D11)
 
+> **Nota (2026-11-26, Parte 12):** el "Alcance real hoy" de esta sección (solo tareas) está superado: las sesiones también lo respetan (ver arriba). Se deja el texto original.
+
 - **Qué hace.** Con el mes cerrado, nadie modifica tareas ni horas. Para corregir, Administración reabre el mes (sin tocar datos), el técnico propietario corrige lo suyo y Administración lo cierra de nuevo. Todo queda auditado.
-- **De qué mes es una tarea.** El mes de una tarea es el de su `createdAt`, calculado en UTC, no el de hoy (decisión L10 del registro de la parte). Crear usa el mes de «ahora». Lo fijan `test/domain/task-month-audit.test.ts` («el mes que cuenta es el de createdAt de la tarea, no el de hoy») y `monthOf` en `test/domain/period-service.test.ts` (borde de fin de mes por UTC).
+- **De qué mes es una tarea.** El mes de una tarea es el de su `createdAt`, calculado en UTC, no el de hoy (nota 2026-11-26: desde el commit 6cb1a8a el mes se calcula en hora de Madrid, igual que el de las sesiones; el borde de `monthOf` ya no es UTC) (decisión L10 del registro de la parte). Crear usa el mes de «ahora». Lo fijan `test/domain/task-month-audit.test.ts` («el mes que cuenta es el de createdAt de la tarea, no el de hoy») y `monthOf` en `test/domain/period-service.test.ts` (borde de fin de mes por UTC).
 - **Un mes sin fila está abierto** (`test/domain/period-service.test.ts`).
 - **Qué se deniega y cómo.** `authorize` deniega cualquier escritura si no se le dice que el mes está abierto (`monthOpen`). El servicio responde con el error genérico `no_autorizado`; no hay un código nuevo. Leer e informar siguen permitidos con el mes cerrado (`test/security/permission-matrix.test.ts`, bloque «cierre de mes (D11)»).
 - **Cerrar y reabrir son atómicos.** El cambio de estado y su registro de auditoría ocurren en una sola transacción (`setStateAudited`); si falla el registro, el mes no cambia (`test/domain/period-service.test.ts`, pruebas «S9»; `test/persistence/period-repository-contract.ts`, en memoria y en PostgreSQL).
@@ -155,6 +184,8 @@ El rol viaja en el token de acceso, y el servidor no consulta a Keycloak en cada
 **Comprobado a mano el 2026-11-26, solo en el Keycloak de desarrollo:** el realm `mcp-app-dev` se importó con los cuatro roles y, con un usuario con `administracion`, el servidor deja entrar pero no crear tareas. **No comprobado todavía:** el contenido de un token real (no se inspeccionó), la retirada de un rol, y la importación de los realms de producción local y de pruebas. El lector del token (`roleFromClaims`) está probado con tokens sintéticos; con esos otros realms, el comportamiento es una suposición razonable, no un hecho verificado.
 
 ## Todavía no existe
+
+> **Nota (2026-11-26, Parte 12):** las filas sobre «Mi equipo», las herramientas de horas y cronómetros, la consulta de detalle de Dirección (`requestDetail`, ahora usada por `consultar_horas`) y `HoursUsage` están **superadas** por la Parte 12 (ver «Sesiones y horas (Parte 12)»). Siguen pendientes: los informes con ámbito por rol (Parte 13), la interfaz administrativa y el widget «Catálogos». Se deja la tabla original debajo.
 
 Para que nadie dé por hecho algo que no está:
 

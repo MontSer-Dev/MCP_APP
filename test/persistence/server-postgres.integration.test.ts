@@ -36,7 +36,11 @@ beforeAll(async () => {
   }
   vi.resetModules();
   servidor = (await import("../../index.ts")).default;
-  servidor.__primeViews({ "lista-tareas": { kind: "inline", js: "", css: "" } });
+  servidor.__primeViews({
+    "lista-tareas": { kind: "inline", js: "", css: "" },
+    "mi-trabajo": { kind: "inline", js: "", css: "" },
+    "mi-equipo": { kind: "inline", js: "", css: "" },
+  });
 });
 
 afterEach(async () => {

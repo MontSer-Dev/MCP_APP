@@ -288,6 +288,27 @@ export function describeTaskRepositoryContract(
         await expect(repo.findActiveVisible(propio(PEPE), {}, 0)).rejects.toThrow(/tope/);
       });
     });
+
+    // Al final de la batería: `tarea()` avanza una secuencia compartida y moverla antes haría chocar ids de
+    // otras pruebas con filas de otros ficheros.
+    it("findByIds devuelve las tareas pedidas de cualquier propietario (también borradas) y omite las inexistentes", async () => {
+      // Identificadores aleatorios: no consumen la secuencia de `tarea()` ni chocan con otras pruebas.
+      const mia = tarea({ id: crypto.randomUUID() });
+      const deLuis = tarea({ id: crypto.randomUUID(), ownerId: LUIS });
+      const borrada = tarea({
+        id: crypto.randomUUID(),
+        deletedAt: new Date(Date.UTC(2026, 10, 22)),
+      });
+      await repo.insert(mia);
+      await repo.insert(deLuis);
+      await repo.insert(borrada);
+      const inexistente = "4f8b5a2e-6c1d-4e9a-8b7f-ffffffffffff";
+
+      const found = await repo.findByIds([mia.id, deLuis.id, borrada.id, inexistente, mia.id]);
+
+      expect(found.map((t) => t.id).sort()).toEqual([mia.id, deLuis.id, borrada.id].sort());
+      expect(await repo.findByIds([])).toEqual([]);
+    });
   });
 }
 

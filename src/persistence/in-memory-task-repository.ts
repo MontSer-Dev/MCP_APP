@@ -125,6 +125,11 @@ export class InMemoryTaskRepository implements TaskRepository {
     return Promise.resolve({ tasks: matching.slice(0, limit), total: matching.length });
   }
 
+  findByIds(ids: readonly string[]): Promise<readonly Task[]> {
+    const wanted = new Set(ids);
+    return Promise.resolve([...this.#tasks.values()].filter((task) => wanted.has(task.id)));
+  }
+
   // Solo para pruebas: copia de todo lo guardado.
   snapshot(): Task[] {
     return [...this.#tasks.values()];

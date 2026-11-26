@@ -27,9 +27,26 @@ interface TaskRow {
   created_at: Date;
   updated_at: Date;
   deleted_at: Date | null;
+  // Parte 12 (S5, migración 010): NULL = sin vínculo.
+  client_id: string | null;
+  subclient_id: string | null;
+  budget_id: string | null;
+  project_id: string | null;
+  block_id: string | null;
 }
 
+// Parte 12: los vínculos van en el mismo orden en INSERT y UPDATE (cliente, subcliente, presupuesto,
+// proyecto, bloque); la tarea sin vínculo guarda NULL.
+const linkValues = (task: Task): (string | null)[] => [
+  task.clientId ?? null,
+  task.subclientId ?? null,
+  task.budgetId ?? null,
+  task.projectId ?? null,
+  task.blockId ?? null,
+];
+
 // La fecha límite se lee como texto AAAA-MM-DD (due_date::text): así no depende de la zona horaria.
+// Los vínculos NULL no se devuelven como campo: la tarea sin vínculo es la misma que antes de la Parte 12.
 const toTask = (row: TaskRow): Task => ({
   id: row.id,
   ownerId: row.owner_id,
@@ -41,14 +58,19 @@ const toTask = (row: TaskRow): Task => ({
   createdAt: row.created_at,
   updatedAt: row.updated_at,
   deletedAt: row.deleted_at,
+  ...(row.client_id === null ? {} : { clientId: row.client_id }),
+  ...(row.subclient_id === null ? {} : { subclientId: row.subclient_id }),
+  ...(row.budget_id === null ? {} : { budgetId: row.budget_id }),
+  ...(row.project_id === null ? {} : { projectId: row.project_id }),
+  ...(row.block_id === null ? {} : { blockId: row.block_id }),
 });
 
 // Consultas de conjunto visible (Parte 10). Son texto fijo, sin interpolación (AM-04): los valores viajan
 // como parámetros. El conjunto visible son cuatro parámetros consecutivos: sin restricción (boolean),
 // propietarios (uuid[]) y desde/hasta (timestamptz[], null = sin límite). Ventana [desde, hasta) sobre
 // created_at. Por id: $1 = id, $2 a $5 = conjunto visible.
-const SELECT_VISIBLE_BY_ID = `SELECT id, owner_id, title, description, priority, status,
-  due_date::text AS due_date, created_at, updated_at, deleted_at
+const SELECT_VISIBLE_BY_ID = `SELECT id, owner_id, title, description, priority, status, due_date::text AS due_date,
+  created_at, updated_at, deleted_at, client_id, subclient_id, budget_id, project_id, block_id
   FROM app.tasks
   WHERE id = $1 AND deleted_at IS NULL
     AND ($2::boolean OR EXISTS (
@@ -59,8 +81,8 @@ const SELECT_VISIBLE_BY_ID = `SELECT id, owner_id, title, description, priority,
         AND (w.to_at IS NULL OR app.tasks.created_at < w.to_at)))`;
 
 // Listado: $1 a $4 = conjunto visible, $5 = estado, $6 = prioridad, $7 = tope.
-const SELECT_VISIBLE_LIST = `SELECT id, owner_id, title, description, priority, status,
-  due_date::text AS due_date, created_at, updated_at, deleted_at,
+const SELECT_VISIBLE_LIST = `SELECT id, owner_id, title, description, priority, status, due_date::text AS due_date,
+  created_at, updated_at, deleted_at, client_id, subclient_id, budget_id, project_id, block_id,
   count(*) OVER ()::int AS total
   FROM app.tasks
   WHERE deleted_at IS NULL
@@ -95,8 +117,9 @@ export class PostgresTaskRepository implements TaskRepository {
 
   async insert(task: Task): Promise<void> {
     await this.#pool.query(
-      `INSERT INTO app.tasks (id, owner_id, title, description, priority, status, due_date, created_at, updated_at, deleted_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+      `INSERT INTO app.tasks (id, owner_id, title, description, priority, status, due_date, created_at, updated_at, deleted_at,
+         client_id, subclient_id, budget_id, project_id, block_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
       [
         task.id,
         task.ownerId,
@@ -108,6 +131,7 @@ export class PostgresTaskRepository implements TaskRepository {
         task.createdAt,
         task.updatedAt,
         task.deletedAt,
+        ...linkValues(task),
       ],
     );
   }
@@ -148,8 +172,9 @@ export class PostgresTaskRepository implements TaskRepository {
       return false;
     }
     await client.query(
-      `INSERT INTO app.tasks (id, owner_id, title, description, priority, status, due_date, created_at, updated_at, deleted_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+      `INSERT INTO app.tasks (id, owner_id, title, description, priority, status, due_date, created_at, updated_at, deleted_at,
+         client_id, subclient_id, budget_id, project_id, block_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
       [
         task.id,
         task.ownerId,
@@ -161,6 +186,7 @@ export class PostgresTaskRepository implements TaskRepository {
         task.createdAt,
         task.updatedAt,
         task.deletedAt,
+        ...linkValues(task),
       ],
     );
     await client.query("COMMIT");
@@ -186,7 +212,8 @@ export class PostgresTaskRepository implements TaskRepository {
   async #updateIn(db: Pick<pg.Pool, "query">, task: Task): Promise<number | null> {
     const result = await db.query(
       `UPDATE app.tasks
-       SET title = $3, description = $4, priority = $5, status = $6, due_date = $7, updated_at = $8, deleted_at = $9
+       SET title = $3, description = $4, priority = $5, status = $6, due_date = $7, updated_at = $8, deleted_at = $9,
+         client_id = $10, subclient_id = $11, budget_id = $12, project_id = $13, block_id = $14
        WHERE id = $1 AND owner_id = $2 AND deleted_at IS NULL`,
       [
         task.id,
@@ -198,6 +225,7 @@ export class PostgresTaskRepository implements TaskRepository {
         task.dueDate,
         task.updatedAt,
         task.deletedAt,
+        ...linkValues(task),
       ],
     );
     return result.rowCount;
@@ -205,12 +233,24 @@ export class PostgresTaskRepository implements TaskRepository {
 
   async findActiveById(id: string, ownerId: string): Promise<Task | null> {
     const { rows } = await this.#pool.query<TaskRow>(
-      `SELECT id, owner_id, title, description, priority, status, due_date::text AS due_date, created_at, updated_at, deleted_at
+      `SELECT id, owner_id, title, description, priority, status, due_date::text AS due_date,
+  created_at, updated_at, deleted_at, client_id, subclient_id, budget_id, project_id, block_id
        FROM app.tasks WHERE id = $1 AND owner_id = $2 AND deleted_at IS NULL`,
       [id, ownerId],
     );
     const row = rows[0];
     return row === undefined ? null : toTask(row);
+  }
+
+  async findByIds(ids: readonly string[]): Promise<readonly Task[]> {
+    if (ids.length === 0) return [];
+    const { rows } = await this.#pool.query<TaskRow>(
+      `SELECT id, owner_id, title, description, priority, status, due_date::text AS due_date,
+  created_at, updated_at, deleted_at, client_id, subclient_id, budget_id, project_id, block_id
+       FROM app.tasks WHERE id = ANY($1::uuid[]) ORDER BY created_at, id`,
+      [[...new Set(ids)]],
+    );
+    return rows.map(toTask);
   }
 
   async countActiveByOwner(ownerId: string): Promise<number> {
@@ -225,7 +265,8 @@ export class PostgresTaskRepository implements TaskRepository {
   async findActiveByOwner(ownerId: string, filters: TaskFilters, limit: number): Promise<TaskPage> {
     assertPageLimit(limit);
     const { rows } = await this.#pool.query<TaskRow & { total: number }>(
-      `SELECT id, owner_id, title, description, priority, status, due_date::text AS due_date, created_at, updated_at, deleted_at,
+      `SELECT id, owner_id, title, description, priority, status, due_date::text AS due_date,
+  created_at, updated_at, deleted_at, client_id, subclient_id, budget_id, project_id, block_id,
          count(*) OVER ()::int AS total
        FROM app.tasks
        WHERE owner_id = $1 AND deleted_at IS NULL

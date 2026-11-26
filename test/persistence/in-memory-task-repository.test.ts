@@ -74,3 +74,32 @@ describeAuditedTaskContract("en memoria", () => {
     eventoQueFalla: (base) => ({ ...base, resource: "x".repeat(65) }),
   });
 });
+
+// Parte 12 (S5): el repositorio en memoria guarda la tarea entera, vínculos incluidos, y los devuelve igual.
+describe("repositorio en memoria: tareas con vínculos del catálogo", () => {
+  const OWNER = "0000aaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
+  const AHORA = new Date("2026-11-21T10:00:00.000Z");
+  const base = {
+    id: "3f8b5a2e-6c1d-4e9a-8b7f-2d4c6e8a0b1c",
+    ownerId: OWNER,
+    title: "Con vínculos",
+    description: null,
+    priority: "media" as const,
+    status: "pendiente" as const,
+    dueDate: null,
+    createdAt: AHORA,
+    updatedAt: AHORA,
+    deletedAt: null,
+  };
+  const CLIENTE = "a1000000-0000-4000-8000-000000000001";
+
+  it("guarda, devuelve y actualiza los vínculos", async () => {
+    const repo = new InMemoryTaskRepository();
+    const conVinculos = { ...base, clientId: CLIENTE };
+    await repo.insert(conVinculos);
+
+    expect(await repo.findActiveById(base.id, OWNER)).toEqual(conVinculos);
+    expect(await repo.update(base)).toBe(true);
+    expect(await repo.findActiveById(base.id, OWNER)).toEqual(base);
+  });
+});

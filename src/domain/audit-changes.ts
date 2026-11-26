@@ -25,7 +25,8 @@ export type ChangeResourceType =
   | "subcliente"
   | "proyecto"
   | "bloque"
-  | "presupuesto";
+  | "presupuesto"
+  | "sesion"; // Parte 12 (migración 010): sesiones de trabajo (cronómetros).
 
 // Valores anterior y nuevo: objetos planos con solo los campos que cambian.
 export type ChangeValues = Readonly<Record<string, string | number | boolean | null>>;

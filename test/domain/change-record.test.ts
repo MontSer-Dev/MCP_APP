@@ -55,7 +55,7 @@ describe("taskChange", () => {
   it("nunca incluye el propietario ni otros datos, aunque cambien", () => {
     const resultado = taskChange(
       tarea(),
-      tarea({ ownerId: "22222222-2222-4222-8222-222222222222", title: "Otro", id: "t-2" }),
+      tarea({ ownerId: "e9b2d6f4-3a1c-4c78-9f25-1d8a4b7c6e03", title: "Otro", id: "t-2" }),
     );
 
     expect(resultado).toEqual({ before: { title: "Revisar informe" }, after: { title: "Otro" } });
@@ -81,5 +81,46 @@ describe("taskDeletion", () => {
   it("no incluye el propietario", () => {
     expect(JSON.stringify(taskDeletion(tarea()))).not.toContain("ownerId");
     expect(JSON.stringify(taskDeletion(tarea()))).not.toContain("1111");
+  });
+});
+
+// Parte 12 (S5): los vínculos con el catálogo son valores anterior y nuevo de la auditoría.
+describe("taskChange con cliente, subcliente, presupuesto, proyecto y bloque", () => {
+  const CLIENTE = "c4a7e1d2-5b3f-4a96-8d10-7e2f9b6c3a58";
+  const OTRO = "e9b2d6f4-3a1c-4c78-9f25-1d8a4b7c6e03";
+
+  it("registra el vínculo nuevo con anterior null cuando la tarea no tenía ninguno", () => {
+    expect(taskChange(tarea(), tarea({ clientId: CLIENTE, projectId: OTRO }))).toEqual({
+      before: { clientId: null, projectId: null },
+      after: { clientId: CLIENTE, projectId: OTRO },
+    });
+  });
+
+  it("registra el cambio y el vaciado de un vínculo", () => {
+    const antes = tarea({ clientId: CLIENTE, blockId: OTRO });
+    const despues = tarea({ clientId: OTRO });
+
+    expect(taskChange(antes, despues)).toEqual({
+      before: { clientId: CLIENTE, blockId: OTRO },
+      after: { clientId: OTRO, blockId: null },
+    });
+  });
+
+  it("no registra nada si los vínculos siguen igual (ausente equivale a null)", () => {
+    expect(taskChange(tarea(), tarea({ clientId: undefined }))).toBeNull();
+  });
+
+  it("el borrado incluye los vínculos que la tarea tenía", () => {
+    const resultado = taskDeletion(tarea({ budgetId: OTRO, clientId: CLIENTE }));
+
+    expect(resultado.before).toMatchObject({ clientId: CLIENTE, budgetId: OTRO });
+  });
+
+  it("el borrado de una tarea sin vínculos sigue sin llevarlos (comportamiento previo)", () => {
+    const { before } = taskDeletion(tarea());
+
+    expect(Object.keys(before).sort()).toEqual(
+      ["description", "dueDate", "priority", "status", "title"].sort(),
+    );
   });
 });

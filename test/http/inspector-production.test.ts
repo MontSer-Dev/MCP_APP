@@ -41,7 +41,11 @@ beforeAll(async () => {
   for (const [clave, valor] of Object.entries(PRODUCCION_SINTETICA)) vi.stubEnv(clave, valor);
   vi.resetModules();
   server = (await import("../../index.ts")).default;
-  server.__primeViews({ "lista-tareas": { kind: "inline", js: "", css: "" } });
+  server.__primeViews({
+    "lista-tareas": { kind: "inline", js: "", css: "" },
+    "mi-trabajo": { kind: "inline", js: "", css: "" },
+    "mi-equipo": { kind: "inline", js: "", css: "" },
+  });
 });
 
 afterAll(() => {

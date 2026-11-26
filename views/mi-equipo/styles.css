@@ -1,0 +1,136 @@
+/*
+ * Estilos del widget «Mi equipo» (Parte 12, D14). Mismos criterios que la lista de tareas (C8): los colores,
+ * la letra y los radios salen de las variables de estilo de MCP Apps que escribe ThemeProvider, con un
+ * respaldo para cada tema. Ningún recurso externo (CSP vacía).
+ */
+:root {
+  --me-texto: var(--color-text-primary, #1f1f1e);
+  --me-texto-suave: var(--color-text-secondary, #5e5d59);
+  --me-borde: var(--color-border-tertiary, #e4e2da);
+  --me-fondo-control: var(--color-background-secondary, #f5f4ef);
+  --me-borde-campo: var(--color-border-primary, #85837b);
+  --me-foco: var(--color-ring-primary, #2c5cc5);
+  --me-peligro: var(--color-text-danger, #b3261e);
+  --me-aviso: var(--color-text-warning, #9a5b00);
+  --me-barra: var(--color-ring-primary, #2c5cc5);
+}
+
+[data-theme="dark"] {
+  --me-texto: var(--color-text-primary, #f2f1ec);
+  --me-texto-suave: var(--color-text-secondary, #b5b3ab);
+  --me-borde: var(--color-border-tertiary, #3d3c38);
+  --me-fondo-control: var(--color-background-secondary, #2a2a27);
+  --me-borde-campo: var(--color-border-primary, #77756e);
+  --me-foco: var(--color-ring-primary, #8fb0ff);
+  --me-peligro: var(--color-text-danger, #ff8a80);
+  --me-aviso: var(--color-text-warning, #f2b84b);
+  --me-barra: var(--color-ring-primary, #8fb0ff);
+}
+
+.me {
+  color: var(--me-texto);
+  font-family: var(--font-sans, system-ui, -apple-system, "Segoe UI", sans-serif);
+  font-size: var(--font-text-sm-size, 14px);
+  line-height: 1.4;
+  padding: 8px 4px;
+}
+
+.me-cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.me-cabecera h2,
+.me-bloque h3 {
+  margin: 0;
+  font-size: var(--font-heading-sm-size, 16px);
+  font-weight: var(--font-weight-semibold, 600);
+}
+
+.me-semanas {
+  display: flex;
+  gap: 8px;
+}
+
+.me-boton {
+  font: inherit;
+  color: var(--me-texto);
+  background: var(--me-fondo-control);
+  border: 1px solid var(--me-borde-campo);
+  border-radius: var(--border-radius-sm, 6px);
+  padding: 4px 12px;
+  cursor: pointer;
+}
+
+.me-boton:focus-visible {
+  outline: 2px solid var(--me-foco);
+  outline-offset: 2px;
+}
+
+.me-total {
+  margin: 8px 0;
+  font-weight: var(--font-weight-semibold, 600);
+}
+
+.me-bloque {
+  margin: 12px 0;
+}
+
+.me-lista {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+}
+
+.me-fila {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--me-borde);
+}
+
+.me-etiqueta {
+  flex: 1 1 12ch;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.me-horas {
+  font-variant-numeric: tabular-nums;
+}
+
+/* La barra acompaña a la cifra, no la sustituye. */
+.me-barra {
+  flex: 1 1 8ch;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--me-fondo-control);
+}
+
+.me-relleno {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--me-barra);
+}
+
+.me-dato,
+.me-vacio {
+  margin: 4px 0;
+  color: var(--me-texto-suave);
+}
+
+.me-alerta {
+  margin: 4px 0;
+  color: var(--me-aviso);
+  font-weight: var(--font-weight-semibold, 600);
+}
+
+.me-aviso {
+  color: var(--me-peligro);
+}

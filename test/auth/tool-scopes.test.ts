@@ -27,7 +27,11 @@ async function escenario() {
   registerCompleteTask(server, deps);
   registerEditTask(server, deps);
   registerDeleteTask(server, { ...deps, permits: createDeletePermits() });
-  server.__primeViews({ "lista-tareas": { kind: "inline", js: "", css: "" } });
+  server.__primeViews({
+    "lista-tareas": { kind: "inline", js: "", css: "" },
+    "mi-trabajo": { kind: "inline", js: "", css: "" },
+    "mi-equipo": { kind: "inline", js: "", css: "" },
+  });
   return { server, taskService, tarea };
 }
 

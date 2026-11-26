@@ -18,6 +18,12 @@ export function toPublicTask(task: Task): TareaPublica {
     fecha_limite: task.dueDate,
     creada_en: task.createdAt.toISOString(),
     actualizada_en: task.updatedAt.toISOString(),
+    // Parte 12: solo los vínculos que la tarea tiene; los ausentes se omiten.
+    ...(task.clientId === undefined ? {} : { cliente_id: task.clientId }),
+    ...(task.subclientId === undefined ? {} : { subcliente_id: task.subclientId }),
+    ...(task.budgetId === undefined ? {} : { presupuesto_id: task.budgetId }),
+    ...(task.projectId === undefined ? {} : { proyecto_id: task.projectId }),
+    ...(task.blockId === undefined ? {} : { bloque_id: task.blockId }),
   };
 }
 

@@ -26,7 +26,11 @@ async function arrancar(env: Record<string, string>): Promise<TaskServer> {
   vi.resetModules();
   entornoOAuthDePrueba();
   const nuevo = (await import("../../index.ts")).default;
-  nuevo.__primeViews({ "lista-tareas": { kind: "inline", js: "", css: "" } });
+  nuevo.__primeViews({
+    "lista-tareas": { kind: "inline", js: "", css: "" },
+    "mi-trabajo": { kind: "inline", js: "", css: "" },
+    "mi-equipo": { kind: "inline", js: "", css: "" },
+  });
   server = nuevo;
   return nuevo;
 }
@@ -183,6 +187,11 @@ describe("límite de escrituras por persona", () => {
     "borrar_tarea",
     "gestionar_catalogo",
     "gestionar_presupuestos",
+    // Parte 12: iniciar y parar son escrituras acotadas (D7) y se limitan como las demás.
+    "iniciar_tarea",
+    "parar_tarea",
+    "corregir_sesion",
+    "anular_sesion",
   ])("%s también cuenta como escritura", async (herramienta) => {
     const s = await arrancar({ WRITE_LIMIT_PER_MINUTE: "1" });
     await crear(s, 1);

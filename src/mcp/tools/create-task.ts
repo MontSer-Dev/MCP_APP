@@ -18,7 +18,7 @@ export function registerCreateTask(server: TaskServer, deps: TaskToolDeps) {
       name: "crear_tarea",
       securitySchemes: [{ type: "oauth2", scopes: [SCOPE_WRITE] }],
       description:
-        "Crea una tarea del usuario con título y, opcionalmente, descripción, prioridad y fecha límite.",
+        "Crea una tarea del usuario con título y, opcionalmente, descripción, prioridad, fecha límite y cliente, subcliente, presupuesto, proyecto y bloque.",
       inputSchema: crearTareaEntrada,
       outputSchema: crearTareaSalida,
       annotations: {
@@ -35,6 +35,11 @@ export function registerCreateTask(server: TaskServer, deps: TaskToolDeps) {
           ...(args.descripcion === undefined ? {} : { description: args.descripcion }),
           ...(args.prioridad === undefined ? {} : { priority: args.prioridad }),
           ...(args.fecha_limite === undefined ? {} : { dueDate: args.fecha_limite }),
+          ...(args.cliente_id === undefined ? {} : { clientId: args.cliente_id }),
+          ...(args.subcliente_id === undefined ? {} : { subclientId: args.subcliente_id }),
+          ...(args.presupuesto_id === undefined ? {} : { budgetId: args.presupuesto_id }),
+          ...(args.proyecto_id === undefined ? {} : { projectId: args.proyecto_id }),
+          ...(args.bloque_id === undefined ? {} : { blockId: args.bloque_id }),
         });
         const salida = crearTareaSalida.parse({ tarea: toPublicTask(tarea) });
         return {

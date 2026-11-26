@@ -99,13 +99,20 @@ async function subjectOrNull(
   }
 }
 
+// El recurso es el `id` de los argumentos o, en las herramientas de sesiones (Parte 12), la sesión o la tarea.
+const CLAVES_DE_ARGUMENTO = ["id", "sesion_id", "tarea_id"] as const;
+
 function idFrom(args: unknown): string | null {
-  if (typeof args !== "object" || args === null || !("id" in args)) return null;
-  return typeof args.id === "string" ? args.id : null;
+  if (typeof args !== "object" || args === null) return null;
+  for (const clave of CLAVES_DE_ARGUMENTO) {
+    const valor = (args as Record<string, unknown>)[clave];
+    if (typeof valor === "string") return valor;
+  }
+  return null;
 }
 
-// Claves de la salida que contienen lo recién creado: la tarea, la entidad de catálogo o el presupuesto.
-const CLAVES_DE_LO_CREADO = ["tarea", "entidad", "presupuesto"] as const;
+// Claves de la salida que contienen lo recién creado: la tarea, la entidad de catálogo, el presupuesto o la sesión.
+const CLAVES_DE_LO_CREADO = ["tarea", "entidad", "presupuesto", "sesion"] as const;
 
 function createdId(contenido: unknown): string | null {
   if (typeof contenido !== "object" || contenido === null) return null;

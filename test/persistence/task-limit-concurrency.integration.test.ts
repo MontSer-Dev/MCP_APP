@@ -28,6 +28,7 @@ function conLatenciaTrasContar(repo: TaskRepository): TaskRepository {
     updateAudited: (t, event) => repo.updateAudited(t, event),
     findActiveById: (id, owner) => repo.findActiveById(id, owner),
     findActiveByOwner: (owner, filters, limit) => repo.findActiveByOwner(owner, filters, limit),
+    findByIds: (ids) => repo.findByIds(ids),
     findActiveVisibleById: (id, visible) => repo.findActiveVisibleById(id, visible),
     findActiveVisible: (visible, filters, limit) => repo.findActiveVisible(visible, filters, limit),
     countActiveByOwner: async (owner) => {

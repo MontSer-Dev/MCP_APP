@@ -30,6 +30,10 @@ export interface TaskRepository {
   // aparece, igual que una inexistente. Las borradas nunca se devuelven.
   findActiveVisibleById(id: string, visible: VisibleSet): Promise<Task | null>;
   findActiveVisible(visible: VisibleSet, filters: TaskFilters, limit: number): Promise<TaskPage>;
+  // Parte 12 (horas): las tareas con esos ids, de cualquier propietario y también las borradas (las horas de una
+  // tarea borrada siguen contando). NO filtra por propietario: solo se llama con ids que ya salieron de sesiones
+  // dentro del ámbito autorizado del solicitante, nunca con ids recibidos de fuera. Los inexistentes se omiten.
+  findByIds(ids: readonly string[]): Promise<readonly Task[]>;
 }
 
 // Aviso R3-001 de la revisión de la PR B: con un tope menor que 1 la página vendría vacía y el total no
