@@ -40,7 +40,7 @@ Es la advertencia literal del plan, y aquí se cumple tal cual:
 - **Sin autorización actual, ninguna escritura funciona.** Cada escritura se verifica con el token que trae en ese momento, no con el que tenía cuando empezó.
   - Con un token caducado: 401.
   - Sin `tareas:escribir`: 403.
-- **El permiso de borrado tampoco sustituye a la autorización.** Es de un solo uso, caduca a los 2 minutos y está ligado a la persona y a la tarea (Parte 5). Si se pidió con un token válido y se confirma con uno caducado o sin el scope, el borrado falla y la tarea sigue ahí. Lo comprueban las pruebas.
+- **El permiso de borrado tampoco sustituye a la autorización.** Es de un solo uso, caduca a los 2 minutos y está ligado a la persona y a la tarea (Parte 5). Desde la Parte 11 también protege el borrado de presupuestos, ligado además al tipo de recurso: un permiso de tarea no sirve para un presupuesto ni al revés. Si se pidió con un token válido y se confirma con uno caducado o sin el scope, el borrado falla y la tarea sigue ahí. Lo comprueban las pruebas.
 - **El permiso también está ligado a la sesión de Keycloak** (`sid` del token, C9). El token real lo trae (prueba manual de C8). Un permiso pedido en una sesión no sirve desde otra sesión de la misma persona: responde igual que un permiso inventado, queda gastado y la tarea sigue ahí. La sesión sale del token verificado, nunca de los argumentos. Lo comprueba `test/auth/session-permit.test.ts`.
 
 ## Procedimientos para sesiones activas

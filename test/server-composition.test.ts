@@ -234,3 +234,202 @@ describe("Parte 10: el rol del token decide, y solo el técnico escribe", () => 
     expect(primeraLinea(await listar(servidor, "sintetico-ana"))).toBe("Tienes 1 tarea.");
   });
 });
+
+// Parte 11, T7 (S2, S3 prueba 5, S4): las cuatro herramientas de catálogos y presupuestos con el servidor real.
+// El rol sale del token verificado; solo Administración gestiona presupuestos, cualquier rol conocido gestiona
+// catálogos y un token sin rol no puede nada. «Solo App» es una promesa del host: el servidor autoriza igual.
+describe("Parte 11: catálogos y presupuestos con el servidor real", () => {
+  const codigo = (resultado: Resultado) =>
+    (resultado.result?.structuredContent as { codigo?: string } | undefined)?.codigo;
+  interface SalidaDeCatalogo {
+    status?: string;
+    total?: number;
+    entidad?: { id: string };
+    cliente?: { nombre: string };
+    presupuestos?: { numero: string; cliente_id: string; estado: string }[];
+  }
+  const salida = (resultado: Resultado) =>
+    resultado.result?.structuredContent as SalidaDeCatalogo | undefined;
+
+  const crearCliente = (servidor: TaskServer, rol: string, nombre: string) =>
+    llamar(
+      servidor,
+      "gestionar_catalogo",
+      { operacion: "crear", entidad: "cliente", nombre },
+      "sintetico-ana",
+      [rol],
+    );
+
+  it.each(["tecnico", "responsable", "administracion", "direccion"])(
+    "el rol %s crea un cliente y lo encuentra con una búsqueda sin acentos ni mayúsculas",
+    async (rol) => {
+      const servidor = await arrancar();
+
+      const creado = await crearCliente(servidor, rol, "Construcciones Ñandú");
+      const buscado = await llamar(
+        servidor,
+        "buscar_clientes",
+        { consulta: "NANDU" },
+        "sintetico-luis",
+        ["tecnico"],
+      );
+
+      expect(salida(creado)?.status).toBe("guardado");
+      expect(salida(buscado)).toMatchObject({
+        status: "una",
+        cliente: { nombre: "Construcciones Ñandú" },
+      });
+    },
+  );
+
+  it("borrar un presupuesto exige el permiso de un solo uso, con el servidor real", async () => {
+    const servidor = await arrancar();
+    const creado = await crearCliente(servidor, "tecnico", "Taller Norte");
+    const cliente = salida(creado)?.entidad?.id ?? "";
+    const admin = (args: Record<string, unknown>) =>
+      llamar(servidor, "gestionar_presupuestos", args, "sintetico-luis", ["administracion"]);
+    const nuevo = await admin({ operacion: "crear", numero: "PRE-2026-0417", cliente_id: cliente });
+    const id = (nuevo.result?.structuredContent as { presupuesto: { id: string } }).presupuesto.id;
+
+    const paso1 = await admin({ operacion: "borrar", id });
+    const confirmacion = (paso1.result?.structuredContent as { confirmacion?: string })
+      .confirmacion;
+    const tecnico = await llamar(
+      servidor,
+      "gestionar_presupuestos",
+      { operacion: "borrar", id },
+      "sintetico-ana",
+      ["tecnico"],
+    );
+    const paso2 = await admin({ operacion: "borrar", id, confirmacion });
+    const repetido = await admin({ operacion: "borrar", id, confirmacion });
+
+    expect(salida(paso1)?.status).toBe("confirmacion_requerida");
+    expect(codigo(tecnico)).toBe("no_autorizado");
+    expect(salida(paso2)?.status).toBe("borrado");
+    expect(codigo(repetido)).toBe("confirmacion_requerida");
+  });
+
+  it("un token sin rol no puede nada de catálogos ni de presupuestos (no_autorizado)", async () => {
+    const servidor = await arrancar();
+    const id = "6b3f1d94-2a07-4c58-8e1b-d4c9a0f57e32";
+    const intentos: [string, Record<string, unknown>][] = [
+      ["buscar_clientes", { consulta: "taller" }],
+      ["listar_presupuestos", { cliente_id: id }],
+      ["gestionar_catalogo", { operacion: "crear", entidad: "cliente", nombre: "Nuevo" }],
+      ["gestionar_presupuestos", { operacion: "borrar", id }],
+    ];
+
+    for (const [nombre, args] of intentos) {
+      const resultado = await llamar(servidor, nombre, args, "sintetico-ana", []);
+      expect(resultado.result?.isError).toBe(true);
+      expect(codigo(resultado)).toBe("no_autorizado");
+    }
+  });
+
+  it("solo Administración gestiona presupuestos; los demás ven la lista básica", async () => {
+    const servidor = await arrancar();
+    const creado = await crearCliente(servidor, "tecnico", "Taller Norte");
+    const cliente = salida(creado)?.entidad?.id ?? "";
+    const nuevo = { operacion: "crear", numero: "PRE-2026-0417", cliente_id: cliente };
+
+    for (const rol of ["tecnico", "responsable", "direccion"]) {
+      const intento = await llamar(servidor, "gestionar_presupuestos", nuevo, "sintetico-ana", [
+        rol,
+      ]);
+      expect(codigo(intento)).toBe("no_autorizado");
+    }
+    const vacia = await llamar(
+      servidor,
+      "listar_presupuestos",
+      { cliente_id: cliente },
+      "sintetico-ana",
+      ["tecnico"],
+    );
+    const admin = await llamar(servidor, "gestionar_presupuestos", nuevo, "sintetico-luis", [
+      "administracion",
+    ]);
+    const vista = await llamar(
+      servidor,
+      "listar_presupuestos",
+      { cliente_id: cliente },
+      "sintetico-ana",
+      ["tecnico"],
+    );
+
+    expect(salida(vacia)?.total).toBe(0);
+    expect(salida(admin)?.status).toBe("guardado");
+    expect(salida(vista)).toMatchObject({
+      total: 1,
+      presupuestos: [{ numero: "PRE-2026-0417", cliente_id: cliente, estado: "abierto" }],
+    });
+  });
+
+  it("las herramientas de escritura son solo App y las de lectura están a la vista del modelo", async () => {
+    const servidor = await arrancar();
+
+    const { message } = await callModern(servidor, "tools/list", {}, undefined, conToken());
+
+    const herramientas = (
+      message as {
+        result?: { tools?: { name: string; _meta?: { ui?: { visibility?: string[] } } }[] };
+      }
+    ).result?.tools;
+    const visibilidad = (nombre: string) =>
+      herramientas?.find((h) => h.name === nombre)?._meta?.ui?.visibility;
+    expect(visibilidad("gestionar_catalogo")).toEqual(["app"]);
+    expect(visibilidad("gestionar_presupuestos")).toEqual(["app"]);
+    expect(visibilidad("buscar_clientes")).toBeUndefined();
+    expect(visibilidad("listar_presupuestos")).toBeUndefined();
+  });
+
+  it("con solo tareas:leer se busca, pero no se escribe (ámbito insuficiente) y nada cambia", async () => {
+    const servidor = await arrancar();
+    const soloLeer = conToken("tareas:leer", "sintetico-ana", ["administracion"]);
+    const llamarConScope = (name: string, args: Record<string, unknown>) =>
+      callModern(servidor, "tools/call", { name, arguments: args }, name, soloLeer);
+
+    const buscar = await llamarConScope("buscar_clientes", { consulta: "taller" });
+    const escribir = await llamarConScope("gestionar_catalogo", {
+      operacion: "crear",
+      entidad: "cliente",
+      nombre: "Intruso",
+    });
+    const presupuestos = await llamarConScope("gestionar_presupuestos", {
+      operacion: "desactivar",
+      id: "6b3f1d94-2a07-4c58-8e1b-d4c9a0f57e32",
+    });
+
+    expect(buscar.status).toBe(200);
+    expect(buscar.message).toMatchObject({ result: { structuredContent: { status: "ninguna" } } });
+    expect(JSON.stringify(escribir.message)).toContain("insufficient_scope");
+    expect(JSON.stringify(presupuestos.message)).toContain("insufficient_scope");
+    const nadie = await llamar(
+      servidor,
+      "buscar_clientes",
+      { consulta: "intruso" },
+      "sintetico-ana",
+      ["tecnico"],
+    );
+    expect(salida(nadie)?.status).toBe("ninguna");
+  });
+
+  it("la identidad y el rol de los argumentos no sirven: el contrato estricto los rechaza", async () => {
+    const servidor = await arrancar();
+
+    const resultado = await llamar(
+      servidor,
+      "gestionar_presupuestos",
+      {
+        operacion: "borrar",
+        id: "6b3f1d94-2a07-4c58-8e1b-d4c9a0f57e32",
+        rol: "administracion",
+        tecnico_id: "TEC-0001",
+      },
+      "sintetico-ana",
+      ["tecnico"],
+    );
+
+    expect(resultado.result?.isError).toBe(true);
+  });
+});

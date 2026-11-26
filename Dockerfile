@@ -8,7 +8,9 @@
 FROM node:26.13.1-trixie-slim@sha256:e6bedef217677b276c591795e169840edd9096dbf13f29df8ef8d1856b8820bc AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci
+# Sin scripts de instalación (Parte 11): un paquete comprometido no ejecuta código al construir. El único del
+# lockfile que tiene uno es fsevents, solo de macOS.
+RUN npm ci --ignore-scripts
 COPY . .
 # mcp-use build carga index.ts, que valida la configuración al cargarse. Estos valores son sintéticos y no
 # secretos (dominios .invalid y persistencia en memoria): solo sirven para compilar y no quedan en la imagen.
@@ -22,7 +24,7 @@ RUN OAUTH_ISSUER=https://issuer.invalid \
 FROM node:26.13.1-trixie-slim@sha256:e6bedef217677b276c591795e169840edd9096dbf13f29df8ef8d1856b8820bc AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev
+RUN npm ci --omit=dev --ignore-scripts
 
 FROM gcr.io/distroless/nodejs26-debian13:nonroot@sha256:a84242e747fbb5aaaa0180c273b6f7130ca34b3300082192ef58eea96089eb3c AS runtime
 # La imagen nonroot ya entra como 65532, y WORKDIR crea la carpeta con el usuario activo. Se crea como root

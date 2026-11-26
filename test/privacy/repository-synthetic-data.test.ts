@@ -25,12 +25,21 @@ describe("findSuspectsInFile", () => {
   });
 });
 
-describe("repository synthetic-data check", () => {
-  it("finds no real-looking personal data in tracked files", () => {
-    const suspects = trackedTextFiles().flatMap(({ path, content }) =>
-      findSuspectsInFile(path, content),
-    );
+// Timeout raised for this one test (owner decision, Part 11): it reads every tracked text file and takes about
+// 3.8 s alone but 5.8 to 7.5 s when other test files or agents run at the same time, above Vitest's default 5 s.
+// The assertion is unchanged.
+const SCAN_TIMEOUT_MS = 30_000;
 
-    expect(suspects).toEqual([]);
-  });
+describe("repository synthetic-data check", () => {
+  it(
+    "finds no real-looking personal data in tracked files",
+    () => {
+      const suspects = trackedTextFiles().flatMap(({ path, content }) =>
+        findSuspectsInFile(path, content),
+      );
+
+      expect(suspects).toEqual([]);
+    },
+    SCAN_TIMEOUT_MS,
+  );
 });

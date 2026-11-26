@@ -8,6 +8,8 @@ import { assertProductionReady } from "./src/config/production-config.js";
 import { seedDemoTasks } from "./src/config/demo-tasks.js";
 import { loadServerConfig } from "./src/config/server-config.js";
 import { SERVER_INFO } from "./src/config/server-info.js";
+import { createBudgetService } from "./src/domain/catalog/budget-service.js";
+import { createCatalogService } from "./src/domain/catalog/catalog-service.js";
 import { createPeriodService } from "./src/domain/period-service.js";
 import { createTaskService } from "./src/domain/task-service.js";
 import { registerBodyLimit } from "./src/http/body-limit.js";
@@ -22,7 +24,11 @@ import { registerCompleteTask } from "./src/mcp/tools/complete-task.js";
 import { registerCreateTask } from "./src/mcp/tools/create-task.js";
 import { registerDeleteTask } from "./src/mcp/tools/delete-task.js";
 import { registerEditTask } from "./src/mcp/tools/edit-task.js";
+import { registerListBudgets } from "./src/mcp/tools/list-budgets.js";
 import { registerListTasks } from "./src/mcp/tools/list-tasks.js";
+import { registerManageBudgets } from "./src/mcp/tools/manage-budgets.js";
+import { registerManageCatalog } from "./src/mcp/tools/manage-catalog.js";
+import { registerSearchClients } from "./src/mcp/tools/search-clients.js";
 import { createCurrentActor } from "./src/mcp/tool-scopes.js";
 import { createPersistence } from "./src/persistence/create-persistence.js";
 import { authorize } from "./src/security/authorization.js";
@@ -104,6 +110,15 @@ const taskService = createTaskService({
   repository: persistence.repository,
 });
 
+// Part 11 (T7): catalogs and budgets. Both services ask the same authorization function; the budget service
+// also asks whether a budget has hours (always false until Part 12 records them).
+const catalogService = createCatalogService({ authorize, repository: persistence.catalog });
+const budgetService = createBudgetService({
+  authorize,
+  repository: persistence.catalog,
+  hoursUsage: persistence.hoursUsage,
+});
+
 // Part 7 (C5): (issuer, sub) of the verified token → internal id, created on first access (decision D-2).
 // Synthetic demo data for the manual test (Part 4, plan test 7): only when explicitly requested with
 // LOCAL_DEMO_DATA=true, and then for each new identity, since there is no single local owner any more.
@@ -159,6 +174,21 @@ export const listarTareas = registerListTasks(server, deps);
 export const crearTarea = registerCreateTask(server, deps);
 export const completarTarea = registerCompleteTask(server, deps);
 export const editarTarea = registerEditTask(server, deps);
-export const borrarTarea = registerDeleteTask(server, { ...deps, permits: createDeletePermits() });
+// One permit store shared by borrar_tarea and gestionar_presupuestos: the resource type is part of what a permit
+// is bound to, so a task permit never deletes a budget or the other way round.
+const deletePermits = createDeletePermits();
+export const borrarTarea = registerDeleteTask(server, { ...deps, permits: deletePermits });
+
+// Part 11 (T7): buscar_clientes and listar_presupuestos are visible to the model and the App (read scope);
+// gestionar_catalogo (any known role) and gestionar_presupuestos (administration only) are App-only writes.
+// Visibility is a promise of the host, not a control: the services authorize every call the same way.
+const catalogDeps = { catalogService, budgetService, currentActor, audit: persistence.audit };
+export const buscarClientes = registerSearchClients(server, catalogDeps);
+export const listarPresupuestos = registerListBudgets(server, catalogDeps);
+export const gestionarCatalogo = registerManageCatalog(server, catalogDeps);
+export const gestionarPresupuestos = registerManageBudgets(server, {
+  ...catalogDeps,
+  permits: deletePermits,
+});
 
 export default server;

@@ -176,23 +176,27 @@ describe("límite de escrituras por persona", () => {
     expect((await listar(s)).status).toBe(200);
   });
 
-  it.each(["completar_tarea", "editar_tarea", "borrar_tarea"])(
-    "%s también cuenta como escritura",
-    async (herramienta) => {
-      const s = await arrancar({ WRITE_LIMIT_PER_MINUTE: "1" });
-      await crear(s, 1);
+  // Parte 11: las dos herramientas de escritura de catálogos y presupuestos cuentan como escrituras.
+  it.each([
+    "completar_tarea",
+    "editar_tarea",
+    "borrar_tarea",
+    "gestionar_catalogo",
+    "gestionar_presupuestos",
+  ])("%s también cuenta como escritura", async (herramienta) => {
+    const s = await arrancar({ WRITE_LIMIT_PER_MINUTE: "1" });
+    await crear(s, 1);
 
-      const respuesta = await callModern(
-        s,
-        "tools/call",
-        { name: herramienta, arguments: { id: "0000aaaa-bbbb-4ccc-8ddd-ffffffffffff" } },
-        herramienta,
-        conToken(),
-      );
+    const respuesta = await callModern(
+      s,
+      "tools/call",
+      { name: herramienta, arguments: { id: "0000aaaa-bbbb-4ccc-8ddd-ffffffffffff" } },
+      herramienta,
+      conToken(),
+    );
 
-      expect(respuesta.status).toBe(429);
-    },
-  );
+    expect(respuesta.status).toBe(429);
+  });
 
   it("tiene además un tope diario", async () => {
     const s = await arrancar({ WRITE_LIMIT_PER_MINUTE: "100", WRITE_LIMIT_PER_DAY: "3" });

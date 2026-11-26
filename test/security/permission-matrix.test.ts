@@ -61,9 +61,10 @@ const MATRIX: readonly Row[] = [
   sameForAll("catalogo", "responsable", "sin_propietario"),
   sameForAll("catalogo", "administracion", "sin_propietario"),
   sameForAll("catalogo", "direccion", "sin_propietario"),
-  // Presupuestos: los ven Administración y Dirección; solo Administración los gestiona.
-  sameForAll("presupuesto_ver", "tecnico", null),
-  sameForAll("presupuesto_ver", "responsable", null),
+  // Presupuestos (Parte 11, decisión del responsable L2): todos los roles ven la lista básica para poder
+  // elegirlos (el técnico elige presupuesto al crear una tarea, Parte 12); solo Administración los gestiona.
+  sameForAll("presupuesto_ver", "tecnico", "sin_propietario"),
+  sameForAll("presupuesto_ver", "responsable", "sin_propietario"),
   sameForAll("presupuesto_ver", "administracion", "sin_propietario"),
   sameForAll("presupuesto_ver", "direccion", "sin_propietario"),
   sameForAll("presupuesto_gestionar", "tecnico", null),

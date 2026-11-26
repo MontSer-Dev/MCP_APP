@@ -9,16 +9,19 @@ import type { IdentityResolver } from "../auth/identity-resolver.ts";
 import type { DatabaseConnection, PersistenceConfig } from "../config/database-config.ts";
 import type { AuditChangeLog } from "../domain/audit-changes.ts";
 import type { AuditLog } from "../domain/audit-log.ts";
+import type { CatalogRepository, HoursUsage } from "../domain/catalog/catalog-repository.ts";
 import type { PeriodRepository } from "../domain/period.ts";
 import type { TaskRepository } from "../domain/task-repository.ts";
 import { writeInternalLog } from "../observability/internal-log.ts";
 import { InMemoryAuditChanges } from "./in-memory-audit-changes.ts";
 import { InMemoryAuditLog } from "./in-memory-audit-log.ts";
+import { InMemoryCatalogRepository } from "./in-memory-catalog-repository.ts";
 import { InMemoryIdentityResolver } from "./in-memory-identity-resolver.ts";
 import { InMemoryPeriodRepository } from "./in-memory-period-repository.ts";
 import { InMemoryTaskRepository } from "./in-memory-task-repository.ts";
 import { PostgresAuditChanges } from "./postgres-audit-changes.ts";
 import { PostgresAuditLog } from "./postgres-audit-log.ts";
+import { PostgresCatalogRepository } from "./postgres-catalog-repository.ts";
 import { PostgresIdentityResolver } from "./postgres-identity-resolver.ts";
 import { PostgresPeriodRepository } from "./postgres-period-repository.ts";
 import { PostgresTaskRepository } from "./postgres-task-repository.ts";
@@ -30,9 +33,17 @@ export interface Persistence {
   readonly periods: PeriodRepository;
   /** Auditoría de cambios con valor anterior y nuevo (Parte 10, S4). */
   readonly auditChanges: AuditChangeLog;
+  /** Catálogos (clientes, subclientes, proyectos y bloques) y presupuestos (Parte 11). */
+  readonly catalog: CatalogRepository;
+  /** Dice si algo tiene horas registradas (D12). Hoy nada las tiene: las horas llegan en la Parte 12. */
+  readonly hoursUsage: HoursUsage;
   /** El traductor de identidad; `onProvisioned` (datos de ejemplo) solo se admite con la memoria. */
   readonly identities: (onProvisioned?: (tecnicoId: string) => Promise<void>) => IdentityResolver;
 }
+
+// Parte 11: las horas llegan en la Parte 12, así que de momento nada las tiene y los catálogos se pueden
+// desactivar y los presupuestos borrar. La Parte 12 sustituye esto por la consulta real.
+const NO_HOURS_YET: HoursUsage = { hasHours: () => Promise.resolve(false) };
 
 // Si la base no responde, una petición falla pronto en lugar de quedarse esperando.
 const CONNECTION_TIMEOUT_MS = 10_000;
@@ -60,6 +71,8 @@ export function createPersistence(config: PersistenceConfig): Persistence {
       audit: new InMemoryAuditLog(),
       periods: new InMemoryPeriodRepository(auditChanges),
       auditChanges,
+      catalog: new InMemoryCatalogRepository(auditChanges),
+      hoursUsage: NO_HOURS_YET,
       identities: (onProvisioned) =>
         new InMemoryIdentityResolver(onProvisioned === undefined ? {} : { onProvisioned }),
     };
@@ -71,6 +84,8 @@ export function createPersistence(config: PersistenceConfig): Persistence {
     audit: new PostgresAuditLog(app),
     periods: new PostgresPeriodRepository(app),
     auditChanges: new PostgresAuditChanges(app),
+    catalog: new PostgresCatalogRepository(app),
+    hoursUsage: NO_HOURS_YET,
     identities: (onProvisioned) => {
       if (onProvisioned !== undefined) {
         throw new Error("El servidor no está configurado: LOCAL_DEMO_DATA.");
