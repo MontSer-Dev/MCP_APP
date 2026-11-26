@@ -14,6 +14,8 @@
 | `privacidad/politica-retencion.md` | Plazos de conservación y borrado | Parte 2 y Parte 10 |
 | `privacidad/evaluacion-eipd.md` | Cribado inicial de la evaluación de impacto | Parte 2 y Parte 10 |
 | `privacidad/telemetria.md` | Herramientas que envían datos de uso y cómo se desactiva cada una | Parte 0 (T11); se revisa en la Parte 10 |
+| `privacidad/catalogos-parte-11.md` | BORRADOR de valoración de datos personales y confidenciales en clientes, subclientes, proyectos, bloques, presupuestos y textos libres; controles y decisiones pendientes del responsable | Parte 11 |
+| `importacion-catalogos.md` | Procedimiento para Administración: importar una sola vez los catálogos desde el Excel (en seco, informe y aplicar con la huella) | Parte 11 |
 | `amenazas.md` | Modelo de amenazas: STRIDE, OWASP LLM y ampliaciones V3/V4, cada amenaza con parte y prueba de abuso; matriz de finalidad y sensibilidad | Parte 2; se revisa en cada parte |
 | `arquitectura.md` | Componentes, límites de confianza, flujos de datos, capas, función de autorización y modelo de datos (Etapas 1 a 4) | Parte 2 |
 | `auditoria-mcp-use.md` | Comportamiento verificado de mcp-use 2.12.3 (H1–H9, AUTH-003, MCP-001, MCP-004), riesgos y mitigaciones por parte | Parte 1; se repite al actualizar mcp-use |

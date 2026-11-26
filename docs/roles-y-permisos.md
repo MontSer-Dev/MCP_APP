@@ -2,6 +2,8 @@
 
 Parte 10. Responde al criterio de aceptación del plan: «Puedes explicar qué ve exactamente cada rol y por qué.»
 
+**Actualizado en la Parte 11** (catálogos y presupuestos): todos los roles ven la lista básica de presupuestos, solo Administración los gestiona, y hay cuatro herramientas nuevas (ver [Catálogos y presupuestos](#catálogos-y-presupuestos-parte-11)).
+
 **Cómo leer este documento.** Cada afirmación sobre el código cita el fichero o la prueba que la fija. Lo que todavía no existe está en la sección [Todavía no existe](#todavía-no-existe), no en las tablas de cada rol.
 
 **Sin datos reales.** Los ejemplos usan datos sintéticos (el alias `TEC-0001`). En el chat solo circula el alias, nunca el nombre, el `tecnico_id`, el `subject` ni los tokens (CLAUDE.md, D5).
@@ -25,7 +27,9 @@ Las columnas «Ámbito» son los valores que devuelve `authorize` (`Scope`): `pr
 | Ver tareas y horas, y pedir informes | Sí, ámbito `propio` | Deniega |
 | Crear, corregir, borrar (lógico) y cronómetros | Sí, ámbito `propio`, solo con el mes abierto | Deniega |
 | Catálogos (clientes, subclientes, proyectos, bloques) | Sí | Sí (`sin_propietario`) |
-| Detalle por técnico, presupuestos, cerrar o reabrir mes, usuarios | Deniega | Deniega |
+| Presupuestos: ver la lista básica | Sí (`sin_propietario`) | Sí (`sin_propietario`) |
+| Presupuestos: gestionar | Deniega | Deniega |
+| Detalle por técnico, cerrar o reabrir mes, usuarios | Deniega | Deniega |
 
 **Por qué (D8).** Las horas de una persona son suyas: solo el propio técnico las crea y las corrige, porque son la base de la facturación a clientes y deben poder atribuirse a quien las hizo. Nadie más escribe sobre ellas, ni siquiera un responsable.
 
@@ -38,7 +42,9 @@ Las columnas «Ámbito» son los valores que devuelve `authorize` (`Scope`): `pr
 | Ver tareas y horas, y pedir informes | Sí, `propio` | Sí, ámbito `equipo`, solo en las fechas en que el técnico estuvo a su cargo | Deniega |
 | Crear, corregir, borrar y cronómetros | Deniega | Deniega | Deniega |
 | Catálogos | Sí | Sí | Sí |
-| Detalle por técnico, presupuestos, cerrar o reabrir mes, usuarios | Deniega | Deniega | Deniega |
+| Presupuestos: ver la lista básica | Sí | Sí | Sí |
+| Presupuestos: gestionar | Deniega | Deniega | Deniega |
+| Detalle por técnico, cerrar o reabrir mes, usuarios | Deniega | Deniega | Deniega |
 
 **Por qué (D2, D8).** El responsable necesita ver cómo va su equipo, pero solo mientras lo tuvo a su cargo: si un técnico cambia de equipo, el nuevo responsable no ve el pasado ni el anterior ve el futuro. Y es solo lectura, porque las horas las corrige quien las hizo.
 
@@ -56,7 +62,7 @@ Las columnas «Ámbito» son los valores que devuelve `authorize` (`Scope`): `pr
 | Ver tareas y horas, y pedir informes | Sí, ámbito `todos` |
 | Crear, corregir, borrar y cronómetros | Deniega (solo lectura sobre tareas y horas) |
 | Cerrar y reabrir mes | Sí, `sin_propietario`, con auditoría |
-| Presupuestos: ver y gestionar | Sí |
+| Presupuestos: ver (lista básica) y gestionar | Sí (gestionar es solo suyo) |
 | Catálogos | Sí |
 | Usuarios, roles y asociaciones | La función lo permite (`gestionar_usuarios`), pero no hay herramienta MCP ni interfaz todavía (D15; ver «Todavía no existe») |
 | Detalle por técnico de Dirección | Deniega (no es de su rol) |
@@ -72,7 +78,7 @@ Las columnas «Ámbito» son los valores que devuelve `authorize` (`Scope`): `pr
 | Ver tareas y horas, y pedir informes | Solo resúmenes (ámbito `resumen`), sin indicar motivo |
 | Detalle por técnico | Sí, ámbito `detalle_con_motivo`, solo indicando un motivo; la consulta queda auditada con el motivo |
 | Crear, corregir, borrar y cronómetros | Deniega |
-| Presupuestos: ver | Sí. Gestionarlos, no |
+| Presupuestos: ver la lista básica | Sí. Gestionarlos, no |
 | Catálogos | Sí |
 | Cerrar o reabrir mes, usuarios | Deniega |
 
@@ -85,11 +91,43 @@ Las columnas «Ámbito» son los valores que devuelve `authorize` (`Scope`): `pr
 - Pruebas: `test/domain/detail-access.test.ts` (con motivo hay detalle y queda auditado; sin motivo, motivo vacío o de más de 500 caracteres, no; los demás roles no pueden; la entrada auditada no lleva tokens ni `subject`) y el bloque «detalle por técnico de Dirección (D2)» de `test/security/permission-matrix.test.ts`.
 - A Dirección solo le llega el alias (`TEC-0001`), nunca nombres ni `tecnico_id` (CLAUDE.md, D1).
 
+## Catálogos y presupuestos (Parte 11)
+
+Decisiones del responsable para esta parte (`odd/tasks/parte-11-catalogos-importacion.md`, S8 y L2): **todos los roles ven la lista básica de presupuestos** (número, cliente, proyecto y estado) para poder elegirlos; **solo Administración los modifica**. Antes de esta parte solo los veían Administración y Dirección. Los demás catálogos (clientes, subclientes, proyectos y bloques) los gestiona cualquier rol conocido, **solo desde la App**, nunca desde el modelo.
+
+| Acción de `authorize` | Quién | Dónde se fija |
+| --------------------- | ----- | ------------- |
+| `presupuesto_ver` | Los cuatro roles, ámbito `sin_propietario`. Un rol nulo, no | `scopeFor` en `src/security/authorization.ts`; `test/security/permission-matrix.test.ts` (`sameForAll("presupuesto_ver", …, "sin_propietario")`) |
+| `presupuesto_gestionar` | Solo Administración | `scopeFor` y `onlyRoles` en `src/security/authorization.ts`; misma prueba |
+| `catalogo` | Los cuatro roles, ámbito `sin_propietario`. Un rol nulo, no | `scopeFor` en `src/security/authorization.ts`; misma prueba |
+
+**Un rol nulo no puede nada.** Un token sin rol conocido (o con dos) da rol `null` y `authorize` deniega: no busca clientes, no lista presupuestos, no gestiona nada. Lo fijan `test/mcp/search-clients.test.ts` («un rol nulo se deniega»), `test/mcp/list-budgets.test.ts`, `test/mcp/manage-catalog.test.ts` («un token sin rol (rol nulo) no puede nada»), `test/domain/catalog/catalog-service.test.ts` («un rol nulo se deniega en todo, sin tocar datos ni auditoría») y `test/server-composition.test.ts` («un token sin rol no puede nada de catálogos ni de presupuestos»).
+
+### Herramientas nuevas
+
+| Herramienta | Quién la ve | Quién puede usarla | Qué hace | Dónde se fija |
+| ----------- | ----------- | ------------------ | -------- | ------------- |
+| `buscar_clientes` | Modelo y App | Los cuatro roles | Busca clientes **activos** por parte del nombre (sin mayúsculas ni acentos) y devuelve ninguna, una o varias coincidencias. No hay forma de pedir inactivos | `src/mcp/tools/search-clients.ts`; `test/mcp/search-clients.test.ts` |
+| `listar_presupuestos` | Modelo y App | Los cuatro roles ven la lista básica; pedir inactivos (`incluir_inactivos`) solo Administración (`no_autorizado` para los demás) | Presupuestos de un cliente o de un proyecto, con número, estado y si están activos | `src/mcp/tools/list-budgets.ts` y `listBudgets` en `src/domain/catalog/budget-service.ts`; `test/mcp/list-budgets.test.ts` |
+| `gestionar_catalogo` | Solo App (`visibility: ["app"]`) | Los cuatro roles | Crear, editar, desactivar y reactivar clientes, subclientes, proyectos y bloques; avisa de duplicados. **No hay operación de borrar** | `src/mcp/tools/manage-catalog.ts`; `test/mcp/manage-catalog.test.ts` («el rol %s gestiona catálogos», «es solo App») |
+| `gestionar_presupuestos` | Solo App (`visibility: ["app"]`) | **Solo Administración** | Crear, editar, desactivar, reactivar y borrar (borrado lógico) presupuestos | `src/mcp/tools/manage-budgets.ts`; `test/mcp/manage-budgets.test.ts` (bloque «quien no es Administración no puede nada»); con el servidor real, `test/server-composition.test.ts` («solo Administración gestiona presupuestos; los demás ven la lista básica») |
+
+**«Solo App» es una promesa del host, no un control.** `visibility: ["app"]` hace que el host no ofrezca la herramienta al modelo, pero el servidor no puede saber quién llama (H2; `docs/arquitectura.md`, F3). Por eso las dos herramientas de gestión pasan por la misma autorización y la misma validación aunque las llame el modelo: el único control es `authorize`, dentro de los servicios (`src/domain/catalog/catalog-service.ts` y `budget-service.ts`). Ninguna herramienta comprueba permisos por su cuenta. Las dos de gestión piden el ámbito `tareas:escribir` y cuentan para el límite de escrituras por persona (`WRITE_TOOLS` en `src/http/rate-limit.ts`; `test/http/rate-limit.test.ts`); `buscar_clientes` y `listar_presupuestos` piden `tareas:leer`.
+
+**Límite conocido.** El campo `confirmar_duplicado` de `gestionar_catalogo` lo debería mandar solo la interfaz de confianza (el widget). Como la herramienta es la misma para quien llame, un modelo que consiguiera llamarla podría mandarlo; el contrato solo exige que sea el booleano `true` (`test/mcp/manage-catalog.test.ts`: «solo vale como booleano estricto»). El daño posible es crear un nombre parecido a otro existente, algo que cualquier rol conocido ya puede hacer; no abre ningún permiso. Cerrarlo del todo queda para la parte del widget «Catálogos».
+
+**Qué se devuelve al modelo.** Solo campos del catálogo (identificador, nombre, estado, activo). Nunca nombres de técnicos, `tecnico_id`, `subject` ni tokens: los catálogos no tienen esos datos y cada herramienta tiene una prueba («la salida no lleva identificadores de técnicos ni del llamante»). Los nombres y números van como cadena JSON con un aviso de que son datos escritos por usuarios (`src/mcp/untrusted-text.ts`).
+
+### Lo que no cambia
+
+- Los catálogos y presupuestos no tienen propietario (`sin_propietario`): no cambian lo que cada rol ve de tareas y horas.
+- Cada cambio de catálogo y de presupuesto deja una fila en `app.audit_changes` con valor anterior y nuevo, en la misma transacción (ver `docs/arquitectura.md`).
+
 ## «Mis tareas» frente a los ámbitos amplios
 
 Las herramientas que existen hoy (`crear_tarea`, `listar_tareas`, `editar_tarea`, `completar_tarea`, `borrar_tarea`) son **«mis tareas»**. El servicio de tareas (`src/domain/task-service.ts`) siempre pregunta con `relation: "propio"` y siempre busca con `ownerId = actor.id`. Aunque la función devolviera un ámbito más amplio (`equipo`, `todos`, `resumen`), esas herramientas no lo usan. Lo fija `test/domain/task-month-audit.test.ts` («estas herramientas son "mis tareas": el ámbito amplio de la función no se usa»).
 
-Consecuencia práctica: hoy un responsable, Administración o Dirección que llama a estas herramientas no ve ni cambia nada ajeno. Los ámbitos amplios llegarán con las herramientas de equipo (Parte 11) y de horas (Parte 12); ver «Todavía no existe».
+Consecuencia práctica: hoy un responsable, Administración o Dirección que llama a estas herramientas no ve ni cambia nada ajeno. Los ámbitos amplios llegarán con las herramientas de equipo y de horas (Parte 12 según el plan; la Parte 11 no las entregó); ver «Todavía no existe».
 
 Los roles distintos del técnico (y un token sin rol) reciben `no_autorizado` en las cuatro escrituras, y la tarea no cambia. Lo fija `test/mcp/write-abuse.test.ts` («los roles distintos del técnico no escriben por ninguna herramienta») y `test/domain/task-month-audit.test.ts` («los roles distintos del técnico no escriben tareas por ninguna operación», «sin rol tampoco se lee nada»).
 
@@ -122,11 +160,13 @@ Para que nadie dé por hecho algo que no está:
 
 | Pendiente | Parte | Situación hoy |
 | --------- | ----- | ------------- |
-| Herramientas de equipo («Mi equipo») y widget | 11 | La consulta por conjunto visible existe en el repositorio y está probada, pero ninguna herramienta MCP ni widget la usa. Un responsable no puede ver a su equipo desde la aplicación |
+| Herramientas de equipo («Mi equipo») y widget | 12 según el plan (`mi_equipo`) | La Parte 11 **no** las entregó (su alcance fue catálogos, presupuestos e importación). La consulta por conjunto visible existe en el repositorio y está probada, pero ninguna herramienta MCP ni widget la usa. Un responsable no puede ver a su equipo desde la aplicación |
 | Herramientas de horas, cronómetros e informes | 12 | No hay horas ni cronómetros. El cierre de mes solo afecta a tareas. Los informes con ámbito por rol no existen |
 | Interfaz administrativa fuera del chat (usuarios, roles, asociaciones, cierre y reapertura de mes) | por decidir | `TeamRepository` (`src/domain/team.ts`) y `PeriodService` (`src/domain/period-service.ts`) existen y están probados, pero nada los llama desde fuera de las pruebas, salvo que `index.ts` usa `periodService.isOpenFor` para saber si un mes está abierto. Hoy no hay forma de cerrar un mes ni de dar de alta una asociación desde la aplicación |
-| Consulta de detalle de Dirección | 11 o 12 | `requestDetail` (`src/domain/detail-access.ts`) existe y está probada, pero no hay herramienta que la use |
-| Presupuestos | por decidir | La función ya decide quién los ve y quién los gestiona; no hay herramienta ni datos de presupuestos |
+| Consulta de detalle de Dirección | 12 o posterior (la Parte 11 no la entregó) | `requestDetail` (`src/domain/detail-access.ts`) existe y está probada, pero no hay herramienta que la use |
+| Widget «Catálogos» | por decidir (propia parte o PR; decisión S8b de la Parte 11) | Las herramientas `gestionar_catalogo` y `gestionar_presupuestos` existen, pero son «solo App» y no hay widget que las llame: hoy nadie puede gestionar catálogos ni presupuestos desde la interfaz. Tampoco hay herramienta de lectura de subclientes, proyectos ni bloques |
+| Horas y su efecto sobre catálogos y presupuestos | 12 | «Lo que tiene horas no se borra, se desactiva» está probado con un simulador de horas (`HoursUsage`). El servidor real **siempre responde «sin horas»** (`NO_HOURS_YET` en `src/persistence/create-persistence.ts`) hasta que la Parte 12 lo sustituya, así que hoy un presupuesto se puede borrar aunque debiera tener horas. Las tareas aún no llevan proyecto, así que «proyecto cerrado sin tareas nuevas» solo está probado como regla de dominio (S8d) |
+| Importación de catálogos contra la base real | 11 (cierre) | El comando existe y está probado con ficheros sintéticos; ver `docs/importacion-catalogos.md` y la matriz de requisitos (XLS-001) para lo que sigue sin comprobar |
 | Pruebas con un Keycloak real | 10 (cierre) | Comprobado en el Keycloak de desarrollo (2026-11-26); pendientes el contenido del token, la retirada de un rol y los realms de producción local y de pruebas (ver arriba) |
 | Alias en el widget y nombre visible en el Excel | 11 a 13 | Fuera de esta parte |
 | Plazo de conservación de `app.audit_changes` y obligaciones del RGPD | 10 | Borradores en `docs/privacidad/rgpd-parte-10.md`, sin responsable ni fecha asignados |

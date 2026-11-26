@@ -253,6 +253,38 @@ erDiagram
 - el servicio de identidad tiene su propio rol;
 - Keycloak usa su propia base de datos y su propio rol.
 
+## Catálogos e importación (Parte 11)
+
+Esta sección describe lo que **existe y está probado** al cerrar la Parte 11. Cada afirmación cita el fichero o la prueba que la fija.
+
+**Entidades.** Cliente (nombre único), subcliente (de un cliente que no cambia nunca), proyecto (abierto o cerrado, cliente opcional), bloque (departamento + nombre) y presupuesto (número único, cliente obligatorio, proyecto opcional del mismo cliente; un proyecto puede tener varios). Definidas en `src/domain/catalog/entities.ts`; reglas puras en `src/domain/catalog/rules.ts` (`test/domain/catalog/entities-rules.test.ts`). El dominio no importa nada de mcp-use.
+
+**Nombre normalizado.** `normalizeName` (`src/domain/normalize.ts`) quita mayúsculas, acentos, espacios sobrantes y caracteres invisibles (ancho cero, BOM, controles de dirección). Se calcula siempre en el dominio, se guarda en una columna (`normalized_name`, sin extensiones de PostgreSQL) y **solo sirve para buscar y comparar**: lo que se muestra es el nombre original. Prueba: `test/domain/normalize.test.ts`.
+
+**Aviso de duplicado con confirmación.** Un nombre exacto repetido en su ámbito se rechaza; uno que solo es «parecido» (misma forma normalizada, por ejemplo «ESPAÑA» y «espana», o un nombre con un carácter invisible) no se crea: el servicio devuelve `posible_duplicado` con los parecidos, y solo se crea si se repite con `confirmDuplicate: true` (`src/domain/catalog/catalog-service.ts`; `test/domain/catalog/catalog-service.test.ts`, bloque «duplicados»). En la base, el nombre exacto es único (restricciones `UNIQUE`) y la forma normalizada **no** lo es: lo decide el servicio, no la base (`test/persistence/catalog-schema.integration.test.ts`, «la forma normalizada NO es única a nivel de base de datos»). Aviso y confirmación son dos llamadas, no una transacción; lo atómico es la unicidad exacta.
+
+**Desactivar en lugar de borrar (D12).** Los catálogos no tienen operación de borrado: solo desactivar y reactivar. Lo desactivado deja de ofrecerse (`buscar_clientes` solo devuelve activos) pero se sigue leyendo por identificador, para que los informes antiguos lo muestren (`test/domain/catalog/catalog-service.test.ts`, bloque «desactivar en lugar de borrar»). Desactivar un cliente no desactiva en cascada sus subclientes, proyectos ni presupuestos. Cerrar un proyecto tampoco borra nada.
+
+**Presupuestos con borrado lógico (D10).** «Borrar» un presupuesto marca `deleted_at`; la fila no se elimina. Motivos: el rol de la aplicación no tiene `DELETE` en ninguna tabla (migraciones 004 y 005) y concedérselo debilitaría esa defensa; además el borrado lógico conserva el historial para la auditoría y para las horas de la Parte 12. El número de un presupuesto borrado se puede volver a usar (índice único parcial). Decisión aprobada por el responsable (L7). Pruebas: `test/persistence/postgres-catalog-repository.integration.test.ts` («un presupuesto borrado desaparece de las lecturas y su número se puede volver a usar») y `test/persistence/catalog-schema.integration.test.ts` («la aplicación NO puede borrar de ninguna de las cinco tablas (42501)»).
+
+**Cambio y auditoría, una sola transacción.** Cada escritura del repositorio recibe el evento de auditoría y guarda el cambio y su fila en `app.audit_changes` a la vez; si falla uno, no queda ninguno (`src/domain/catalog/catalog-repository.ts`; `src/persistence/postgres-catalog-repository.ts` con `inTransaction`). Lo fija el contrato `test/persistence/catalog-repository-contract.ts` (bloque «cada cambio y su auditoría son una sola operación»), que se ejecuta en memoria y en PostgreSQL de pruebas.
+
+**Tablas nuevas (migración 009, `migrations/app/009-catalogs-and-budgets.sql`).**
+
+| Tabla | Contenido | Restricciones que impone la base |
+| ----- | --------- | -------------------------------- |
+| `app.clients` | Nombre, forma normalizada, activo | Nombre exacto único |
+| `app.subclients` | De un cliente | Nombre único dentro del cliente; disparador que impide cambiar el cliente |
+| `app.projects` | Abierto o cerrado; cliente opcional | Nombre exacto único; `UNIQUE (id, client_id)` para vincular presupuestos |
+| `app.blocks` | Departamento y nombre | Nombre único dentro del departamento |
+| `app.budgets` | Número, cliente, proyecto opcional, estado, `deleted_at` | Número normalizado único entre los no borrados; clave ajena `(project_id, client_id)` que obliga a que presupuesto y proyecto sean del mismo cliente (un proyecto sin cliente no se puede vincular) |
+
+La migración también amplía los `CHECK` de `app.audit_changes` con las acciones `crear`, `editar`, `desactivar` y `reactivar` y los recursos `cliente`, `subcliente`, `proyecto`, `bloque` y `presupuesto`. No toca datos existentes. Pruebas: `test/persistence/catalog-schema.integration.test.ts`. El rol de la aplicación solo tiene `INSERT`, `SELECT` y `UPDATE` en las cinco tablas.
+
+**Importación fuera del servidor.** No hay ruta HTTP ni herramienta MCP que reciba ficheros: la carga del Excel actual es un comando local (`src/import/main.ts`, `npm run importar:catalogos`), o el servicio `importar` del perfil `operaciones` de `deploy/docker-compose.yml`, con el rol de la aplicación, usuario sin privilegios, sistema de ficheros de solo lectura, sin capacidades y la carpeta del fichero montada en solo lectura (`test/deploy/importacion.test.ts`). El núcleo (`src/import/plan.ts`, `cell.ts`, `report.ts`) no usa biblioteca ni base de datos; el lector (`src/import/read-workbook.ts`) usa `read-excel-file` 9.3.15 con tope de 5 MB, solo `.xlsx` con cabecera `PK`, y topes de filas y columnas. Ejecuta en seco por defecto; solo aplica con la huella SHA-256 del fichero revisado, de forma idempotente y con un actor de sistema fijo con rol `administracion` que queda en la auditoría (`src/import/apply.ts`). Procedimiento para la persona responsable: `docs/importacion-catalogos.md`. Amenazas y controles: `docs/amenazas.md`, AM-30 a AM-37.
+
+**Todavía no comprobado.** La ejecución real del comando contra PostgreSQL, el servicio `importar` de Docker (el perfil `operaciones` no se ha levantado) y un Excel real de Administración; ver la matriz de requisitos (XLS-001). Las horas no existen: el puerto `HoursUsage` lo simula la prueba y el servidor real siempre responde «sin horas» hasta la Parte 12 (`src/persistence/create-persistence.ts`).
+
 ## Lo que la Parte 1 cambia en este diseño
 
 | Hallazgo de la Parte 1 | Consecuencia en la arquitectura |
