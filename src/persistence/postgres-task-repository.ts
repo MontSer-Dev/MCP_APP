@@ -242,6 +242,17 @@ export class PostgresTaskRepository implements TaskRepository {
     return row === undefined ? null : toTask(row);
   }
 
+  async findByIds(ids: readonly string[]): Promise<readonly Task[]> {
+    if (ids.length === 0) return [];
+    const { rows } = await this.#pool.query<TaskRow>(
+      `SELECT id, owner_id, title, description, priority, status, due_date::text AS due_date,
+  created_at, updated_at, deleted_at, client_id, subclient_id, budget_id, project_id, block_id
+       FROM app.tasks WHERE id = ANY($1::uuid[]) ORDER BY created_at, id`,
+      [[...new Set(ids)]],
+    );
+    return rows.map(toTask);
+  }
+
   async countActiveByOwner(ownerId: string): Promise<number> {
     const { rows } = await this.#pool.query<{ count: number }>(
       "SELECT count(*)::int AS count FROM app.tasks WHERE owner_id = $1 AND deleted_at IS NULL",
