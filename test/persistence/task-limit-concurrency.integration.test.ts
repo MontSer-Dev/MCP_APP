@@ -6,9 +6,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { type Task } from "../../src/domain/task.ts";
 import { type TaskRepository } from "../../src/domain/task-repository.ts";
 import { createTaskService } from "../../src/domain/task-service.ts";
+import { InMemoryAuditChanges } from "../../src/persistence/in-memory-audit-changes.ts";
 import { runMigrations } from "../../src/persistence/migrations.ts";
 import { PostgresTaskRepository } from "../../src/persistence/postgres-task-repository.ts";
-import { ownerOnlyPolicy } from "../../src/security/authorization.ts";
+import { authorize } from "../../src/security/authorization.ts";
 import { appPool, migratorPool } from "./test-database.ts";
 
 const MIGRATIONS = fileURLToPath(new URL("../../migrations/app", import.meta.url));
@@ -78,13 +79,15 @@ describe("C12: el límite de 500 tareas con altas simultáneas", () => {
       Array.from({ length: SIMULTANEAS }, () => app.query("SELECT pg_sleep(0.02)")),
     );
     const service = createTaskService({
-      authorizer: ownerOnlyPolicy,
+      authorize,
+      isMonthOpen: () => Promise.resolve(true),
+      auditChanges: new InMemoryAuditChanges(),
       repository: conLatenciaTrasContar(new PostgresTaskRepository(app)),
     });
 
     const resultados = await Promise.allSettled(
       Array.from({ length: SIMULTANEAS }, (_, i) =>
-        service.createTask(CARLA, { title: `Simultánea ${String(i)}` }),
+        service.createTask({ id: CARLA, role: "tecnico" }, { title: `Simultánea ${String(i)}` }),
       ),
     );
 

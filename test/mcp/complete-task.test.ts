@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { TaskService } from "../../src/domain/task-service.ts";
 import { completarTareaSalida, errorHerramienta } from "../../src/mcp/contracts.ts";
 import { registerCompleteTask } from "../../src/mcp/tools/complete-task.ts";
-import { ANA, llamar, montar, nuevoServicio, OTRO, texto } from "./tool-harness.ts";
+import { ANA, llamar, montar, nuevoServicio, OTRO, tecnico, texto } from "./tool-harness.ts";
 
 const INEXISTENTE = "3f8b5a2e-6c1d-4e9a-8b7f-2d4c6e8a0b1c";
 
@@ -14,7 +14,7 @@ function completar(service: TaskService, args: Record<string, unknown>) {
 
 async function conTarea() {
   const service = nuevoServicio();
-  const tarea = await service.createTask(ANA, { title: "Comprar pan" });
+  const tarea = await service.createTask(tecnico(ANA), { title: "Comprar pan" });
   return { service, id: tarea.id };
 }
 
@@ -25,18 +25,18 @@ describe("prueba 2: completar_tarea cambia el estado en ambos sentidos", () => {
     const resultado = await completar(service, { id, estado: "completada" });
 
     expect(completarTareaSalida.parse(resultado.structuredContent).tarea.estado).toBe("completada");
-    expect((await service.getTask(ANA, id)).status).toBe("completada");
+    expect((await service.getTask(tecnico(ANA), id)).status).toBe("completada");
     expect(texto(resultado)).toContain("Tarea completada:");
   });
 
   it("de completada a pendiente, y queda guardado", async () => {
     const { service, id } = await conTarea();
-    await service.setStatus(ANA, id, "completada");
+    await service.setStatus(tecnico(ANA), id, "completada");
 
     const resultado = await completar(service, { id, estado: "pendiente" });
 
     expect(completarTareaSalida.parse(resultado.structuredContent).tarea.estado).toBe("pendiente");
-    expect((await service.getTask(ANA, id)).status).toBe("pendiente");
+    expect((await service.getTask(tecnico(ANA), id)).status).toBe("pendiente");
     expect(texto(resultado)).toContain("Tarea marcada como pendiente:");
   });
 
@@ -47,7 +47,7 @@ describe("prueba 2: completar_tarea cambia el estado en ambos sentidos", () => {
     const segunda = await completar(service, { id, estado: "completada" });
 
     expect(segunda.isError).toBeUndefined();
-    expect((await service.getTask(ANA, id)).status).toBe("completada");
+    expect((await service.getTask(tecnico(ANA), id)).status).toBe("completada");
   });
 });
 
@@ -74,7 +74,7 @@ describe("prueba 2: errores controlados", () => {
     const resultado = await completar(service, { id, ...cambios });
 
     expect(resultado.isError).toBe(true);
-    const tarea = await service.getTask(ANA, id);
+    const tarea = await service.getTask(tecnico(ANA), id);
     expect(tarea.status).toBe("pendiente");
     expect(tarea.title).toBe("Comprar pan");
   });
@@ -85,11 +85,11 @@ describe("prueba 2: errores controlados", () => {
 describe("prueba 2: completar_tarea solo sobre tareas propias", () => {
   it("la tarea de otro propietario responde no_encontrada y no cambia", async () => {
     const service = nuevoServicio();
-    const ajena = await service.createTask(OTRO, { title: "Tarea ajena" });
+    const ajena = await service.createTask(tecnico(OTRO), { title: "Tarea ajena" });
 
     const resultado = await completar(service, { id: ajena.id, estado: "completada" });
 
     expect(errorHerramienta.parse(resultado.structuredContent).codigo).toBe("no_encontrada");
-    expect((await service.getTask(OTRO, ajena.id)).status).toBe("pendiente");
+    expect((await service.getTask(tecnico(OTRO), ajena.id)).status).toBe("pendiente");
   });
 });

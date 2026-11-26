@@ -5,14 +5,14 @@ import { describe, expect, it } from "vitest";
 import type { TaskService } from "../../src/domain/task-service.ts";
 import { crearTareaSalida, errorHerramienta } from "../../src/mcp/contracts.ts";
 import { registerCreateTask } from "../../src/mcp/tools/create-task.ts";
-import { ANA, llamar, montar, nuevoServicio, texto } from "./tool-harness.ts";
+import { ANA, llamar, montar, nuevoServicio, tecnico, texto } from "./tool-harness.ts";
 
 function crear(service: TaskService, args: Record<string, unknown>) {
   return llamar(montar(service, [registerCreateTask]), "crear_tarea", args);
 }
 
 async function totalDe(service: TaskService): Promise<number> {
-  return (await service.listTasks(ANA, {})).total;
+  return (await service.listTasks(tecnico(ANA), {})).total;
 }
 
 describe("prueba 1: crear_tarea crea una tarea válida", () => {
@@ -43,7 +43,7 @@ describe("prueba 1: crear_tarea crea una tarea válida", () => {
     const resultado = await crear(service, { titulo: "Comprar pan" });
 
     const { tarea } = crearTareaSalida.parse(resultado.structuredContent);
-    const guardada = await service.getTask(ANA, tarea.id);
+    const guardada = await service.getTask(tecnico(ANA), tarea.id);
     expect(guardada.title).toBe("Comprar pan");
     expect(guardada.ownerId).toBe(ANA);
   });
@@ -86,7 +86,8 @@ describe("prueba 1: errores controlados ante datos inválidos", () => {
 
   it("al llegar a 500 tareas responde limite_alcanzado con un mensaje que dice qué pasa", async () => {
     const service = nuevoServicio();
-    for (let i = 1; i <= 500; i++) await service.createTask(ANA, { title: `Tarea ${String(i)}` });
+    for (let i = 1; i <= 500; i++)
+      await service.createTask(tecnico(ANA), { title: `Tarea ${String(i)}` });
 
     const resultado = await crear(service, { titulo: "Una más" });
 

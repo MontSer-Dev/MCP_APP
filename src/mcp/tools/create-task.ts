@@ -30,7 +30,7 @@ export function registerCreateTask(server: TaskServer, deps: TaskToolDeps) {
     },
     audited(deps, "crear", "crear_tarea", async (args: z.infer<typeof crearTareaEntrada>, ctx) => {
       try {
-        const tarea = await deps.taskService.createTask(await deps.currentSubject(ctx), {
+        const tarea = await deps.taskService.createTask(await deps.currentActor(ctx), {
           title: args.titulo,
           ...(args.descripcion === undefined ? {} : { description: args.descripcion }),
           ...(args.prioridad === undefined ? {} : { priority: args.prioridad }),

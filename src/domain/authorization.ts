@@ -40,7 +40,8 @@ export type Scope =
   "propio" | "equipo" | "todos" | "resumen" | "detalle_con_motivo" | "sin_propietario";
 
 export interface AccessRequest {
-  readonly role: Role;
+  // `null` es un token sin rol (o con más de uno): no es un rol conocido y se deniega (S8.2).
+  readonly role: Role | null;
   readonly action: Action;
   readonly relation: Relation;
   // Las acciones de escritura exigen saber que el mes está abierto; si no se indica, se deniega.

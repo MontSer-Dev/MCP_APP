@@ -34,7 +34,7 @@ export function registerCompleteTask(server: TaskServer, deps: TaskToolDeps) {
       async (args: z.infer<typeof completarTareaEntrada>, ctx) => {
         try {
           const tarea = await deps.taskService.setStatus(
-            await deps.currentSubject(ctx),
+            await deps.currentActor(ctx),
             args.id,
             args.estado,
           );

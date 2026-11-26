@@ -6,11 +6,11 @@
 import type { AuditAction, AuditEvent, AuditLog, AuditResult } from "../domain/audit-log.ts";
 import { type InternalLog, writeInternalLog } from "../observability/internal-log.ts";
 import { correlationOf } from "./tool-errors.ts";
-import type { CurrentSubject, ToolAuthContext } from "./tool-scopes.ts";
+import type { CurrentActor, ToolAuthContext } from "./tool-scopes.ts";
 
 export interface AuditDeps {
   readonly audit: AuditLog;
-  readonly currentSubject: CurrentSubject;
+  readonly currentActor: CurrentActor;
   readonly now?: () => Date;
   readonly internalLog?: InternalLog;
 }
@@ -39,7 +39,7 @@ export function audited<A, R extends ToolOutcome>(
       tool,
       args,
       resultado,
-      await subjectOrNull(deps.currentSubject, ctx),
+      await subjectOrNull(deps.currentActor, ctx),
     );
     try {
       await deps.audit.record(evento);
@@ -87,11 +87,11 @@ function classify(code: string | null): AuditResult {
 }
 
 async function subjectOrNull(
-  currentSubject: CurrentSubject,
+  currentActor: CurrentActor,
   ctx: ToolAuthContext,
 ): Promise<string | null> {
   try {
-    return await currentSubject(ctx);
+    return (await currentActor(ctx)).id;
   } catch {
     return null;
   }

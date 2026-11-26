@@ -10,16 +10,16 @@ import { registerListTasks } from "../../src/mcp/tools/list-tasks.ts";
 import { InMemoryAuditLog } from "../../src/persistence/in-memory-audit-log.ts";
 import { createDeletePermits } from "../../src/security/delete-permits.ts";
 import { callModern } from "../characterization/mcp-use/harness.ts";
-import { ANA, nuevoServicio } from "../mcp/tool-harness.ts";
+import { ANA, nuevoServicio, tecnico } from "../mcp/tool-harness.ts";
 import { conToken, servidorProtegido } from "./protected-server.ts";
 
 async function escenario() {
   const taskService = nuevoServicio();
-  const tarea = await taskService.createTask(ANA, { title: "Existente" });
+  const tarea = await taskService.createTask(tecnico(ANA), { title: "Existente" });
   const server = servidorProtegido();
   const deps = {
     taskService,
-    currentSubject: () => Promise.resolve(ANA),
+    currentActor: () => Promise.resolve(tecnico(ANA)),
     audit: new InMemoryAuditLog(),
   };
   registerListTasks(server, deps);
@@ -69,7 +69,7 @@ describe("C4: scopes por herramienta", () => {
 
       expect(JSON.stringify(respuesta.message)).toContain("insufficient_scope");
       expect(respuesta.message).not.toHaveProperty("result.structuredContent");
-      const page = await taskService.listTasks(ANA, {});
+      const page = await taskService.listTasks(tecnico(ANA), {});
       expect(page.tasks).toEqual([tarea]);
     },
   );
@@ -100,7 +100,7 @@ describe("C4: scopes por herramienta", () => {
       conToken("tareas:escribir"),
     );
 
-    expect((await taskService.listTasks(ANA, {})).total).toBe(2);
+    expect((await taskService.listTasks(tecnico(ANA), {})).total).toBe(2);
   });
 
   it("anuncia el scope de cada herramienta en tools/list", async () => {

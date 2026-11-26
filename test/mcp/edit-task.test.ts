@@ -6,7 +6,7 @@ import type { TaskService } from "../../src/domain/task-service.ts";
 import { editarTareaSalida, errorHerramienta } from "../../src/mcp/contracts.ts";
 import { registerEditTask } from "../../src/mcp/tools/edit-task.ts";
 import { callModern } from "../characterization/mcp-use/harness.ts";
-import { ANA, llamar, montar, nuevoServicio, OTRO, texto } from "./tool-harness.ts";
+import { ANA, llamar, montar, nuevoServicio, OTRO, tecnico, texto } from "./tool-harness.ts";
 import { conToken } from "../auth/protected-server.ts";
 
 const INEXISTENTE = "3f8b5a2e-6c1d-4e9a-8b7f-2d4c6e8a0b1c";
@@ -17,7 +17,7 @@ function editar(service: TaskService, args: Record<string, unknown>) {
 
 async function conTarea() {
   const service = nuevoServicio();
-  const tarea = await service.createTask(ANA, {
+  const tarea = await service.createTask(tecnico(ANA), {
     title: "Comprar pan",
     description: "Integral",
     priority: "media",
@@ -56,7 +56,7 @@ describe("C4: editar_tarea cambia los campos editables", () => {
 
     const { tarea } = editarTareaSalida.parse(resultado.structuredContent);
     expect(tarea).toMatchObject({ titulo: "Comprar pan integral", prioridad: "alta" });
-    const guardada = await service.getTask(ANA, id);
+    const guardada = await service.getTask(tecnico(ANA), id);
     expect(guardada.title).toBe("Comprar pan integral");
     expect(guardada.priority).toBe("alta");
     expect(guardada.description).toBe("Integral");
@@ -68,7 +68,7 @@ describe("C4: editar_tarea cambia los campos editables", () => {
 
     await editar(service, { id, descripcion: null, fecha_limite: null });
 
-    const guardada = await service.getTask(ANA, id);
+    const guardada = await service.getTask(tecnico(ANA), id);
     expect(guardada.description).toBeNull();
     expect(guardada.dueDate).toBeNull();
   });
@@ -88,7 +88,7 @@ describe("C4: errores controlados de editar_tarea", () => {
     const resultado = await editar(service, { id, ...cambios });
 
     expect(resultado.isError).toBe(true);
-    const tarea = await service.getTask(ANA, id);
+    const tarea = await service.getTask(tecnico(ANA), id);
     expect(tarea.title).toBe("Comprar pan");
     expect(tarea.status).toBe("pendiente");
     expect(tarea.priority).toBe("media");
@@ -119,7 +119,7 @@ describe("C4: editar_tarea pone valores nuevos", () => {
       descripcion: "De centeno",
       fecha_limite: "2026-12-24",
     });
-    const guardada = await service.getTask(ANA, id);
+    const guardada = await service.getTask(tecnico(ANA), id);
     expect(guardada.description).toBe("De centeno");
     expect(guardada.dueDate).toBe("2026-12-24");
     expect(guardada.title).toBe("Comprar pan");

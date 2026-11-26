@@ -7,16 +7,20 @@ import { createTaskService } from "../../src/domain/task-service.ts";
 import { claimToolName } from "../../src/mcp/tool-registry.ts";
 import { servidorProtegido } from "../auth/protected-server.ts";
 import { registerListTasks } from "../../src/mcp/tools/list-tasks.ts";
+import { InMemoryAuditChanges } from "../../src/persistence/in-memory-audit-changes.ts";
 import { InMemoryTaskRepository } from "../../src/persistence/in-memory-task-repository.ts";
-import { ownerOnlyPolicy } from "../../src/security/authorization.ts";
+import { authorize } from "../../src/security/authorization.ts";
 import { SERVER_INFO } from "../characterization/mcp-use/harness.ts";
 
 const deps = () => ({
   taskService: createTaskService({
-    authorizer: ownerOnlyPolicy,
+    authorize,
+    isMonthOpen: () => Promise.resolve(true),
+    auditChanges: new InMemoryAuditChanges(),
     repository: new InMemoryTaskRepository(),
   }),
-  currentSubject: () => Promise.resolve("0000aaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"),
+  currentActor: () =>
+    Promise.resolve({ id: "0000aaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", role: "tecnico" as const }),
 });
 
 describe("C0: registro de herramientas sin nombres repetidos", () => {

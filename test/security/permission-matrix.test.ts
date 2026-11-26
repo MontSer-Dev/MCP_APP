@@ -178,6 +178,34 @@ describe("denegar por defecto", () => {
     ).toEqual({ allowed: false });
   });
 
+  // Un token sin rol, o con más de uno, llega como `null` (roleFromClaims): ninguna acción se permite, ni la
+  // de ver lo propio ni el catálogo, aunque el mes esté abierto.
+  it.each([
+    "ver",
+    "ver_detalle",
+    "informe",
+    "crear",
+    "corregir",
+    "borrar",
+    "cronometro",
+    "catalogo",
+    "presupuesto_ver",
+    "presupuesto_gestionar",
+    "cerrar_mes",
+    "reabrir_mes",
+    "gestionar_usuarios",
+  ] as const)("deniega «%s» a quien no tiene rol (null)", (action) => {
+    expect(
+      authorize({
+        role: null,
+        action,
+        relation: "propio",
+        monthOpen: true,
+        reason: "motivo de prueba",
+      }),
+    ).toEqual({ allowed: false });
+  });
+
   it("deniega una acción desconocida", () => {
     expect(
       authorize({

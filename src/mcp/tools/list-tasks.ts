@@ -1,8 +1,8 @@
 // Herramienta listar_tareas (Parte 4), visible para el modelo y para la App. Dos canales: un resumen en
 // texto para el modelo y para clientes sin Apps, y datos estructurados con el contrato público.
-// La identidad sale del contexto del servidor (currentSubject), nunca de los argumentos: la entrada es
+// La identidad sale del contexto del servidor (currentActor), nunca de los argumentos: la entrada es
 // un objeto estricto que rechaza cualquier campo desconocido.
-import { type CurrentSubject, SCOPE_READ, type TaskServer } from "../tool-scopes.ts";
+import { type CurrentActor, SCOPE_READ, type TaskServer } from "../tool-scopes.ts";
 import type { TaskService } from "../../domain/task-service.ts";
 import { listarTareasEntrada, listarTareasSalida } from "../contracts.ts";
 import { toListOutput } from "../task-projection.ts";
@@ -28,7 +28,7 @@ export const LIST_VIEW_PERMISSIONS = {} as const;
 
 export interface ListTasksDeps {
   readonly taskService: TaskService;
-  readonly currentSubject: CurrentSubject;
+  readonly currentActor: CurrentActor;
 }
 
 type Salida = ReturnType<typeof toListOutput>;
@@ -73,7 +73,7 @@ export function registerListTasks(server: TaskServer, deps: ListTasksDeps) {
       // Parte 6, C8: como en las herramientas de escritura, un error interno sale genérico y con su
       // referencia; el detalle, solo en el registro interno.
       try {
-        const page = await deps.taskService.listTasks(await deps.currentSubject(ctx), {
+        const page = await deps.taskService.listTasks(await deps.currentActor(ctx), {
           ...(args.estado === undefined ? {} : { status: args.estado }),
           ...(args.prioridad === undefined ? {} : { priority: args.prioridad }),
         });

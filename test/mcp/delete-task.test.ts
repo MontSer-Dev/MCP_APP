@@ -10,7 +10,7 @@ import { borrarTareaSalida, errorHerramienta } from "../../src/mcp/contracts.ts"
 import { registerDeleteTask } from "../../src/mcp/tools/delete-task.ts";
 import { createDeletePermits } from "../../src/security/delete-permits.ts";
 import { callModern } from "../characterization/mcp-use/harness.ts";
-import { AHORA, ANA, llamar, montar, nuevoServicio, OTRO, texto } from "./tool-harness.ts";
+import { AHORA, ANA, llamar, montar, nuevoServicio, OTRO, tecnico, texto } from "./tool-harness.ts";
 
 function escenario() {
   let ahora = AHORA;
@@ -34,7 +34,7 @@ function escenario() {
 
 async function existe(service: TaskService, sujeto: string, id: string): Promise<boolean> {
   try {
-    await service.getTask(sujeto, id);
+    await service.getTask(tecnico(sujeto), id);
     return true;
   } catch (error) {
     if (error instanceof DomainError && error.code === "no_encontrada") return false;
@@ -70,7 +70,7 @@ describe("C5: borrar_tarea es solo para la App", () => {
 describe("C5: primer paso, sin permiso (INT-001)", () => {
   it("devuelve un permiso que caduca en 2 minutos y no borra nada", async () => {
     const { service, servidor } = escenario();
-    const tarea = await service.createTask(ANA, { title: "Comprar pan" });
+    const tarea = await service.createTask(tecnico(ANA), { title: "Comprar pan" });
 
     const resultado = await llamar(servidor, "borrar_tarea", { id: tarea.id });
 
@@ -83,7 +83,7 @@ describe("C5: primer paso, sin permiso (INT-001)", () => {
 
   it("el permiso no aparece en el texto, solo en los datos estructurados", async () => {
     const { service, servidor } = escenario();
-    const tarea = await service.createTask(ANA, { title: "Comprar pan" });
+    const tarea = await service.createTask(tecnico(ANA), { title: "Comprar pan" });
 
     const resultado = await llamar(servidor, "borrar_tarea", { id: tarea.id });
 
@@ -94,7 +94,7 @@ describe("C5: primer paso, sin permiso (INT-001)", () => {
 
   it("una tarea de otro propietario responde no_encontrada y no emite permiso", async () => {
     const { service, servidor } = escenario();
-    const ajena = await service.createTask(OTRO, { title: "Tarea ajena" });
+    const ajena = await service.createTask(tecnico(OTRO), { title: "Tarea ajena" });
 
     const resultado = await llamar(servidor, "borrar_tarea", { id: ajena.id });
 
@@ -104,7 +104,7 @@ describe("C5: primer paso, sin permiso (INT-001)", () => {
 
   it("un booleano «confirmado» no sirve: el contrato lo rechaza y no se borra", async () => {
     const { service, servidor } = escenario();
-    const tarea = await service.createTask(ANA, { title: "Comprar pan" });
+    const tarea = await service.createTask(tecnico(ANA), { title: "Comprar pan" });
 
     const resultado = await llamar(servidor, "borrar_tarea", { id: tarea.id, confirmado: true });
 
@@ -116,7 +116,7 @@ describe("C5: primer paso, sin permiso (INT-001)", () => {
 describe("C5: segundo paso, con permiso (INT-002)", () => {
   it("con el permiso válido borra la tarea", async () => {
     const { service, servidor } = escenario();
-    const tarea = await service.createTask(ANA, { title: "Comprar pan" });
+    const tarea = await service.createTask(tecnico(ANA), { title: "Comprar pan" });
     const confirmacion = await pedirPermiso(servidor, tarea.id);
 
     const resultado = await llamar(servidor, "borrar_tarea", { id: tarea.id, confirmacion });
@@ -131,7 +131,7 @@ describe("C5: segundo paso, con permiso (INT-002)", () => {
 
   it("reutilizar el permiso se deniega", async () => {
     const { service, servidor } = escenario();
-    const tarea = await service.createTask(ANA, { title: "Comprar pan" });
+    const tarea = await service.createTask(tecnico(ANA), { title: "Comprar pan" });
     const confirmacion = await pedirPermiso(servidor, tarea.id);
     await llamar(servidor, "borrar_tarea", { id: tarea.id, confirmacion });
 
@@ -144,8 +144,8 @@ describe("C5: segundo paso, con permiso (INT-002)", () => {
 
   it("el permiso de una tarea no sirve para otra, y la otra no se borra", async () => {
     const { service, servidor } = escenario();
-    const a = await service.createTask(ANA, { title: "Tarea A" });
-    const b = await service.createTask(ANA, { title: "Tarea B" });
+    const a = await service.createTask(tecnico(ANA), { title: "Tarea A" });
+    const b = await service.createTask(tecnico(ANA), { title: "Tarea B" });
     const confirmacion = await pedirPermiso(servidor, a.id);
 
     const resultado = await llamar(servidor, "borrar_tarea", { id: b.id, confirmacion });
@@ -159,7 +159,7 @@ describe("C5: segundo paso, con permiso (INT-002)", () => {
 
   it("el permiso de otro usuario no sirve", async () => {
     const { service, servidorDe } = escenario();
-    const deOtro = await service.createTask(OTRO, { title: "Tarea ajena" });
+    const deOtro = await service.createTask(tecnico(OTRO), { title: "Tarea ajena" });
     const confirmacion = await pedirPermiso(servidorDe(OTRO), deOtro.id);
 
     const resultado = await llamar(servidorDe(ANA), "borrar_tarea", {
@@ -173,7 +173,7 @@ describe("C5: segundo paso, con permiso (INT-002)", () => {
 
   it("un permiso caducado se deniega y la tarea no se borra", async () => {
     const { service, servidor, avanzar } = escenario();
-    const tarea = await service.createTask(ANA, { title: "Comprar pan" });
+    const tarea = await service.createTask(tecnico(ANA), { title: "Comprar pan" });
     const confirmacion = await pedirPermiso(servidor, tarea.id);
     avanzar(120_001);
 
@@ -188,7 +188,7 @@ describe("C5: segundo paso, con permiso (INT-002)", () => {
 
   it("un permiso inventado se deniega", async () => {
     const { service, servidor } = escenario();
-    const tarea = await service.createTask(ANA, { title: "Comprar pan" });
+    const tarea = await service.createTask(tecnico(ANA), { title: "Comprar pan" });
 
     const resultado = await llamar(servidor, "borrar_tarea", {
       id: tarea.id,
@@ -201,7 +201,7 @@ describe("C5: segundo paso, con permiso (INT-002)", () => {
 
   it("dos usos simultáneos del mismo permiso: exactamente uno borra", async () => {
     const { service, servidor } = escenario();
-    const tarea = await service.createTask(ANA, { title: "Comprar pan" });
+    const tarea = await service.createTask(tecnico(ANA), { title: "Comprar pan" });
     const confirmacion = await pedirPermiso(servidor, tarea.id);
 
     const resultados = await Promise.all([

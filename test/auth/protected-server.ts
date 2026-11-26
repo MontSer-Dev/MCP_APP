@@ -22,12 +22,17 @@ export function servidorProtegido() {
   });
 }
 
-/** Cabecera Authorization con un token válido para el subject y los scopes indicados. */
+/**
+ * Cabecera Authorization con un token válido para el subject y los scopes indicados. Por defecto lleva el
+ * rol de realm `tecnico` (Parte 10): sin rol, la función de autorización lo deniega todo.
+ */
 export function conToken(
   scope: string = LEER_Y_ESCRIBIR,
   sub = "sintetico-1",
+  roles: readonly string[] = ["tecnico"],
 ): { authorization: string } {
-  return { authorization: `Bearer ${emisor.firmar(emisor.datos({ scope, sub }))}` };
+  const datos = emisor.datos({ scope, sub, realm_access: { roles } });
+  return { authorization: `Bearer ${emisor.firmar(datos)}` };
 }
 
 /**

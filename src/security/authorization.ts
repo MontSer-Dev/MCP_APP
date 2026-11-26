@@ -89,7 +89,9 @@ function scopeFor(role: Role, action: Action, relation: Relation): Scope | null 
 
 export function authorize(request: AccessRequest): AccessDecision {
   const { role, action, relation } = request;
-  if (!KNOWN_ROLES.has(role) || !KNOWN_RELATIONS.has(relation)) return { allowed: false };
+  if (role === null || !KNOWN_ROLES.has(role) || !KNOWN_RELATIONS.has(relation)) {
+    return { allowed: false };
+  }
   if (WRITE_ACTIONS.has(action) && request.monthOpen !== true) return { allowed: false };
   if (action === "ver_detalle" && (request.reason ?? "").trim() === "") return { allowed: false };
   const scope = scopeFor(role, action, relation);

@@ -36,7 +36,7 @@ export function registerEditTask(server: TaskServer, deps: TaskToolDeps) {
       "editar_tarea",
       async (args: z.infer<typeof editarTareaEntrada>, ctx) => {
         try {
-          const tarea = await deps.taskService.editTask(await deps.currentSubject(ctx), args.id, {
+          const tarea = await deps.taskService.editTask(await deps.currentActor(ctx), args.id, {
             ...(args.titulo === undefined ? {} : { title: args.titulo }),
             ...(args.descripcion === undefined ? {} : { description: args.descripcion }),
             ...(args.prioridad === undefined ? {} : { priority: args.prioridad }),

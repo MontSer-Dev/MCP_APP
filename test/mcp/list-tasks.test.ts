@@ -4,7 +4,11 @@
 import { conToken, servidorProtegido } from "../auth/protected-server.ts";
 import type { TaskServer } from "../../src/mcp/tool-scopes.ts";
 import { describe, expect, it } from "vitest";
-import { createTaskService, type TaskService } from "../../src/domain/task-service.ts";
+import {
+  createTaskService,
+  type TaskActor,
+  type TaskService,
+} from "../../src/domain/task-service.ts";
 import { listarTareasSalida, tareaPublica } from "../../src/mcp/contracts.ts";
 import {
   LIST_VIEW,
@@ -12,20 +16,24 @@ import {
   LIST_VIEW_PERMISSIONS,
   registerListTasks,
 } from "../../src/mcp/tools/list-tasks.ts";
+import { InMemoryAuditChanges } from "../../src/persistence/in-memory-audit-changes.ts";
 import { InMemoryTaskRepository } from "../../src/persistence/in-memory-task-repository.ts";
-import { ownerOnlyPolicy } from "../../src/security/authorization.ts";
+import { authorize } from "../../src/security/authorization.ts";
 import { callModern } from "../characterization/mcp-use/harness.ts";
 
 const ANA = "0000aaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
 const OTRO = "1111aaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
 const AHORA = new Date("2026-11-22T10:00:00.000Z");
+const tecnico = (id: string): TaskActor => ({ id, role: "tecnico" });
 
 // Vista vacía ya «construida»: en las pruebas no se ejecuta la CLI que compila views/ (como en la Parte 1).
 const VISTA_VACIA = { kind: "inline", js: "", css: "" } as const;
 
 function nuevoServicio(): TaskService {
   return createTaskService({
-    authorizer: ownerOnlyPolicy,
+    authorize,
+    isMonthOpen: () => Promise.resolve(true),
+    auditChanges: new InMemoryAuditChanges(),
     repository: new InMemoryTaskRepository(),
     now: () => AHORA,
   });
@@ -34,16 +42,23 @@ function nuevoServicio(): TaskService {
 // Servidor con listar_tareas; la identidad del contexto del servidor es siempre ANA.
 function montar(service: TaskService): TaskServer {
   const server = servidorProtegido();
-  registerListTasks(server, { taskService: service, currentSubject: () => Promise.resolve(ANA) });
+  registerListTasks(server, {
+    taskService: service,
+    currentActor: () => Promise.resolve(tecnico(ANA)),
+  });
   server.__primeViews({ [LIST_VIEW]: VISTA_VACIA });
   return server;
 }
 
 async function escenario() {
   const service = nuevoServicio();
-  await service.createTask(ANA, { title: "Comprar pan", priority: "alta", dueDate: "2026-11-25" });
-  await service.createTask(ANA, { title: "Revisar presupuesto de ejemplo" });
-  await service.createTask(OTRO, { title: "Tarea ajena" });
+  await service.createTask(tecnico(ANA), {
+    title: "Comprar pan",
+    priority: "alta",
+    dueDate: "2026-11-25",
+  });
+  await service.createTask(tecnico(ANA), { title: "Revisar presupuesto de ejemplo" });
+  await service.createTask(tecnico(OTRO), { title: "Tarea ajena" });
   return montar(service);
 }
 
@@ -105,13 +120,16 @@ describe("prueba 1: listar_tareas devuelve resumen y datos del usuario actual", 
   // Aviso R3-estado-filter-untested de la revisión de la PR A: el filtro de estado se traduce aparte.
   async function conUnaCompletada() {
     const service = nuevoServicio();
-    const hecha = await service.createTask(ANA, { title: "Llamar al proveedor ficticio" });
-    await service.setStatus(ANA, hecha.id, "completada");
-    await service.createTask(ANA, { title: "Comprar pan", priority: "alta" });
-    await service.createTask(ANA, { title: "Revisar presupuesto de ejemplo", priority: "alta" });
+    const hecha = await service.createTask(tecnico(ANA), { title: "Llamar al proveedor ficticio" });
+    await service.setStatus(tecnico(ANA), hecha.id, "completada");
+    await service.createTask(tecnico(ANA), { title: "Comprar pan", priority: "alta" });
+    await service.createTask(tecnico(ANA), {
+      title: "Revisar presupuesto de ejemplo",
+      priority: "alta",
+    });
     await service.setStatus(
-      ANA,
-      (await service.createTask(ANA, { title: "Archivar facturas", priority: "alta" })).id,
+      tecnico(ANA),
+      (await service.createTask(tecnico(ANA), { title: "Archivar facturas", priority: "alta" })).id,
       "completada",
     );
     return montar(service);
@@ -177,7 +195,7 @@ describe("C1c: un listado masivo respeta el tope de 100", () => {
   async function conMuchas(cuantas: number) {
     const service = nuevoServicio();
     for (let i = 1; i <= cuantas; i++)
-      await service.createTask(ANA, { title: `Tarea ${String(i)}` });
+      await service.createTask(tecnico(ANA), { title: `Tarea ${String(i)}` });
     return listar(montar(service));
   }
 
@@ -291,7 +309,7 @@ describe("prueba 3: CSP sin dominios externos y sin permisos del sandbox", () =>
 describe("C5b: el resumen presenta los títulos como dato", () => {
   async function resumenCon(titulo: string) {
     const service = nuevoServicio();
-    await service.createTask(ANA, { title: titulo });
+    await service.createTask(tecnico(ANA), { title: titulo });
     const message = await listar(montar(service));
     return message.result?.content.map((parte) => parte.text).join("\n") ?? "";
   }
@@ -335,7 +353,7 @@ describe("C5b: el resumen presenta los títulos como dato", () => {
 describe("C5b: invisibles fuera del plano básico", () => {
   it("escribe una etiqueta Unicode como par sustituto completo", async () => {
     const service = nuevoServicio();
-    await service.createTask(ANA, { title: `hola${String.fromCodePoint(0xe0041)}fin` });
+    await service.createTask(tecnico(ANA), { title: `hola${String.fromCodePoint(0xe0041)}fin` });
     const message = await listar(montar(service));
     const texto = message.result?.content.map((parte) => parte.text).join("\n") ?? "";
 
