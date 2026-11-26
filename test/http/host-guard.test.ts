@@ -19,6 +19,7 @@ async function arrancar(host: string): Promise<number> {
     "lista-tareas": { kind: "inline", js: "", css: "" },
     "mi-trabajo": { kind: "inline", js: "", css: "" },
     "mi-equipo": { kind: "inline", js: "", css: "" },
+    "informe-mensual": { kind: "inline", js: "", css: "" },
   });
   return (await server.listen(0)).port;
 }

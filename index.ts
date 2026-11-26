@@ -14,6 +14,7 @@ import { createPeriodService } from "./src/domain/period-service.js";
 import { createSessionService } from "./src/domain/sessions/session-service.js";
 import { createDetailAccess } from "./src/domain/detail-access.js";
 import { createHoursService } from "./src/domain/hours/hours-service.js";
+import { createReportService } from "./src/domain/monthly-report/report-service.js";
 import { createTaskService } from "./src/domain/task-service.js";
 import { registerBodyLimit } from "./src/http/body-limit.js";
 import { registerResponseHeaders } from "./src/http/cache-headers.js";
@@ -28,7 +29,9 @@ import { registerCompleteTask } from "./src/mcp/tools/complete-task.js";
 import { registerCorrectSession } from "./src/mcp/tools/correct-session.js";
 import { registerCreateTask } from "./src/mcp/tools/create-task.js";
 import { registerDeleteTask } from "./src/mcp/tools/delete-task.js";
+import { registerDownloadReport } from "./src/mcp/tools/download-report.js";
 import { registerEditTask } from "./src/mcp/tools/edit-task.js";
+import { registerGenerateReport } from "./src/mcp/tools/generate-report.js";
 import { registerListBudgets } from "./src/mcp/tools/list-budgets.js";
 import { registerListTasks } from "./src/mcp/tools/list-tasks.js";
 import { registerMyTeam } from "./src/mcp/tools/my-team.js";
@@ -234,6 +237,24 @@ const hoursDeps = { hoursService, taskService, currentActor, audit: persistence.
 export const consultarHoras = registerQueryHours(server, hoursDeps);
 export const miTrabajo = registerMyWork(server, hoursDeps);
 export const miEquipo = registerMyTeam(server, hoursDeps);
+
+// Part 13 (T6): the monthly Excel report. generar_informe (model and App) returns only the confirmation and the
+// totals; descargar_informe (App-only) hands the .xlsx to the widget inside _meta and never stores it. Both need
+// only the read scope, ask the same hours service (same authorization, same split) on every call, and are
+// audited. They also count against the write limits (src/http/rate-limit.ts): sensitive and costly operations.
+const reportService = createReportService({
+  hoursService,
+  catalog: persistence.catalog,
+  displayNames: persistence.displayNames,
+});
+const reportDeps = {
+  reportService,
+  currentActor,
+  audit: persistence.audit,
+  auditChanges: persistence.auditChanges,
+};
+export const generarInforme = registerGenerateReport(server, reportDeps);
+export const descargarInforme = registerDownloadReport(server, reportDeps);
 
 // Part 11 (T7): buscar_clientes and listar_presupuestos are visible to the model and the App (read scope);
 // gestionar_catalogo (any known role) and gestionar_presupuestos (administration only) are App-only writes.

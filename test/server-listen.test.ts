@@ -18,6 +18,7 @@ beforeAll(async () => {
     "lista-tareas": { kind: "inline", js: "", css: "" },
     "mi-trabajo": { kind: "inline", js: "", css: "" },
     "mi-equipo": { kind: "inline", js: "", css: "" },
+    "informe-mensual": { kind: "inline", js: "", css: "" },
   });
 });
 

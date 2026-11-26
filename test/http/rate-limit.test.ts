@@ -30,6 +30,7 @@ async function arrancar(env: Record<string, string>): Promise<TaskServer> {
     "lista-tareas": { kind: "inline", js: "", css: "" },
     "mi-trabajo": { kind: "inline", js: "", css: "" },
     "mi-equipo": { kind: "inline", js: "", css: "" },
+    "informe-mensual": { kind: "inline", js: "", css: "" },
   });
   server = nuevo;
   return nuevo;
@@ -192,6 +193,9 @@ describe("límite de escrituras por persona", () => {
     "parar_tarea",
     "corregir_sesion",
     "anular_sesion",
+    // Parte 13: el informe y su descarga no escriben datos, pero son operaciones sensibles y costosas.
+    "generar_informe",
+    "descargar_informe",
   ])("%s también cuenta como escritura", async (herramienta) => {
     const s = await arrancar({ WRITE_LIMIT_PER_MINUTE: "1" });
     await crear(s, 1);
