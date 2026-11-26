@@ -253,7 +253,7 @@ Ninguna de estas cosas se ha ejecutado de verdad:
 4. El **rendimiento con 50 000 filas** reales.
 5. La **prueba manual con Keycloak** (el rol sale de `realm_access.roles`).
 6. Que la **CI usa una base vacía**: las pruebas PostgreSQL de `display-names` (`test/persistence/postgres-display-names.integration.test.ts`) pasaron solo en la base del contenedor de desarrollo.
-7. La **revisión del catálogo de herramientas**: el catálogo propuesto está en `src/security/tool-catalog.new.json`, **pendiente de aprobación** del responsable. El catálogo vigente (`src/security/tool-catalog.json`) no se ha actualizado.
+7. La **revisión del catálogo de herramientas**: el catálogo de 18 herramientas, con `generar_informe` y `descargar_informe`, fue **aprobado por el responsable el 2026-11-26** y está aplicado en `src/security/tool-catalog.json`; su prueba pasa.
 
 ## Catálogo de herramientas (MCP-004)
 

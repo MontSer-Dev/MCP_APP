@@ -361,7 +361,7 @@ Esta sección describe lo que **existe y tiene pruebas automáticas** al cerrar 
 
 **Sin migración.** No hay tabla nueva. La auditoría usa la acción `consultar_detalle` y el recurso `consulta` que la base ya admite.
 
-**Catálogo de herramientas (MCP-004).** Las dos herramientas cambian la lista. **Catálogo propuesto en `src/security/tool-catalog.new.json`, pendiente de aprobación** del responsable; `src/security/tool-catalog.json` no se ha actualizado en este documento.
+**Catálogo de herramientas (MCP-004).** Las dos herramientas cambian la lista. **Catálogo aprobado por el responsable el 2026-11-26** (18 herramientas): `src/security/tool-catalog.json` incluye `generar_informe` y `descargar_informe`, y su prueba (`test/security/tool-catalog.test.ts`) pasa.
 
 **Todavía no comprobado.** Abrir el `.xlsx` en Excel real; la descarga en un cliente real y que acepte la petición del adaptador; que el widget reciba `_meta`; el rendimiento con 50 000 filas; la prueba manual con Keycloak; las pruebas PostgreSQL de `display-names` en la CI (usa una base vacía; pasaron solo en la base del contenedor).
 
