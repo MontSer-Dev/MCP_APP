@@ -76,7 +76,9 @@ function scopeFor(role: Role, action: Action, relation: Relation): Scope | null 
     case "catalogo":
       return "sin_propietario";
     case "presupuesto_ver":
-      return onlyRoles(role, ["administracion", "direccion"]);
+      // Parte 11 (decisión L2): la lista básica de presupuestos la ve cualquier rol conocido, para poder elegir
+      // uno al crear una tarea; modificarlos sigue siendo solo de Administración (`presupuesto_gestionar`).
+      return "sin_propietario";
     case "presupuesto_gestionar":
     case "cerrar_mes":
     case "reabrir_mes":
