@@ -320,3 +320,13 @@ Afecta a la fila «Auditoría de escrituras» de la tabla de fuentes, que se dej
 - El **recurso** de cada entrada es el campo `id`, `sesion_id` o `tarea_id` de los argumentos, y `sesion` entre lo creado. Siguen siendo identificadores, nunca nombres ni textos de tareas.
 - Las correcciones y anulaciones escriben además en `app.audit_changes` (recurso `sesion`) con los instantes anterior y nuevo; esa tabla tampoco la usa la monitorización.
 - Las señales y los umbrales de este documento **no se han cambiado** y no hay una señal nueva para los cronómetros olvidados (más de 10 horas): solo se avisa en los widgets. El hallazgo de `auditoria_fallida` y su propuesta de corrección siguen como estaban; no se ha comprobado aquí si se aplicó.
+
+## Nota de la Parte 13 (2026-11-26)
+
+Afecta a la tabla de fuentes y a la fila «Auditoría de escrituras», que se dejan tal como estaban:
+
+- **Límites.** `generar_informe` y `descargar_informe` están en `WRITE_TOOLS` (`src/http/rate-limit.ts`): cuentan en los límites de escrituras por minuto y por día aunque no escriben datos del usuario, porque son sensibles (datos de varios técnicos) y costosas (leen un año de sesiones y construyen un libro en memoria). Un rechazo por esos límites sale con los mismos motivos cerrados de la sección 2.3; **no hay un motivo nuevo**.
+- **Auditoría de exportaciones.** Cada generación y cada descarga escriben una fila en `app.audit_changes` (acción `consultar_detalle`, recurso `consulta`, identificador `informe:AAAA-MM`, motivo fijo `Informe mensual: generar` o `Informe mensual: descargar`). El detalle está en `docs/privacidad/informe-parte-13.md`. Son identificadores, mes, ámbito, filtros y totales: nunca filas, nombres ni el archivo. Esa tabla **no la usa la monitorización**.
+- **Sin señal nueva.** No hay una señal ni un umbral para un volumen anormal de informes por persona; el control es el límite de frecuencia más la auditoría revisada a mano. Es un hueco conocido (AM-50 en `docs/amenazas.md`).
+- **Límites del propio informe** (50 000 filas, 50 columnas, 10 hojas, 32 767 caracteres por celda) se rechazan con un mensaje claro para quien lo pide; no se ha comprobado aquí si el registro interno de errores deja constancia de ellos.
+- **No comprobado:** el rendimiento y el consumo de memoria con 50 000 filas reales.

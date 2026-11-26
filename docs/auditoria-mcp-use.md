@@ -250,6 +250,16 @@ El plan usa Keycloak como servidor de autorización, así que este modo no se ad
 
 **Mitigación (Parte 13).** Como prevé el plan: recurso generado por usuario tras pasar por la autorización, o enlace firmado de un solo uso y corta duración.
 
+> **Nota fechada 2026-11-26 (Parte 13): H8 resuelta con la opción A.** Se deja el texto de arriba tal como estaba.
+>
+> - **Decisión del responsable:** opción A, descarga desde el widget (L2 de `odd/tasks/parte-13-informe-excel.md`).
+> - **Cómo se hace:** la herramienta **solo App** `descargar_informe` entrega el archivo en base64 dentro de `_meta` (clave `archivo_base64`); ni `content` ni `structuredContent` lo llevan. El widget lo pasa al cliente con la petición `ui/download-file` (la que envía `App.downloadFile` de ext-apps 2.0.3), con el archivo como recurso incrustado.
+> - **Hallazgo:** mcp-use 2.12.3 **no expone la instancia de `App`** que gestiona por dentro, así que el widget no puede llamar a `App.downloadFile`. `views/informe-mensual/download-file.ts` envía la misma petición JSON-RPC por `postMessage`, con un adaptador propio: `targetOrigin` `"*"` y destino solo `window.parent`; solo acepta respuestas de `window.parent` con su identificador.
+> - **Riesgos:** (1) el cliente puede rechazar la descarga; el widget lo avisa. (2) El cliente podría aceptar solo la petición de la `App` registrada y no la del adaptador: **NO COMPROBADO**. (3) El estado interno de `useCallTool` conserva el último resultado, con el base64, hasta cerrar la vista. (4) `"*"` como `targetOrigin`: si el widget se incrustara donde no se espera, el padre recibiría el archivo. (5) **NO COMPROBADO** que el widget reciba `_meta` en un cliente real.
+> - **Prueba 7 del plan (enlace firmado):** **no aplica** con la opción A, porque no hay enlace. La sustituyen pruebas automáticas de autorización vigente en cada llamada (otra identidad, rol revocado, entrada estricta, archivo no guardado, solo App y auditoría): `test/mcp/report-abuse.test.ts`, `test/mcp/download-report.test.ts`.
+> - **Pruebas del adaptador:** `test/views/informe-mensual/download-file.test.ts` (automáticas).
+> - **Estado:** resuelta y documentada; la descarga real en un cliente **no está comprobada**. Detalle en `docs/informe-mensual.md`.
+
 ## H9. Tema y estilos del host, apps móviles y qué datos del widget llegan al modelo
 
 **Comportamiento.**
