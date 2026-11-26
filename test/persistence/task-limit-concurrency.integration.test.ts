@@ -27,6 +27,8 @@ function conLatenciaTrasContar(repo: TaskRepository): TaskRepository {
     update: (t) => repo.update(t),
     findActiveById: (id, owner) => repo.findActiveById(id, owner),
     findActiveByOwner: (owner, filters, limit) => repo.findActiveByOwner(owner, filters, limit),
+    findActiveVisibleById: (id, visible) => repo.findActiveVisibleById(id, visible),
+    findActiveVisible: (visible, filters, limit) => repo.findActiveVisible(visible, filters, limit),
     countActiveByOwner: async (owner) => {
       const count = await repo.countActiveByOwner(owner);
       await new Promise((resolve) => setTimeout(resolve, 50));

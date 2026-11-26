@@ -2,6 +2,7 @@
 // búsquedas reciben el propietario y filtran en el propio almacenamiento (POL-005): nunca se carga una
 // tarea ajena para descartarla después.
 import { type Task, type TaskFilters, type TaskPage } from "./task.ts";
+import { type VisibleSet } from "./team.ts";
 
 export interface TaskRepository {
   insert(task: Task): Promise<void>;
@@ -18,6 +19,11 @@ export interface TaskRepository {
   countActiveByOwner(ownerId: string): Promise<number>;
   // Propietario, no borradas, filtros y tope.
   findActiveByOwner(ownerId: string, filters: TaskFilters, limit: number): Promise<TaskPage>;
+  // Parte 10 (S5): consultas por conjunto visible. El filtro por propietario y fechas (sobre createdAt,
+  // intervalo [from, to)) va dentro de la consulta. Una tarea fuera del conjunto visible devuelve null o no
+  // aparece, igual que una inexistente. Las borradas nunca se devuelven.
+  findActiveVisibleById(id: string, visible: VisibleSet): Promise<Task | null>;
+  findActiveVisible(visible: VisibleSet, filters: TaskFilters, limit: number): Promise<TaskPage>;
 }
 
 // Aviso R3-001 de la revisión de la PR B: con un tope menor que 1 la página vendría vacía y el total no

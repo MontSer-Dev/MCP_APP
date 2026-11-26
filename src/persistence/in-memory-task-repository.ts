@@ -2,6 +2,19 @@
 // repositorio PostgreSQL (C7) y debe pasar la misma batería de pruebas.
 import { type Task, type TaskFilters, type TaskPage } from "../domain/task.ts";
 import { assertPageLimit, type TaskRepository } from "../domain/task-repository.ts";
+import { type VisibleSet } from "../domain/team.ts";
+
+// Ventanas [from, to) sobre la fecha de creación, igual que en la consulta de PostgreSQL.
+function isVisible(task: Task, visible: VisibleSet): boolean {
+  if (visible.kind === "all") return true;
+  const created = task.createdAt.getTime();
+  return visible.windows.some(
+    (w) =>
+      w.ownerId === task.ownerId &&
+      (w.from === null || created >= w.from.getTime()) &&
+      (w.to === null || created < w.to.getTime()),
+  );
+}
 
 export class InMemoryTaskRepository implements TaskRepository {
   readonly #tasks = new Map<string, Task>();
@@ -56,6 +69,31 @@ export class InMemoryTaskRepository implements TaskRepository {
         (task) =>
           task.ownerId === ownerId &&
           task.deletedAt === null &&
+          (filters.status === undefined || task.status === filters.status) &&
+          (filters.priority === undefined || task.priority === filters.priority),
+      )
+      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id));
+    return Promise.resolve({ tasks: matching.slice(0, limit), total: matching.length });
+  }
+
+  findActiveVisibleById(id: string, visible: VisibleSet): Promise<Task | null> {
+    const task = this.#tasks.get(id);
+    return Promise.resolve(
+      task !== undefined && task.deletedAt === null && isVisible(task, visible) ? task : null,
+    );
+  }
+
+  findActiveVisible(visible: VisibleSet, filters: TaskFilters, limit: number): Promise<TaskPage> {
+    try {
+      assertPageLimit(limit);
+    } catch (error) {
+      return Promise.reject(error instanceof Error ? error : new Error(String(error)));
+    }
+    const matching = [...this.#tasks.values()]
+      .filter(
+        (task) =>
+          task.deletedAt === null &&
+          isVisible(task, visible) &&
           (filters.status === undefined || task.status === filters.status) &&
           (filters.priority === undefined || task.priority === filters.priority),
       )
