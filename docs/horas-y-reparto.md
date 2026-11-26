@@ -154,7 +154,7 @@ Una sesión de **más de 10 horas** queda marcada con `revisar` (`needsReview` e
 - `closeMonth` devuelve el número de sesiones cerradas (sin nombres ni identificadores de técnico).
 - Pruebas automáticas: `test/domain/period-close-sessions.test.ts` (en memoria: ejemplo de una sesión que empieza a las 17:00 del día 30 y suma 7 h, cambios de hora, atomicidad, reabrir) y `test/persistence/postgres-period-close-sessions.integration.test.ts` (PostgreSQL; **no se ejecutó al escribir este documento**).
 - **NO COMPROBADO:** no existe todavía una herramienta MCP de «cerrar mes» (solo el servicio y sus pruebas automáticas) y no hay prueba manual.
-- **Riesgo residual PENDIENTE de decisión:** `isOpenFor` y `monthOf` de la Parte 10 calculan el mes en **UTC**, mientras el cierre de sesiones usa el mes de **Madrid**. Una sesión que empieza entre las 00:00 y las 02:00 de Madrid del día 1 (verano) puede comprobarse contra el mes UTC anterior. Alinear el mes del servicio de periodos a Madrid también cambiaría las tareas de la Parte 10, por eso queda sin decidir.
+- **Desajuste UTC/Madrid:** RESUELTO (2026-11-26, commit 6cb1a8a, segunda verificación independiente): `monthOf` e `isOpenFor` calculan ahora el mes en Europe/Madrid, igual que el cierre de sesiones, así que tareas, sesiones y cierre usan el mismo mes. Prueba automática: `test/domain/period-madrid-month.test.ts`. Los meses ya cerrados guardados se leen con el borde de Madrid (sin migración: la clave `AAAA-MM-01` no cambia). No hay prueba manual. Antes del arreglo, isOpenFor y monthOf de la Parte 10 usaban el mes UTC y una sesión iniciada entre las 00:00 y las 02:00 de Madrid del día 1 podía quedar sin poder pararse.
 
 ## Lo que NO es
 
