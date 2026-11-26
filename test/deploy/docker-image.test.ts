@@ -38,9 +38,12 @@ describe("B1: Dockerfile de producción", () => {
     expect(final.startsWith(`${EJECUCION} AS runtime`)).toBe(true);
   });
 
-  it("instala con npm ci, y en la imagen final solo las dependencias de producción", () => {
-    expect(instrucciones).toMatch(/^RUN npm ci$/m);
-    expect(instrucciones).toMatch(/^RUN npm ci --omit=dev$/m);
+  // Parte 11 (decisión del responsable): `--ignore-scripts` en las dos instalaciones. El único paquete del
+  // lockfile con script de instalación es `fsevents`, exclusivo de macOS; ninguna dependencia de Linux lo
+  // necesita, y así un paquete comprometido no ejecuta código al construir la imagen.
+  it("instala con npm ci sin ejecutar scripts, y en la imagen final solo las dependencias de producción", () => {
+    expect(instrucciones).toMatch(/^RUN npm ci --ignore-scripts$/m);
+    expect(instrucciones).toMatch(/^RUN npm ci --omit=dev --ignore-scripts$/m);
     expect(final).toContain("COPY --from=deps /app/node_modules ./node_modules");
   });
 
@@ -96,6 +99,10 @@ describe("B1: .dockerignore", () => {
     ".mcp-use",
     ".devcontainer",
     ".bundles",
+    // Parte 11: un Excel de Administración que acabe dentro de la carpeta del repositorio no debe entrar en
+    // el contexto de construcción de la imagen (`**/` cubre también las subcarpetas).
+    "**/*.xlsx",
+    "**/*.xlsm",
   ])("excluye %s", (patron) => {
     expect(ignorados).toContain(patron);
   });

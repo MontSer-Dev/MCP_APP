@@ -15,6 +15,9 @@ node_modules
 .mcp-use
 .devcontainer
 .bundles
+# Excel de Administración (Parte 11): nunca dentro del contexto de construcción de la imagen, esté donde esté.
+**/*.xlsx
+**/*.xlsm
 .claude
 .github
 .husky
