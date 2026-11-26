@@ -325,7 +325,7 @@ Un índice único parcial (`work_sessions_one_open_per_task`) impide dos sesione
 
 3. **Auditoría.** El `CHECK` de `app.audit_changes` admite el recurso `sesion`.
 
-**Roles de PostgreSQL.** Se espera que la aplicación siga usando su rol sin `DELETE` (por eso la anulación es lógica); la prueba que lo comprueba para las cinco tablas del catálogo no cubre `work_sessions`, y **no se ha ejecutado ninguna prueba contra PostgreSQL al escribir esta sección**.
+**Roles de PostgreSQL.** Se espera que la aplicación siga usando su rol sin `DELETE` (por eso la anulación es lógica); la prueba que lo comprueba para las cinco tablas del catálogo no cubre `work_sessions`, y las pruebas contra PostgreSQL de sesiones, horas y la migración 010 pasaron el 2026-11-26 en la base del contenedor de desarrollo (no con una base vacía, como la CI).
 
 **Cableado (`index.ts`).** `createSessionService` y `createHoursService` reciben la misma función `authorize` y `isMonthOpen` del servicio de periodos; las siete herramientas se registran con el mismo catálogo de herramientas y las cuatro de escritura entran en `WRITE_TOOLS` (`src/http/rate-limit.ts`). `iniciar_tarea` y `parar_tarea` quedan visibles para el modelo y la App; `corregir_sesion` y `anular_sesion`, solo App.
 

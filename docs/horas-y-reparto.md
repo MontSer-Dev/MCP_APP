@@ -177,5 +177,5 @@ Todo lo siguiente **no se ha ejecutado de verdad**:
 - La **prueba manual con el Keycloak de desarrollo** de las herramientas nuevas.
 - La **medida real de rendimiento** del cálculo de horas (se calcula al consultar, sobre las sesiones del rango; no hay prueba de carga).
 - El comportamiento con el **reloj real durante un cambio de hora**.
-- Las pruebas de PostgreSQL de sesiones y de horas dependen de una base de pruebas: en este documento no se declara un resultado de ellas.
+- Las pruebas de PostgreSQL de sesiones y de horas (incluida la concurrencia) pasaron el 2026-11-26 contra la base de pruebas del contenedor de desarrollo, dentro de la suite completa. No se han ejecutado contra una base vacía, que es lo que usa la CI: se comprobará en la PR.
 - Es **prueba automática**, no prueba manual, todo lo que aquí se atribuye a un fichero de `test/`.
