@@ -93,8 +93,17 @@ describe("prueba 1: listar_tareas devuelve resumen y datos del usuario actual", 
     const message = await listar(await escenario());
 
     const { tareas } = message.result?.structuredContent as { tareas: Record<string, unknown>[] };
+    // Parte 12: los cinco vínculos con el catálogo son opcionales y se omiten cuando la tarea no los tiene.
+    const opcionales = [
+      "cliente_id",
+      "subcliente_id",
+      "presupuesto_id",
+      "proyecto_id",
+      "bloque_id",
+    ];
+    const obligatorios = Object.keys(tareaPublica.shape).filter((c) => !opcionales.includes(c));
     for (const tarea of tareas) {
-      expect(Object.keys(tarea).sort()).toEqual(Object.keys(tareaPublica.shape).sort());
+      expect(Object.keys(tarea).sort()).toEqual(obligatorios.sort());
     }
   });
 

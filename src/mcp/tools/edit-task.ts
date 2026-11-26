@@ -19,7 +19,7 @@ export function registerEditTask(server: TaskServer, deps: TaskToolDeps) {
       name: "editar_tarea",
       securitySchemes: [{ type: "oauth2", scopes: [SCOPE_WRITE] }],
       description:
-        "Cambia el título, la descripción, la prioridad o la fecha límite de una tarea del usuario.",
+        "Cambia el título, la descripción, la prioridad, la fecha límite o el cliente, subcliente, presupuesto, proyecto y bloque de una tarea del usuario.",
       inputSchema: editarTareaEntrada,
       outputSchema: editarTareaSalida,
       visibility: "app",
@@ -41,6 +41,11 @@ export function registerEditTask(server: TaskServer, deps: TaskToolDeps) {
             ...(args.descripcion === undefined ? {} : { description: args.descripcion }),
             ...(args.prioridad === undefined ? {} : { priority: args.prioridad }),
             ...(args.fecha_limite === undefined ? {} : { dueDate: args.fecha_limite }),
+            ...(args.cliente_id === undefined ? {} : { clientId: args.cliente_id }),
+            ...(args.subcliente_id === undefined ? {} : { subclientId: args.subcliente_id }),
+            ...(args.presupuesto_id === undefined ? {} : { budgetId: args.presupuesto_id }),
+            ...(args.proyecto_id === undefined ? {} : { projectId: args.proyecto_id }),
+            ...(args.bloque_id === undefined ? {} : { blockId: args.bloque_id }),
           });
           const salida = editarTareaSalida.parse({ tarea: toPublicTask(tarea) });
           return {

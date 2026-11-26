@@ -22,6 +22,16 @@ const fechaLimite = z.iso.date();
 // Los identificadores de tarea los genera el servidor con randomUUID(), que siempre da UUID v4 (Parte 4):
 // todos los campos id usan z.uuidv4().
 
+// Parte 12 (S5): vínculos opcionales de la tarea con el catálogo. Son identificadores del catálogo (el mismo
+// formato que las herramientas de catálogos de la Parte 11), nunca nombres de técnico ni datos del técnico.
+const vinculosDeTarea = {
+  cliente_id: z.uuidv4().optional(),
+  subcliente_id: z.uuidv4().optional(),
+  presupuesto_id: z.uuidv4().optional(),
+  proyecto_id: z.uuidv4().optional(),
+  bloque_id: z.uuidv4().optional(),
+};
+
 // Tarea tal como sale hacia el modelo y el widget: nunca lleva el propietario (matriz de finalidad).
 export const tareaPublica = z.strictObject({
   id: z.uuidv4(),
@@ -32,6 +42,7 @@ export const tareaPublica = z.strictObject({
   fecha_limite: fechaLimite.nullable(),
   creada_en: z.iso.datetime(),
   actualizada_en: z.iso.datetime(),
+  ...vinculosDeTarea,
 });
 
 export const listarTareasEntrada = z.strictObject({
@@ -51,6 +62,7 @@ export const crearTareaEntrada = z.strictObject({
   descripcion: descripcion.optional(),
   prioridad: prioridad.optional(),
   fecha_limite: fechaLimite.optional(),
+  ...vinculosDeTarea,
 });
 
 export const crearTareaSalida = z.strictObject({ tarea: tareaPublica });
@@ -77,7 +89,17 @@ export const completarTareaSalida = z.strictObject({ tarea: tareaPublica });
 // Solo App (catálogo): cambia título, descripción, prioridad o fecha límite, con las mismas reglas que
 // crear_tarea. null vacía la descripción o la fecha; el título no se puede vaciar. El estado se cambia
 // con completar_tarea. Tiene que llegar al menos un cambio.
-const CAMPOS_EDITABLES = ["titulo", "descripcion", "prioridad", "fecha_limite"] as const;
+const CAMPOS_EDITABLES = [
+  "titulo",
+  "descripcion",
+  "prioridad",
+  "fecha_limite",
+  "cliente_id",
+  "subcliente_id",
+  "presupuesto_id",
+  "proyecto_id",
+  "bloque_id",
+] as const;
 
 export const editarTareaEntrada = z
   .strictObject({
@@ -86,6 +108,12 @@ export const editarTareaEntrada = z
     descripcion: descripcion.nullable().optional(),
     prioridad: prioridad.optional(),
     fecha_limite: fechaLimite.nullable().optional(),
+    // null vacía el vínculo (Parte 12).
+    cliente_id: z.uuidv4().nullable().optional(),
+    subcliente_id: z.uuidv4().nullable().optional(),
+    presupuesto_id: z.uuidv4().nullable().optional(),
+    proyecto_id: z.uuidv4().nullable().optional(),
+    bloque_id: z.uuidv4().nullable().optional(),
   })
   .refine((edicion) => CAMPOS_EDITABLES.some((campo) => edicion[campo] !== undefined), {
     message: "Indica al menos un campo que cambiar.",
