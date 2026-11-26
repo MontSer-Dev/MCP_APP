@@ -62,4 +62,15 @@ export class PostgresAuditChanges implements AuditChangeLog {
   async record(event: ChangeEvent): Promise<void> {
     await insertAuditChange(this.pool, event);
   }
+
+  // Retención (decisión A5): borra las entradas anteriores a `cutoff`, que debe estar en el pasado, y devuelve
+  // cuántas ha borrado. Solo funciona con el pool del dueño del esquema: el rol de la aplicación no puede
+  // ejecutar la purga (migración 008). El plazo lo decide la persona responsable, no el código.
+  async purgeBefore(cutoff: Date): Promise<number> {
+    const { rows } = await this.pool.query<{ borradas: string }>(
+      "SELECT app.purge_audit_changes($1) AS borradas",
+      [cutoff],
+    );
+    return Number(rows[0]?.borradas ?? 0);
+  }
 }

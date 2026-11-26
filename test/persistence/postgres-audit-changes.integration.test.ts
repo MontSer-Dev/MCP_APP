@@ -91,4 +91,68 @@ describe("auditoría de cambios en PostgreSQL", () => {
     expect(alBorrar).toBeDefined();
     expect(await readBy(actor)).toHaveLength(1);
   });
+
+  // Retención (decisión A5, L24): purga por fecha de corte en el pasado, como la de app.audit_events. La
+  // hace el dueño del esquema; el plazo lo fija la persona responsable con el DPO, no el código.
+  describe("purga por fecha de corte", () => {
+    const purger = (): PostgresAuditChanges => new PostgresAuditChanges(migrator);
+    const antiguo = new Date("2020-01-01T00:00:00.000Z");
+    const reciente = new Date("2026-11-22T10:00:00.000Z");
+
+    it("borra solo las entradas anteriores a la fecha de corte y dice cuántas", async () => {
+      const actor = newActor();
+      await log.record(auditChangeEvent(actor, { occurredAt: antiguo }));
+      await log.record(auditChangeEvent(actor, { occurredAt: reciente }));
+
+      const borradas = await purger().purgeBefore(new Date("2021-01-01T00:00:00.000Z"));
+
+      expect(borradas).toBeGreaterThanOrEqual(1);
+      expect((await readBy(actor)).map((e) => e.occurredAt.toISOString())).toEqual([
+        reciente.toISOString(),
+      ]);
+    });
+
+    it("no acepta una fecha de corte en el futuro", async () => {
+      const actor = newActor();
+      await log.record(auditChangeEvent(actor));
+
+      const code = await errorCode(purger().purgeBefore(new Date(Date.now() + 60_000)));
+
+      expect(code).toBeDefined();
+      expect(await readBy(actor)).toHaveLength(1);
+    });
+
+    it("la aplicación no tiene permiso para purgar ni para borrar", async () => {
+      const actor = newActor();
+      await log.record(auditChangeEvent(actor, { occurredAt: antiguo }));
+
+      const alPurgar = await errorCode(log.purgeBefore(new Date("2021-01-01T00:00:00.000Z")));
+      const alBorrar = await errorCode(
+        app.query("DELETE FROM app.audit_changes WHERE actor = $1", [actor]),
+      );
+
+      expect(alPurgar).toBe("42501");
+      expect(alBorrar).toBe("42501");
+      expect(await readBy(actor)).toHaveLength(1);
+    });
+
+    it("tras purgar, el dueño sigue sin poder borrar ni modificar a mano", async () => {
+      const actor = newActor();
+      await log.record(auditChangeEvent(actor, { occurredAt: antiguo }));
+      await purger().purgeBefore(new Date("2021-01-01T00:00:00.000Z"));
+      const otro = newActor();
+      await log.record(auditChangeEvent(otro, { occurredAt: antiguo }));
+
+      const alBorrar = await errorCode(
+        migrator.query("DELETE FROM app.audit_changes WHERE actor = $1", [otro]),
+      );
+      const alModificar = await errorCode(
+        migrator.query("UPDATE app.audit_changes SET reason = 'x' WHERE actor = $1", [otro]),
+      );
+
+      expect(alBorrar).toBeDefined();
+      expect(alModificar).toBeDefined();
+      expect(await readBy(otro)).toHaveLength(1);
+    });
+  });
 });
