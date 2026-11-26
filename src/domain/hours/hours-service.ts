@@ -17,7 +17,7 @@ import type { Task } from "../task.ts";
 import type { TaskRepository } from "../task-repository.ts";
 import { visibleWindows, type TeamRepository, type VisibleSet } from "../team.ts";
 import { allocateTime } from "../time/allocation.ts";
-import { formatMadrid, splitByMadridDay } from "../time/madrid-time.ts";
+import { formatMadrid, madridDay, splitByMadridDay } from "../time/madrid-time.ts";
 import { roundHoursLargestRemainder } from "../time/rounding.ts";
 import { needsReview } from "../time/session-review.ts";
 import type { AliasDirectory, TechnicianDirectory } from "./hours-ports.ts";
@@ -28,6 +28,9 @@ import type {
   HoursResult,
   HoursRow,
   MyDay,
+  SessionHoursEntry,
+  SessionRowsRequest,
+  SessionRowsResult,
   TeamWeek,
 } from "./hours-types.ts";
 
@@ -76,6 +79,7 @@ interface Slice {
   readonly ownerId: string;
   readonly sessionId: string;
   readonly sessionStart: Date;
+  readonly sessionEnd: Date | null;
   readonly taskId: string;
   readonly day: string;
   readonly realMs: number;
@@ -105,9 +109,18 @@ export function createHoursService(deps: HoursServiceDeps) {
   }
 
   // Trozos por día de Madrid de las sesiones de cada técnico, con su reparto, para los días [from, to].
-  async function slicesOf(ownerIds: readonly string[], from: string, to: string): Promise<Slice[]> {
-    const lo = new Date(parseDay(from, "La fecha inicial") - DAY_MS);
-    const hi = new Date(parseDay(to, "La fecha final") + 2 * DAY_MS);
+  // Con `bySessionStart` (informe mensual) se devuelven TODOS los trozos de las sesiones cuyo día de inicio está
+  // en [from, to], aunque algunos caigan fuera; el intervalo de búsqueda se ensancha por la duración máxima de
+  // una sesión (7 días) para que el reparto vea a todas las que coinciden con ellas.
+  async function slicesOf(
+    ownerIds: readonly string[],
+    from: string,
+    to: string,
+    bySessionStart = false,
+  ): Promise<Slice[]> {
+    const margin = bySessionStart ? 9 : 1;
+    const lo = new Date(parseDay(from, "La fecha inicial") - margin * DAY_MS);
+    const hi = new Date(parseDay(to, "La fecha final") + (bySessionStart ? 9 : 2) * DAY_MS);
     const current = now();
     const out: Slice[] = [];
     for (const ownerId of ownerIds) {
@@ -119,6 +132,7 @@ export function createHoursService(deps: HoursServiceDeps) {
           ...p,
           sessionId: s.id,
           sessionStart: s.startedAt,
+          sessionEnd: s.endedAt,
           taskId: s.taskId,
         }));
       });
@@ -126,11 +140,13 @@ export function createHoursService(deps: HoursServiceDeps) {
         parts.map((p) => ({ taskId: p.taskId, start: p.start, end: p.end })),
       );
       parts.forEach((p, index) => {
-        if (p.day < from || p.day > to) return;
+        const counted = bySessionStart ? madridDay(p.sessionStart) : p.day;
+        if (counted < from || counted > to) return;
         out.push({
           ownerId,
           sessionId: p.sessionId,
           sessionStart: p.sessionStart,
+          sessionEnd: p.sessionEnd,
           taskId: p.taskId,
           day: p.day,
           realMs: p.milliseconds,
@@ -179,7 +195,11 @@ export function createHoursService(deps: HoursServiceDeps) {
     throw denied();
   }
 
-  const matches = (task: Task | undefined, filters: HoursFilters): boolean =>
+  const matches = (
+    task: Task | undefined,
+    filters: HoursFilters & { readonly blockId?: string },
+  ): boolean =>
+    (filters.blockId === undefined || task?.blockId === filters.blockId) &&
     (filters.clientId === undefined || task?.clientId === filters.clientId) &&
     (filters.projectId === undefined || task?.projectId === filters.projectId) &&
     (filters.budgetId === undefined || task?.budgetId === filters.budgetId);
@@ -314,6 +334,61 @@ export function createHoursService(deps: HoursServiceDeps) {
         totalImputedHours: imputed.totalHours,
         totalRealHours: real.totalHours,
       };
+    },
+
+    // Parte 13: una fila por SESIÓN que empezó en [from, to] (días de Madrid) dentro del ámbito que decide la
+    // función de autorización. Misma política que `query`: sin motivo, Dirección solo recibe resúmenes
+    // (`detail: false`); con motivo válido recibe el detalle y queda auditado; un alias que no está en el ámbito
+    // se deniega igual que cualquier otro acceso fuera de él, sin revelar si existe.
+    async sessionRows(actor: HoursActor, request: SessionRowsRequest): Promise<SessionRowsResult> {
+      checkRange(request.from, request.to);
+      const explicit = request.relation;
+      const scope = decide(actor, explicit === undefined ? ["propio"] : [explicit]);
+      let detail = scope !== "resumen";
+      if (scope === "resumen" && request.reason !== undefined && request.reason.trim() !== "") {
+        if (actor.role === null) throw denied();
+        await deps.detailAccess.requestDetail({ id: actor.id, role: actor.role }, request.reason);
+        detail = true;
+      }
+      const access = await scopeAccess(actor, scope);
+      // Pedir «propio» de forma explícita estrecha el ámbito al propio solicitante (nunca lo amplía).
+      const narrowed = explicit === "propio" && scope !== "resumen";
+      let owners = narrowed ? [actor.id] : [...access.owners];
+      const aliases = await aliasMap(owners);
+      if (request.technicianAlias !== undefined) {
+        owners = owners.filter((id) => aliases.get(id) === request.technicianAlias);
+        if (owners.length === 0) throw denied();
+      }
+      const slices = (await slicesOf(owners, request.from, request.to, true)).filter((s) =>
+        isVisible(narrowed ? { kind: "all" } : access.visible, s),
+      );
+      const linked = (await withTasks(slices)).filter((s) => matches(s.task, request));
+      const aliasOf = (id: string): string => aliases.get(id) ?? UNKNOWN_ALIAS;
+      const perSession = new Map<string, SessionHoursEntry>();
+      for (const s of linked) {
+        const entry = perSession.get(s.sessionId);
+        perSession.set(s.sessionId, {
+          ownerId: s.ownerId,
+          alias: aliasOf(s.ownerId),
+          sessionId: s.sessionId,
+          taskId: s.taskId,
+          task: s.task,
+          startedAt: s.sessionStart,
+          endedAt: s.sessionEnd,
+          realMs: (entry?.realMs ?? 0) + s.realMs,
+          imputedMs: (entry?.imputedMs ?? 0) + s.imputedMs,
+        });
+      }
+      // Orden estable y explícito: inicio, alias, fin, tarea e identificador de sesión.
+      const entries = [...perSession.values()].sort(
+        (a, b) =>
+          a.startedAt.getTime() - b.startedAt.getTime() ||
+          a.alias.localeCompare(b.alias) ||
+          (a.endedAt?.getTime() ?? Infinity) - (b.endedAt?.getTime() ?? Infinity) ||
+          a.taskId.localeCompare(b.taskId) ||
+          a.sessionId.localeCompare(b.sessionId),
+      );
+      return { detail, scope, entries };
     },
 
     // «Mi equipo» (solo lectura): la semana que empieza el lunes `monday`.

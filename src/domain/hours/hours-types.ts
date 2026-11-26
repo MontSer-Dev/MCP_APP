@@ -1,7 +1,8 @@
 // Tipos de entrada y salida del servicio de horas (Parte 12). La salida contiene SOLO los campos autorizados
 // (D1): horas, vínculos del catálogo y alias del técnico. Nunca nombres, tecnico_id ni subject, y nunca el
 // título ni la descripción de una tarea (son datos no fiables que no hace falta devolver al modelo).
-import type { Role } from "../authorization.ts";
+import type { Role, Scope } from "../authorization.ts";
+import type { Task } from "../task.ts";
 
 // Quien consulta: identificador interno y rol, tomados del contexto autenticado del servidor.
 export interface HoursActor {
@@ -84,4 +85,45 @@ export interface TeamWeek {
     readonly taskId: string;
     readonly openHours: number;
   }[];
+}
+
+// Parte 13 (informe mensual): una fila por SESIÓN dentro del ámbito. Es una vista INTERNA del dominio: lleva el
+// identificador del técnico y la tarea para que el servicio de informes busque nombres; quien la use no debe
+// sacarla tal cual hacia el modelo (D1).
+export interface SessionHoursEntry {
+  readonly ownerId: string;
+  readonly alias: string;
+  readonly sessionId: string;
+  readonly taskId: string;
+  readonly task: Task | undefined;
+  readonly startedAt: Date;
+  // null si la sesión sigue abierta (su duración se mide hasta el reloj del servicio).
+  readonly endedAt: Date | null;
+  // Duración real de TODA la sesión y horas imputadas a toda ella (con el reparto entre las simultáneas del
+  // mismo técnico), en milisegundos exactos.
+  readonly realMs: number;
+  readonly imputedMs: number;
+}
+
+export interface SessionRowsRequest {
+  // Días de Madrid «AAAA-MM-DD», ambos incluidos, aplicados al DÍA DE INICIO de la sesión.
+  readonly from: string;
+  readonly to: string;
+  // Ámbito pedido: sin indicar, el más estrecho («propio»); «equipo» solo si la política lo permite.
+  readonly relation?: "propio" | "equipo";
+  // Filtro por alias del técnico (nunca por tecnico_id).
+  readonly technicianAlias?: string;
+  readonly clientId?: string;
+  readonly projectId?: string;
+  readonly budgetId?: string;
+  readonly blockId?: string;
+  // Motivo de Dirección para el detalle por técnico (D2); queda auditado.
+  readonly reason?: string;
+}
+
+export interface SessionRowsResult {
+  // false: el ámbito solo permite resúmenes (Dirección sin motivo); quien llame no debe mostrar técnicos.
+  readonly detail: boolean;
+  readonly scope: Scope;
+  readonly entries: readonly SessionHoursEntry[];
 }
