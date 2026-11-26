@@ -74,6 +74,40 @@ export class InMemorySessionRepository implements SessionRepository {
     );
   }
 
+  // Cierre de mes (Parte 12, B2): ver el puerto. Los intervalos son [from, before).
+  closeOpenStartedBetween(
+    from: Date,
+    before: Date,
+    endedAt: Date,
+    updatedAt: Date,
+  ): Promise<readonly string[]> {
+    const closed: string[] = [];
+    for (const s of [...this.#sessions.values()]) {
+      const started = s.startedAt.getTime();
+      if (
+        s.deletedAt !== null ||
+        s.endedAt !== null ||
+        started < from.getTime() ||
+        started >= before.getTime() ||
+        started >= endedAt.getTime()
+      ) {
+        continue;
+      }
+      this.#sessions.set(s.id, { ...s, endedAt, updatedAt });
+      closed.push(s.id);
+    }
+    return Promise.resolve(closed.sort());
+  }
+
+  // Deshace un cierre de mes que no se pudo completar (la «transacción» en memoria): vuelve a abrir esas
+  // sesiones. Solo lo usa el repositorio de periodos si falla la auditoría.
+  restoreOpen(ids: readonly string[], updatedAt: Date): void {
+    for (const id of ids) {
+      const s = this.#sessions.get(id);
+      if (s !== undefined) this.#sessions.set(id, { ...s, endedAt: null, updatedAt });
+    }
+  }
+
   close(session: WorkSession): Promise<boolean> {
     const stored = this.#sessions.get(session.id);
     if (

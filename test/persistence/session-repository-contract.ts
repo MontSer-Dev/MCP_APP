@@ -386,5 +386,40 @@ export function sessionRepositoryContract(nuevo: () => Promise<SessionRepository
       expect(resultados.filter((r) => r.kind === "existing")).toHaveLength(4);
       expect(await repository.findOpenByOwner(owner)).toHaveLength(1);
     });
+
+    // Cierre de mes (Parte 12, B2). Año lejano al azar: en PostgreSQL la base se comparte con otros ficheros y la
+    // consulta no debe poder cerrar sesiones que no son de esta prueba.
+    it("closeOpenStartedBetween cierra solo las abiertas, no anuladas, que empezaron en [from, before) y antes del fin", async () => {
+      const { repository, newTaskId } = await nuevo();
+      const year = 2500 + Math.floor(Math.random() * 400);
+      const at = (mo: number, d: number, h = 0): Date => new Date(Date.UTC(year, mo - 1, d, h));
+      const owner = randomUUID();
+      const nueva = async (over: Partial<WorkSession>): Promise<WorkSession> => {
+        const s = sesion(owner, await newTaskId(), over);
+        await repository.startWithinLimit(s, 10);
+        return s;
+      };
+      const dentro = await nueva({ startedAt: at(6, 10, 8) });
+      const enElBorde = await nueva({ startedAt: at(6, 1, 0) });
+      const despues = await nueva({ startedAt: at(7, 1, 0) });
+      const antes = await nueva({ startedAt: at(5, 31, 23) });
+      const yaCerrada = await nueva({ startedAt: at(6, 11, 8), endedAt: at(6, 11, 9) });
+
+      const ids = await repository.closeOpenStartedBetween(
+        at(6, 1, 0),
+        at(7, 1, 0),
+        at(6, 30, 22),
+        at(7, 3, 9),
+      );
+
+      expect([...ids]).toEqual(expect.arrayContaining([dentro.id, enElBorde.id]));
+      expect(ids).not.toContain(despues.id);
+      expect(ids).not.toContain(antes.id);
+      expect(ids).not.toContain(yaCerrada.id);
+      expect((await repository.findActiveById(dentro.id, owner))?.endedAt).toEqual(at(6, 30, 22));
+      expect((await repository.findActiveById(despues.id, owner))?.endedAt).toBeNull();
+      expect((await repository.findActiveById(yaCerrada.id, owner))?.endedAt).toEqual(at(6, 11, 9));
+      expect(await repository.findOpenByOwner(owner)).toEqual([antes, despues]);
+    });
   });
 }

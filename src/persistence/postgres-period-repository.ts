@@ -2,8 +2,14 @@
 // parametrizadas. La clave es el primer día del mes; sin fila, el mes está abierto.
 import type pg from "pg";
 import type { ChangeEvent } from "../domain/audit-changes.ts";
-import type { PeriodChange, PeriodRepository, PeriodState } from "../domain/period.ts";
+import type {
+  PeriodChange,
+  PeriodRepository,
+  PeriodState,
+  SessionClosure,
+} from "../domain/period.ts";
 import { inTransaction, insertAuditChange } from "./postgres-audit-changes.ts";
+import { closeOpenSessionsStartedBetween } from "./postgres-session-repository.ts";
 
 // `month` es de tipo date: se compara como texto `AAAA-MM-DD` para evitar conversiones por zona horaria.
 const SELECT = "SELECT state FROM app.month_periods WHERE month = $1::date";
@@ -39,6 +45,28 @@ export class PostgresPeriodRepository implements PeriodRepository {
       await client.query(UPSERT, upsertParams(change));
       await insertAuditChange(client, event);
       return { commit: true, result: undefined };
+    });
+  }
+
+  // Parte 12, B2: el cierre del mes, el de las sesiones abiertas que empezaron en él y la auditoría de todo, en
+  // UNA transacción: si falla cualquier paso se deshace todo y el error se propaga.
+  async closeMonthAudited(
+    change: PeriodChange,
+    event: ChangeEvent,
+    closure: SessionClosure,
+  ): Promise<number> {
+    return inTransaction<number>(this.pool, async (client) => {
+      await client.query(UPSERT, upsertParams(change));
+      await insertAuditChange(client, event);
+      const closed = await closeOpenSessionsStartedBetween(
+        client,
+        closure.startsFrom,
+        closure.startsBefore,
+        closure.endedAt,
+        change.changedAt,
+      );
+      for (const id of closed) await insertAuditChange(client, closure.eventFor(id));
+      return { commit: true, result: closed.length };
     });
   }
 }

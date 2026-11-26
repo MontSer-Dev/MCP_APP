@@ -43,6 +43,26 @@ const lockKey = (ownerId: string): string => `work_sessions:${ownerId}`;
 
 type Db = Pick<pg.Pool, "query">;
 
+// Cierre de mes (Parte 12, B2): cierra en `endedAt` las sesiones abiertas y no anuladas que empezaron en
+// [from, before) y antes de `endedAt` (la restricción `ended_at > started_at` lo exige), y devuelve sus ids. Se
+// ejecuta con el cliente de la transacción del cierre del mes para que todo sea atómico. Parametrizada.
+export async function closeOpenSessionsStartedBetween(
+  db: Db,
+  from: Date,
+  before: Date,
+  endedAt: Date,
+  updatedAt: Date,
+): Promise<readonly string[]> {
+  const { rows } = await db.query<{ id: string }>(
+    `UPDATE app.work_sessions SET ended_at = $3, updated_at = $4
+      WHERE deleted_at IS NULL AND ended_at IS NULL
+        AND started_at >= $1 AND started_at < $2 AND started_at < $3
+      RETURNING id`,
+    [from, before, endedAt, updatedAt],
+  );
+  return rows.map((row) => row.id).sort();
+}
+
 export class PostgresSessionRepository implements SessionRepository {
   constructor(private readonly pool: pg.Pool) {}
 
@@ -114,6 +134,15 @@ export class PostgresSessionRepository implements SessionRepository {
       [ownerId, from, to],
     );
     return rows.map(toSession);
+  }
+
+  closeOpenStartedBetween(
+    from: Date,
+    before: Date,
+    endedAt: Date,
+    updatedAt: Date,
+  ): Promise<readonly string[]> {
+    return closeOpenSessionsStartedBetween(this.pool, from, before, endedAt, updatedAt);
   }
 
   async close(session: WorkSession): Promise<boolean> {

@@ -86,7 +86,7 @@ export function createPersistence(config: PersistenceConfig): Persistence {
     return {
       repository,
       audit: new InMemoryAuditLog(),
-      periods: new InMemoryPeriodRepository(auditChanges),
+      periods: new InMemoryPeriodRepository(auditChanges, sessions),
       auditChanges,
       catalog: new InMemoryCatalogRepository(auditChanges),
       hoursUsage: new InMemoryHoursUsage(

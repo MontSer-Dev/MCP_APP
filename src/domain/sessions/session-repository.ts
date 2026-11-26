@@ -36,4 +36,13 @@ export interface SessionRepository {
   // Anulación: guarda la sesión con `deletedAt` y su auditoría en UNA transacción. Devuelve false, sin
   // registrar nada, si la sesión ya no está activa o es de otro propietario.
   deleteAudited(session: WorkSession, event: ChangeEvent): Promise<boolean>;
+  // Parte 12, B2 (cierre de mes): cierra en `endedAt` las sesiones no anuladas y abiertas que empezaron en
+  // [from, before) y antes de `endedAt`, y devuelve sus ids. NO audita: el servicio de periodos lo hace en su
+  // propia operación atómica. Un cierre de mes usa `PeriodRepository.closeMonthAudited`, no este método.
+  closeOpenStartedBetween(
+    from: Date,
+    before: Date,
+    endedAt: Date,
+    updatedAt: Date,
+  ): Promise<readonly string[]>;
 }
