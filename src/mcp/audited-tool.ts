@@ -1,6 +1,8 @@
 // Auditoría de las herramientas de escritura (Parte 6, C9). Envuelve el manejador: tras cada llamada
 // registra una entrada con el resultado tal como lo ve el cliente. El recurso es el `id` de los argumentos
-// o, al crear, el de la tarea creada; nunca el título, la descripción ni otros argumentos.
+// o, al crear, el de lo creado (tarea, entidad de catálogo o presupuesto); nunca el título, el nombre, el
+// número ni otros argumentos. La acción es fija o, en las herramientas con varias operaciones (Parte 11),
+// se deduce de la operación de los argumentos.
 // Si el registro falla, la escritura ya está hecha y no se puede deshacer: se devuelve su resultado y el
 // fallo va al registro interno con los mismos campos, para no perder la traza (sin el mensaje del fallo).
 import type { AuditAction, AuditEvent, AuditLog, AuditResult } from "../domain/audit-log.ts";
@@ -27,7 +29,7 @@ const DENIED_CODES: ReadonlySet<string> = new Set(["no_autorizado"]);
 
 export function audited<A, R extends ToolOutcome>(
   deps: AuditDeps,
-  action: AuditAction,
+  action: AuditAction | ((args: A) => AuditAction),
   tool: string,
   handler: (args: A, ctx: ToolAuthContext) => Promise<R>,
 ): (args: A, ctx: ToolAuthContext) => Promise<R> {
@@ -35,7 +37,7 @@ export function audited<A, R extends ToolOutcome>(
     const resultado = await handler(args, ctx);
     const evento = eventFor(
       deps,
-      action,
+      typeof action === "function" ? action(args) : action,
       tool,
       args,
       resultado,
@@ -73,7 +75,7 @@ function eventFor(
     subject,
     action,
     tool,
-    resource: idFrom(args) ?? createdTaskId(resultado.structuredContent),
+    resource: idFrom(args) ?? createdId(resultado.structuredContent),
     result: classify(code),
     code,
     correlation: code === "error_interno" ? correlationOf(resultado.structuredContent) : null,
@@ -102,11 +104,18 @@ function idFrom(args: unknown): string | null {
   return typeof args.id === "string" ? args.id : null;
 }
 
-function createdTaskId(contenido: unknown): string | null {
-  if (typeof contenido !== "object" || contenido === null || !("tarea" in contenido)) return null;
-  const { tarea } = contenido;
-  if (typeof tarea !== "object" || tarea === null || !("id" in tarea)) return null;
-  return typeof tarea.id === "string" ? tarea.id : null;
+// Claves de la salida que contienen lo recién creado: la tarea, la entidad de catálogo o el presupuesto.
+const CLAVES_DE_LO_CREADO = ["tarea", "entidad", "presupuesto"] as const;
+
+function createdId(contenido: unknown): string | null {
+  if (typeof contenido !== "object" || contenido === null) return null;
+  for (const clave of CLAVES_DE_LO_CREADO) {
+    if (!(clave in contenido)) continue;
+    const creado = (contenido as Record<string, unknown>)[clave];
+    if (typeof creado !== "object" || creado === null || !("id" in creado)) return null;
+    return typeof creado.id === "string" ? creado.id : null;
+  }
+  return null;
 }
 
 function errorCode(contenido: unknown): string | null {

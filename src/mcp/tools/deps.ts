@@ -1,4 +1,6 @@
 import type { AuditLog } from "../../domain/audit-log.ts";
+import type { BudgetService } from "../../domain/catalog/budget-service.ts";
+import type { CatalogService } from "../../domain/catalog/catalog-service.ts";
 import type { TaskService } from "../../domain/task-service.ts";
 import type { InternalLog } from "../../observability/internal-log.ts";
 import type { CurrentActor } from "../tool-scopes.ts";
@@ -8,6 +10,17 @@ import type { CurrentActor } from "../tool-scopes.ts";
 // Las de escritura, además, la auditoría (Parte 6, C9) y, si falla, el registro interno.
 export interface TaskToolDeps {
   readonly taskService: TaskService;
+  readonly currentActor: CurrentActor;
+  readonly audit: AuditLog;
+  readonly internalLog?: InternalLog;
+}
+
+// Lo que necesitan las herramientas de catálogos y presupuestos (Parte 11, T7): los dos servicios del dominio,
+// que preguntan a la función de autorización; la identidad y el rol del contexto del servidor; y, para las
+// escrituras, la auditoría. Ninguna herramienta decide permisos por su cuenta.
+export interface CatalogToolDeps {
+  readonly catalogService: CatalogService;
+  readonly budgetService: BudgetService;
   readonly currentActor: CurrentActor;
   readonly audit: AuditLog;
   readonly internalLog?: InternalLog;
