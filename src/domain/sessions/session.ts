@@ -4,6 +4,9 @@
 
 // Máximo de sesiones abiertas a la vez por técnico (S2).
 export const MAX_OPEN_SESSIONS = 2;
+// Duración máxima de una sesión corregida (7 días). Es un tope de seguridad contra erratas, no una regla de
+// negocio del plan: lo fija el orquestador tras la verificación independiente y el responsable puede cambiarlo.
+export const MAX_SESSION_MS = 7 * 24 * 60 * 60 * 1000;
 
 export interface WorkSession {
   readonly id: string;

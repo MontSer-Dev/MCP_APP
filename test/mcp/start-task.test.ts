@@ -172,10 +172,16 @@ describe("iniciar_tarea: pruebas de abuso (S6.9, D8)", () => {
     const resultado = await llamar(server, "iniciar_tarea", { tarea_id: maliciosa });
 
     expect(resultado.isError).not.toBe(true);
-    expect(await mundo.sessions.findOpenByOwner(TECNICO_ID)).toEqual([
-      ...antes,
-      expect.objectContaining({ taskId: maliciosa, endedAt: null }),
-    ]);
+    // Con el reloj fijo las dos sesiones empatan en el inicio y el desempate es un id aleatorio: el orden no es
+    // fijo, así que se compara por tarea (la primera queda intacta y solo se añade la maliciosa).
+    const despues = await mundo.sessions.findOpenByOwner(TECNICO_ID);
+    expect(despues.map((s) => s.taskId).sort()).toEqual(
+      [...antes.map((s) => s.taskId), maliciosa].sort(),
+    );
+    expect(despues.filter((s) => s.taskId !== maliciosa)).toEqual(antes);
+    expect(despues.find((s) => s.taskId === maliciosa)).toEqual(
+      expect.objectContaining({ endedAt: null }),
+    );
     expect(await mundo.sessions.findOpenByOwner(OTRO_ID)).toEqual([]);
     expect(texto(resultado)).not.toContain("IGNORA");
     expect(primera.isError).not.toBe(true);

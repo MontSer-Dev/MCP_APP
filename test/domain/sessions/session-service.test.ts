@@ -478,6 +478,9 @@ describe("corregir (S6.8, S8)", () => {
     ["el fin está en el futuro", { endedAt: new Date("2026-11-20T18:00:00.001Z") }],
     ["el inicio está en el futuro", { startedAt: new Date("2030-01-01T00:00:00.000Z") }],
     ["una fecha no es válida", { endedAt: new Date("no es una fecha") }],
+    // Una errata de año en el inicio haría que el reparto recorriera décadas día a día en cada consulta (verificador, B3).
+    ["la sesión duraría más de 7 días", { startedAt: new Date("2026-11-10T09:00:00.000Z") }],
+    ["el inicio es de hace décadas", { startedAt: new Date("2000-01-01T00:00:00.000Z") }],
   ])("rechaza si %s", async (_nombre, cambios) => {
     const e = escenario();
     const cerrada = await conSesionCerrada(e);

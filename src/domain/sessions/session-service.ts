@@ -10,7 +10,12 @@ import type { ChangeEvent } from "../audit-changes.ts";
 import type { Action, AccessRequest, Authorize, Role } from "../authorization.ts";
 import { DomainError } from "../errors.ts";
 import type { TaskRepository } from "../task-repository.ts";
-import { MAX_OPEN_SESSIONS, type SessionCorrection, type WorkSession } from "./session.ts";
+import {
+  MAX_OPEN_SESSIONS,
+  MAX_SESSION_MS,
+  type SessionCorrection,
+  type WorkSession,
+} from "./session.ts";
 import {
   sessionChange,
   sessionDeletion,
@@ -118,6 +123,16 @@ export function createSessionService(deps: SessionServiceDeps) {
     }
   }
 
+  // Tope de duración (verificador, B3): una errata en el año del inicio haría que cada consulta de horas
+  // recorriera décadas día a día y bloqueara el servidor para todos. Se comprueba DESPUÉS del mes abierto, para
+  // que una denegación por mes cerrado siga ganando a un error de entrada.
+  function validateDuration(startedAt: Date, endedAt: Date | null, current: Date): void {
+    const finish = endedAt ?? current;
+    if (finish.getTime() - startedAt.getTime() > MAX_SESSION_MS) {
+      throw invalid("Una sesión no puede durar más de 7 días.");
+    }
+  }
+
   function auditEvent(
     actor: SessionActor,
     action: "corregir" | "borrar",
@@ -201,6 +216,7 @@ export function createSessionService(deps: SessionServiceDeps) {
       if (startedAt.getTime() !== before.startedAt.getTime()) {
         await confirm(actor, "corregir", startedAt);
       }
+      validateDuration(startedAt, endedAt, now());
       const after: WorkSession = { ...before, startedAt, endedAt, updatedAt: now() };
       const change = sessionChange(before, after);
       if (change === null) return before;
