@@ -63,3 +63,9 @@ Ninguno de estos pasos pide ni muestra contraseñas o tokens.
 - **MFA o autenticación reforzada para funciones administrativas** (S6): llegan con los roles de la Etapa 4.
 - **Mensajes genéricos en los 401 y 403** (resuelto en la Parte 8, A5): todo token que rechaza nuestro verificador responde `invalid_token` con el texto fijo «Invalid access token», y el motivo concreto queda en el registro interno. Residuo: los pasos que mcp-use hace después del verificador (por ejemplo, un `sub` vacío) responden con sus propios textos fijos, sin datos del token.
 - **Emisor HTTPS y ventana revisada para producción**: Parte 9.
+
+## Nota de la Parte 12 (2026-11-26)
+
+- **Las escrituras de sesiones siguen la misma regla.** `iniciar_tarea`, `parar_tarea`, `corregir_sesion` y `anular_sesion` exigen el scope `tareas:escribir` y el rol que trae el token en ese momento, como el resto de escrituras. Quitar el rol de técnico o el scope en Keycloak deja de permitirlas como mucho a los 5 minutos de la ventana.
+- **Dentro de esa ventana** un técnico al que se le acaba de quitar el rol puede, todavía, iniciar o parar sus cronómetros (las escrituras de sesiones están limitadas por persona y quedan auditadas, pero no se cortan antes).
+- **No comprobado:** no hay una prueba de revocación específica para las herramientas de sesiones; `test/auth/revocation.test.ts` solo se modificó para cebar las dos vistas nuevas.
