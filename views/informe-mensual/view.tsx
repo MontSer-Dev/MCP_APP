@@ -1,7 +1,9 @@
 // Widget «Informe mensual» (Parte 13, T7; S1, S5, S6.8). Elige mes y filtros, genera el informe
 // (generar_informe: el modelo y la persona solo reciben confirmación y totales) y lo descarga en Excel
 // (descargar_informe, solo App, devuelve el archivo en base64 dentro de _meta). El archivo se entrega al host
-// con la petición de descarga (download-file.ts) y no se guarda en el estado del componente ni se muestra. Este
+// con la petición de descarga (download-file.ts); este componente no lo guarda en su estado ni lo muestra. Ojo:
+// `useCallTool` de mcp-use conserva internamente el último resultado (con el base64) mientras la vista siga
+// montada, y no hay API pública para evitarlo (nota de la verificación independiente). Este
 // widget solo llama a esas dos herramientas. La identidad nunca sale de aquí: el técnico se filtra por alias
 // (TEC-0001) y el servidor decide el alcance. Todo texto, incluido el que llega del servidor, se muestra con
 // JSX, que React escapa.

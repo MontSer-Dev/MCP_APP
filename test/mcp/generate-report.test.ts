@@ -246,6 +246,31 @@ describe("generar_informe: alcance por rol a través de la herramienta (prueba 4
     expect(motivos).toHaveLength(1);
   });
 
+  it.each(["generar_informe", "descargar_informe"])(
+    "dirección sin motivo no puede filtrar por técnico en %s (ni obtener el total de uno)",
+    async (herramienta) => {
+      const m = mundoDeInforme();
+      const tec = m.tecnico("TEC-0001");
+      await m.sesion(await m.tarea(tec.id), en(6, 9, 7), en(6, 9, 9));
+      const { server } = servidorDeInforme(m, m.actor("direccion"));
+
+      const existente = await llamarInforme(server, herramienta, {
+        mes: "2026-06",
+        tecnico: "TEC-0001",
+      });
+      const inexistente = await llamarInforme(server, herramienta, {
+        mes: "2026-06",
+        tecnico: "TEC-9999",
+      });
+
+      // Verificación independiente (B1): antes devolvía el total de ese técnico. Ahora la respuesta es la misma
+      // exista el alias o no, y no lleva ningún dato.
+      expect(codigoDe(existente)).toBe("no_autorizado");
+      expect(codigoDe(inexistente)).toBe("no_autorizado");
+      expect(JSON.stringify(existente)).not.toContain("total_horas");
+    },
+  );
+
   it("un token sin rol conocido recibe no_autorizado", async () => {
     const m = mundoDeInforme();
     const { server } = servidorDeInforme(m, m.actor(null));

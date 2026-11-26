@@ -350,6 +350,9 @@ export function createHoursService(deps: HoursServiceDeps) {
         await deps.detailAccess.requestDetail({ id: actor.id, role: actor.role }, request.reason);
         detail = true;
       }
+      // Sin detalle (Dirección sin motivo) un filtro por técnico daría el total de UN técnico dentro de un resumen:
+      // se deniega igual que un alias fuera de ámbito, sin revelar si existe (verificación independiente, B1).
+      if (!detail && request.technicianAlias !== undefined) throw denied();
       const access = await scopeAccess(actor, scope);
       // Pedir «propio» de forma explícita estrecha el ámbito al propio solicitante (nunca lo amplía).
       const narrowed = explicit === "propio" && scope !== "resumen";

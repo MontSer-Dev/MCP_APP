@@ -35,9 +35,14 @@ afterAll(async () => {
   await migrator.end();
 });
 
-// Un año lejano al azar y junio (Madrid siempre en UTC+2): el mes es propio de cada prueba.
+// Un año lejano al azar y junio (Madrid siempre en UTC+2): el mes es propio de cada prueba. Los años no se repiten
+// dentro del fichero: con dos pruebas en el mismo año, la primera dejaba el mes cerrado y la segunda fallaba (1 de
+// cada ~300 por pareja; visto una vez en la suite completa).
+const usedYears = new Set<number>();
 function mesPropio(): { year: number; key: string } {
-  const year = randomInt(2100, 2400);
+  let year = randomInt(2100, 2400);
+  while (usedYears.has(year)) year = randomInt(2100, 2400);
+  usedYears.add(year);
   const key = `${String(year)}-06-01`;
   months.push(key);
   return { year, key };

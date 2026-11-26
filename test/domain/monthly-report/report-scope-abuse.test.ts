@@ -281,12 +281,31 @@ describe("dirección (V5 D2): resumen sin motivo, detalle con motivo auditado", 
     const w = mundoDeInforme();
     const tec = w.tecnico("TEC-0417");
     await w.sesion(await w.tarea(tec.id), at(6, 9, 7), at(6, 9, 9));
-    const model = await w.reports.buildMonthlyReport(w.actor("direccion"), {
-      month: "2026-06",
-      technicianAlias: "TEC-0417",
-    });
+    // Verificación independiente (B1): filtrar por alias sin motivo devolvía el Resumen y los totales de UN técnico
+    // (con el filtro oculto en la salida). Ahora se deniega, igual que un alias fuera de ámbito, sin revelar si existe.
+    await expect(
+      w.reports.buildMonthlyReport(w.actor("direccion"), {
+        month: "2026-06",
+        technicianAlias: "TEC-0417",
+      }),
+    ).rejects.toMatchObject({ code: "no_autorizado" });
+    await expect(
+      w.reports.buildMonthlyReport(w.actor("direccion"), {
+        month: "2026-06",
+        technicianAlias: "TEC-9999",
+      }),
+    ).rejects.toMatchObject({ code: "no_autorizado" });
+  });
+
+  it("sin motivo Dirección recibe el mismo resumen con y sin filtro de alias inexistente en el modelo", async () => {
+    const w = mundoDeInforme();
+    const tec = w.tecnico("TEC-0417");
+    await w.sesion(await w.tarea(tec.id), at(6, 9, 7), at(6, 9, 9));
+    const model = await w.reports.buildMonthlyReport(w.actor("direccion"), { month: "2026-06" });
+    expect(model.detail).toBe(false);
     expect(model.record).toEqual([]);
     expect(model.filters.technicianAlias).toBeNull();
+    expect(model.totals.sessionCount).toBe(1);
   });
 
   it("con motivo recibe el detalle y la consulta queda auditada con el motivo", async () => {
