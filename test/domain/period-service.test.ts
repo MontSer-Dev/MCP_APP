@@ -53,8 +53,11 @@ describe("monthOf", () => {
     expect(monthOf(new Date("2026-11-17T10:00:00.000Z"))).toBe("2026-11-01");
   });
 
-  it("calcula el mes por UTC en el borde de fin de mes", () => {
-    expect(monthOf(new Date("2026-11-30T23:59:59.999Z"))).toBe("2026-11-01");
+  // Parte 12 (H1): el mes es el de Europe/Madrid, no el de UTC. En noviembre Madrid va en UTC+1, así que el
+  // límite con diciembre está a las 23:00 UTC del 30 (antes de H1 era a las 00:00 UTC del 1).
+  it("calcula el mes en hora de Madrid en el borde de fin de mes", () => {
+    expect(monthOf(new Date("2026-11-30T22:59:59.999Z"))).toBe("2026-11-01");
+    expect(monthOf(new Date("2026-11-30T23:00:00.000Z"))).toBe("2026-12-01");
     expect(monthOf(new Date("2026-12-01T00:00:00.000Z"))).toBe("2026-12-01");
   });
 
@@ -80,11 +83,12 @@ describe("servicio de periodos", () => {
     expect(await service.isOpenFor(new Date("2026-12-01T00:00:00.000Z"))).toBe(true);
   });
 
-  it("el borde de fin de mes se calcula por UTC al consultar", async () => {
+  it("el borde de fin de mes se calcula en hora de Madrid al consultar (H1)", async () => {
     const { service } = montar();
     await service.closeMonth(admin, "2026-11-01");
 
-    expect(await service.isOpenFor(new Date("2026-11-30T23:59:59.999Z"))).toBe(false);
+    expect(await service.isOpenFor(new Date("2026-11-30T22:59:59.999Z"))).toBe(false);
+    expect(await service.isOpenFor(new Date("2026-11-30T23:00:00.000Z"))).toBe(true);
     expect(await service.isOpenFor(new Date("2026-12-01T00:00:00.000Z"))).toBe(true);
   });
 

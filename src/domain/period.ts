@@ -1,8 +1,8 @@
 // Periodos de mes (Parte 10, T5; D11): «una vez cerrado, nadie puede modificar tareas ni horas de ese
 // periodo». El estado de un mes es `abierto` o `cerrado`; un mes sin registro está abierto. La clave de un
-// mes es su primer día en UTC con forma `AAAA-MM-01`. Adaptadores: en memoria y PostgreSQL (app.month_periods).
+// mes es su primer día con forma `AAAA-MM-01` (el mes se calcula en hora de Madrid, Parte 12 H1). Adaptadores: en memoria y PostgreSQL (app.month_periods).
 import type { ChangeEvent } from "./audit-changes.ts";
-import { madridDay } from "./time/madrid-time.ts";
+import { madridDay, madridMonth } from "./time/madrid-time.ts";
 
 export type PeriodState = "abierto" | "cerrado";
 
@@ -55,11 +55,12 @@ export class PeriodStateError extends Error {
 
 const MONTH_KEY = /^(\d{4})-(\d{2})-01$/;
 
-// Clave del mes de una fecha, calculada siempre en UTC (no depende de la zona horaria del servidor).
+// Clave del mes de un instante en hora de Europe/Madrid (Parte 12, H1): el mes de una tarea, de una sesión y
+// de un cierre es SIEMPRE el de Madrid, no el de UTC; si no, una sesión iniciada a las 00:30 del día 1 en Madrid
+// (23:30 UTC del último día) tendría un mes para unos y otro para otros. Los instantes se guardan en UTC y la
+// clave guardada sigue siendo el texto `AAAA-MM-01`: no cambia el almacenamiento.
 export function monthOf(date: Date): string {
-  const year = String(date.getUTCFullYear()).padStart(4, "0");
-  const month = String(date.getUTCMonth() + 1).padStart(2, "0");
-  return `${year}-${month}-01`;
+  return `${madridMonth(date)}-01`;
 }
 
 // Una clave válida es `AAAA-MM-01` con un mes real (01 a 12).
