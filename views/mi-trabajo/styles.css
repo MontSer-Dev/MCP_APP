@@ -1,0 +1,181 @@
+/*
+ * Estilos del widget «Mi trabajo» (Parte 12, D13). Mismos criterios que la lista de tareas (C8): los colores,
+ * la letra y los radios salen de las variables de estilo de MCP Apps que escribe ThemeProvider, con un
+ * respaldo para cada tema. Ningún recurso externo (CSP vacía).
+ */
+:root {
+  --mt-texto: var(--color-text-primary, #1f1f1e);
+  --mt-texto-suave: var(--color-text-secondary, #5e5d59);
+  --mt-borde: var(--color-border-tertiary, #e4e2da);
+  --mt-fondo-control: var(--color-background-secondary, #f5f4ef);
+  --mt-fondo-campo: var(--color-background-primary, #ffffff);
+  --mt-borde-campo: var(--color-border-primary, #85837b);
+  --mt-foco: var(--color-ring-primary, #2c5cc5);
+  --mt-peligro: var(--color-text-danger, #b3261e);
+  --mt-aviso: var(--color-text-warning, #9a5b00);
+  --mt-primario: var(--color-ring-primary, #2c5cc5);
+  --mt-primario-texto: var(--color-text-inverse, #ffffff);
+}
+
+[data-theme="dark"] {
+  --mt-texto: var(--color-text-primary, #f2f1ec);
+  --mt-texto-suave: var(--color-text-secondary, #b5b3ab);
+  --mt-borde: var(--color-border-tertiary, #3d3c38);
+  --mt-fondo-control: var(--color-background-secondary, #2a2a27);
+  --mt-fondo-campo: var(--color-background-primary, #1f1f1e);
+  --mt-borde-campo: var(--color-border-primary, #77756e);
+  --mt-foco: var(--color-ring-primary, #8fb0ff);
+  --mt-peligro: var(--color-text-danger, #ff8a80);
+  --mt-aviso: var(--color-text-warning, #f2b84b);
+  --mt-primario: var(--color-ring-primary, #8fb0ff);
+  --mt-primario-texto: var(--color-text-inverse, #1f1f1e);
+}
+
+.mt {
+  color: var(--mt-texto);
+  font-family: var(--font-sans, system-ui, -apple-system, "Segoe UI", sans-serif);
+  font-size: var(--font-text-sm-size, 14px);
+  line-height: 1.4;
+  padding: 8px 4px;
+}
+
+.mt-cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 8px;
+}
+
+.mt-cabecera h2,
+.mt-bloque h3 {
+  margin: 0;
+  font-size: var(--font-heading-sm-size, 16px);
+  font-weight: var(--font-weight-semibold, 600);
+}
+
+.mt-total {
+  margin: 0;
+  font-weight: var(--font-weight-semibold, 600);
+}
+
+.mt-bloque {
+  margin: 12px 0;
+}
+
+.mt-lista {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+}
+
+.mt-fila {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--mt-borde);
+}
+
+.mt-tiempo {
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-weight-semibold, 600);
+}
+
+.mt-titulo {
+  flex: 1 1 12ch;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.mt-titulo bdi {
+  display: inline-block;
+}
+
+.mt-dato,
+.mt-vacio {
+  display: block;
+  margin: 4px 0;
+  color: var(--mt-texto-suave);
+}
+
+.mt-revisar,
+.mt-aviso-limite {
+  display: block;
+  color: var(--mt-aviso);
+  font-weight: var(--font-weight-semibold, 600);
+}
+
+.mt-aviso {
+  color: var(--mt-peligro);
+}
+
+.mt-campo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 8px 0;
+}
+
+.mt-campo input,
+.mt-campo select {
+  font: inherit;
+  color: var(--mt-texto);
+  background: var(--mt-fondo-campo);
+  border: 1px solid var(--mt-borde-campo);
+  border-radius: var(--border-radius-sm, 6px);
+  padding: 4px 8px;
+}
+
+.mt-boton {
+  font: inherit;
+  color: var(--mt-texto);
+  background: var(--mt-fondo-control);
+  border: 1px solid var(--mt-borde-campo);
+  border-radius: var(--border-radius-sm, 6px);
+  padding: 4px 12px;
+  cursor: pointer;
+}
+
+.mt-boton-primario {
+  color: var(--mt-primario-texto);
+  background: var(--mt-primario);
+  border-color: var(--mt-primario);
+}
+
+.mt-boton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.mt input:focus-visible,
+.mt select:focus-visible,
+.mt button:focus-visible {
+  outline: 2px solid var(--mt-foco);
+  outline-offset: 2px;
+}
+
+.mt-formulario {
+  margin: 8px 0;
+  padding: 8px 12px;
+  border: 1px solid var(--mt-borde);
+  border-radius: var(--border-radius-md, 8px);
+}
+
+.mt-recordatorio {
+  margin: 8px 0;
+  color: var(--mt-texto-suave);
+}
+
+.mt-error-campo {
+  margin: 4px 0;
+  color: var(--mt-peligro);
+}
+
+.mt-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
