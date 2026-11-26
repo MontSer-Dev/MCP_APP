@@ -61,7 +61,7 @@ Cada amenaza tiene una parte y una prueba; ninguna queda sin dueño.
 | AM-40 | Iniciar, parar, corregir o anular sesiones de otro técnico | E, T | 12 | `test/domain/sessions/session-service.test.ts` (bloque de abuso); `test/mcp/start-task.test.ts`, `stop-task.test.ts`, `correct-session.test.ts`, `cancel-session.test.ts` |
 | AM-41 | Cronómetro olvidado | T | 12 | `test/domain/time/session-review.test.ts`; `test/mcp/my-work.test.ts`; `test/domain/hours/hours-service.test.ts` (`teamWeek`) |
 | AM-42 | Doble imputación por solape de sesiones | T | 12 | `test/domain/time/allocation.property.test.ts`; `test/domain/time/allocation.test.ts` |
-| AM-43 | Corregir o anular horas con el mes cerrado | T | 12 | `test/domain/sessions/session-service.test.ts` («mes cerrado (D11)»); `test/mcp/correct-session.test.ts`; `test/mcp/cancel-session.test.ts` |
+| AM-43 | Corregir o anular horas con el mes cerrado (y cronómetros abiertos al cerrar) | T | 12 | `test/domain/sessions/session-service.test.ts` («mes cerrado (D11)»); `test/mcp/correct-session.test.ts`; `test/mcp/cancel-session.test.ts` |
 | AM-44 | Fuga de alias, identificadores u horas ajenas por `consultar_horas`, `mi_trabajo` o `mi_equipo` | I | 12 | `test/mcp/hours-abuse.test.ts`; `test/domain/hours/hours-abuse.test.ts` |
 | AM-45 | Texto malicioso en el título de una tarea mostrado en los widgets de horas o leído por el modelo | LLM | 12 | `test/mcp/hours-abuse.test.ts` («el contenido de las tareas es dato no fiable»); `test/views/mi-trabajo/view.test.tsx` |
 | AM-46 | Vincular una tarea a un presupuesto o subcliente de otro cliente | T | 12 | `test/domain/task-catalog-links.test.ts`; `test/mcp/task-catalog-links.test.ts` |
@@ -761,6 +761,7 @@ Añadida en la Parte 12. Plan, prueba 1.
 - **Parte:** 12.
 - **Prueba de abuso:** `test/mcp/start-task.test.ts` y `test/mcp/stop-task.test.ts` (bloques «entrada estricta (S6.1)»); `test/domain/sessions/session-service.test.ts` («ignora cualquier hora, propietario o id que llegue por casting», «ignora una hora de fin enviada por casting», «la firma de iniciar y parar no admite hora externa (S6.1)»). Son pruebas automáticas.
 - **Riesgo residual:** (1) `corregir_sesion` **sí** permite al técnico propietario poner cualquier inicio y fin del pasado dentro de un mes abierto (no de futuro). Es el diseño (D8, D11): la defensa es la auditoría del valor anterior y nuevo, no impedirlo. (2) Si el reloj del servidor estuviera mal, todas las horas lo estarían: no hay comprobación contra una fuente de hora externa. (3) No se ha probado con el reloj real durante un cambio de hora.
+- **Nota (2026-11-26):** `corregir_sesion` rechaza ahora que una sesión dure más de 7 días (`MAX_SESSION_MS`; hallazgo B3 del verificador). Es un tope de seguridad elegido por el orquestador, no una regla del plan; prueba automática en `test/domain/sessions/session-service.test.ts`.
 
 ### AM-39. Abuso de secuencias de iniciar y parar (Denegación de servicio, OWASP LLM06)
 
@@ -801,6 +802,7 @@ Añadida en la Parte 12. Plan, prueba 9 (D8).
 - **Parte:** 12.
 - **Prueba de abuso:** `test/domain/sessions/session-service.test.ts` («pruebas de abuso: solo el técnico propietario escribe sesiones (S6.9, D8)»: cada rol sin escritura y un técnico contra la sesión de otro); por herramienta, los bloques de abuso de `test/mcp/start-task.test.ts`, `stop-task.test.ts`, `correct-session.test.ts` y `cancel-session.test.ts` (cada rol sin escritura y «la sesión de otro técnico y una inexistente responden igual»). Automáticas.
 - **Riesgo residual:** no se ha probado con tokens reales de un Keycloak (el rol sale de `realm_access.roles`; ver `docs/roles-y-permisos.md`). `anular_sesion` no pide un permiso de un solo uso (decisión H-6 pendiente en `docs/privacidad/horas-parte-12.md`).
+- **Nota (2026-11-26, hallazgo B4):** el residual sobre `anular_sesion` queda **resuelto** por decisión del responsable: ahora pide el permiso de un solo uso en dos pasos (un uso, caduca a 2 minutos, ligado a persona, recurso `sesion` y `sid`; un permiso de tarea o presupuesto no sirve). Pruebas automáticas: `test/mcp/cancel-session.test.ts`. **No comprobado:** ningún widget llama todavía a `anular_sesion` ni `corregir_sesion` (sin pantalla de confirmación) y no hay prueba manual.
 
 ### AM-41. Cronómetro olvidado (Manipulación por omisión)
 
@@ -860,6 +862,7 @@ Añadida en la Parte 12. Plan, prueba 8 (D11). Continúa AM-27, que en la Parte 
 - **Parte:** 12.
 - **Prueba de abuso:** `test/domain/sessions/session-service.test.ts` (bloque «mes cerrado (D11)»: no se puede iniciar, parar, corregir ni anular; «el mes que se consulta es el del inicio de la sesión»; «rechaza mover el inicio a un mes cerrado»); `test/mcp/correct-session.test.ts` y `test/mcp/cancel-session.test.ts` («con el mes cerrado se rechaza con el error genérico»). Automáticas.
 - **Riesgo residual:** una sesión que **empieza** en un mes abierto y termina en uno cerrado se trata como del mes abierto (supuesto L5). Sigue sin haber interfaz para cerrar o reabrir un mes (AM-27): la protección está en el servidor, pero nada la activa desde la aplicación.
+- **Nota (2026-11-26, hallazgo B2, decisión del responsable):** al cerrar un mes, las sesiones abiertas que empezaron en él se cierran con fin = el menor entre el cierre y las 00:00 de Madrid del día 1 siguiente, en una sola transacción con el cierre y la auditoría (acción `corregir`, recurso `sesion`, `cierreDeMes`); reabrir no las reabre. Pruebas automáticas: `test/domain/period-close-sessions.test.ts`; `test/persistence/postgres-period-close-sessions.integration.test.ts` (PostgreSQL: pasó el 2026-11-26 en la base del contenedor de desarrollo, no en una base vacía como la CI). **NO COMPROBADO:** no existe herramienta MCP de «cerrar mes» ni prueba manual. **Riesgo residual PENDIENTE de decisión:** `isOpenFor` y `monthOf` (Parte 10) calculan el mes en UTC y el cierre de sesiones usa el de Madrid; una sesión que empieza entre las 00:00 y las 02:00 de Madrid del día 1 puede comprobarse contra el mes UTC anterior. Alinear a Madrid afecta también a las tareas de la Parte 10.
 
 ### AM-44. Fuga de alias, identificadores u horas ajenas por las herramientas de horas (Divulgación)
 

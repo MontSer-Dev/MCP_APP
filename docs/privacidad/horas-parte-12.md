@@ -64,6 +64,11 @@ El código no tiene ninguna función que compare técnicos por productividad ni 
 
 La descripción y el título de una tarea son texto libre. **No deben contener datos personales de terceros.** El widget «Mi trabajo» lo recuerda al crear una tarea nueva (prueba automática: `test/views/mi-trabajo/new-task.test.tsx`, «se abre con un botón y recuerda que la descripción no lleva datos de terceros (D1)»). Que se muestre en un cliente real **no está comprobado**.
 
+## Cambios de la segunda ronda (2026-11-26)
+
+- **Cierre de mes.** Al cerrar un mes se cierran las sesiones abiertas que empezaron en él (fin = el menor entre el cierre y las 00:00 de Madrid del día 1 siguiente), con una fila de auditoría por sesión (acción `corregir`, recurso `sesion`, marca `cierreDeMes`) en la misma transacción. No añade datos personales nuevos; sí añade filas a `app.audit_changes`, que entran en el plazo de conservación pendiente H-2. Detalle en `docs/horas-y-reparto.md`. No existe aún la herramienta MCP de cerrar mes.
+- **Tope de 7 días** al corregir una sesión: tope de seguridad elegido por el orquestador, no una regla del plan.
+
 ## Qué controles existen
 
 1. **Identidad solo del servidor.** El propietario de una sesión sale del contexto autenticado; ninguna entrada admite propietario, alias o `tecnico_id` (contratos estrictos y `test/mcp/hours-abuse.test.ts`, «un técnico solo ve su alias aunque pida un motivo o todo el intervalo»).
@@ -94,6 +99,8 @@ No se han asignado responsables ni fechas.
 | H-4 | Cómo atender una petición de supresión de las horas de una persona | Definir un procedimiento y su efecto en la auditoría y las copias | Por asignar | Por asignar |
 | H-5 | Aviso explícito a las personas de que las horas no son registro de jornada ni evaluación (D7) | Incluirlo en la información al personal y en el widget | Por asignar | Por asignar |
 | H-6 | ¿Debe `anular_sesion` exigir un permiso de un solo uso como `borrar_tarea`? | Valorarlo: hoy no lo exige | Por asignar | Por asignar |
+
+> **Nota (2026-11-26):** H-6 está **resuelta** por decisión del responsable (hallazgo B4): `anular_sesion` pide ahora el permiso de un solo uso, en dos pasos, ligado a persona, recurso (`sesion`) y sesión de Keycloak, y caduca a los 2 minutos (`test/mcp/cancel-session.test.ts`, prueba automática). **No comprobado:** ningún widget llama todavía a `anular_sesion` ni a `corregir_sesion`; no hay pantalla de confirmación ni prueba manual. La fila H-6 se deja como estaba.
 | H-7 | Actualizar el registro de actividades de tratamiento y la clasificación de datos con esta valoración | Sí, antes de datos reales | Por asignar | Por asignar |
 
 Mientras esas decisiones no estén tomadas, **no se usan datos reales de horas**.

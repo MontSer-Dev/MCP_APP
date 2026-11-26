@@ -138,6 +138,23 @@ Una sesión de **más de 10 horas** queda marcada con `revisar` (`needsReview` e
 - Una sesión cerrada no se reabre al corregir (supuesto L5).
 - Pruebas: bloques «corregir», «anular» y «mes cerrado (D11)» de `test/domain/sessions/session-service.test.ts`; contrato de repositorio (`corregir`, `anular`, «si falla la auditoría…») en `test/persistence/session-repository-contract.ts`; y por herramienta `test/mcp/correct-session.test.ts` y `test/mcp/cancel-session.test.ts`.
 - **Observación:** `anular_sesion` **no** exige el permiso temporal de un solo uso que sí exige `borrar_tarea`. Está documentado en el código como «cosa de la capa MCP» y la herramienta no lo pide. El responsable no ha decidido si debe exigirlo.
+- **Nota (2026-11-26, decisión del responsable):** la observación anterior queda **superada**. `anular_sesion` pide ahora el **permiso de un solo uso**, en dos pasos, como `borrar_tarea`: la primera llamada (solo `sesion_id`) comprueba con la política que se puede anular y devuelve `{ status: "confirmacion_requerida", confirmacion, caduca_en }`, sin anular ni auditar; la segunda (`sesion_id` y `confirmacion`) gasta el permiso y devuelve `{ status: "anulada", sesion_id }`. El permiso es de un solo uso, caduca a los 2 minutos y va ligado a la persona, al recurso exacto (tipo `sesion`) y a la sesión de Keycloak (`sid`); un permiso de tarea o de presupuesto con el mismo identificador no sirve. El servicio revalida el mes antes de borrar. Pruebas automáticas: `test/mcp/cancel-session.test.ts` (bloques «paso 1», «paso 2» y «un permiso que no vale»). **No comprobado:** ningún widget llama todavía a `anular_sesion` ni a `corregir_sesion`, así que no hay pantalla de confirmación construida ni prueba manual.
+
+### Tope de duración al corregir (7 días)
+
+`corregir_sesion` rechaza que una sesión dure **más de 7 días** (`MAX_SESSION_MS` en `src/domain/sessions/session.ts`; mensaje «Una sesión no puede durar más de 7 días.»). Motivo: un año mal escrito haría que cada consulta de horas recorriera décadas día a día y bloqueara el servidor (hallazgo B3 del verificador, arreglado). **Es un tope de seguridad elegido por el orquestador, no una regla del plan.** Se comprueba después del mes abierto, para que una denegación por mes cerrado gane a un error de entrada. Prueba automática: `test/domain/sessions/session-service.test.ts` (caso «la sesión duraría más de 7 días»).
+
+## Al cerrar el mes se cierran las sesiones abiertas
+
+**Decisión del responsable (2026-11-26):** «si administración cierra el mes, que se cierren las tareas abiertas. Y si el técnico debe abrirlo nuevamente, porque no está finalizada que la vuelve a crear. Porque si se queda abierta, mientras se dan cuenta, administracion abre o no abre... se computan horas que no debieran.» Resuelve el hallazgo B2.
+
+- Al cerrar un mes, las sesiones **abiertas que EMPEZARON en él** (mes de Madrid) se cierran con fin = el **menor** entre el instante del cierre y las 00:00 de Madrid del día 1 del mes siguiente (`closeMonth` en `src/domain/period-service.ts`). Así nunca se computan horas fuera del mes cerrado.
+- El cierre del mes, el cierre de las sesiones y su auditoría son **una sola transacción** (`closeMonthAudited`, `src/persistence/postgres-period-repository.ts`). Cada sesión cerrada deja una fila en `app.audit_changes`: acción `corregir`, recurso `sesion`, valor anterior `endedAt: null` y nuevo con el fin y la marca `cierreDeMes`. Si falla cualquiera, no se aplica ninguno.
+- **Reabrir el mes NO reabre las sesiones.** Si la tarea no estaba terminada, el técnico crea una sesión nueva.
+- `closeMonth` devuelve el número de sesiones cerradas (sin nombres ni identificadores de técnico).
+- Pruebas automáticas: `test/domain/period-close-sessions.test.ts` (en memoria: ejemplo de una sesión que empieza a las 17:00 del día 30 y suma 7 h, cambios de hora, atomicidad, reabrir) y `test/persistence/postgres-period-close-sessions.integration.test.ts` (PostgreSQL; **no se ejecutó al escribir este documento**).
+- **NO COMPROBADO:** no existe todavía una herramienta MCP de «cerrar mes» (solo el servicio y sus pruebas automáticas) y no hay prueba manual.
+- **Riesgo residual PENDIENTE de decisión:** `isOpenFor` y `monthOf` de la Parte 10 calculan el mes en **UTC**, mientras el cierre de sesiones usa el mes de **Madrid**. Una sesión que empieza entre las 00:00 y las 02:00 de Madrid del día 1 (verano) puede comprobarse contra el mes UTC anterior. Alinear el mes del servicio de periodos a Madrid también cambiaría las tareas de la Parte 10, por eso queda sin decidir.
 
 ## Lo que NO es
 

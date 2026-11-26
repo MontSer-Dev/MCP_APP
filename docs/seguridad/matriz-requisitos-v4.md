@@ -81,3 +81,12 @@ Notas:
 7. **Alcance.** Se listan las filas cuyo control cambia o se apoya en algo que la Parte 12 construyó; la columna «Partes» de la tabla original solo menciona la 12 en POL-003, INT-001 e INT-002.
 8. **Amenazas nuevas.** AM-38 a AM-46 en `docs/amenazas.md` enlazan cada amenaza con su prueba automática y su riesgo residual.
 9. **Lo que NO está comprobado en la Parte 12:** los widgets «Mi trabajo» y «Mi equipo» en un cliente real (Claude Desktop); el build de las vistas; la prueba manual de las herramientas con el Keycloak de desarrollo; la medida real de rendimiento del cálculo de horas; el comportamiento con el reloj real durante un cambio de hora; la ejecución de las pruebas de PostgreSQL de sesiones, de horas y de concurrencia al escribir este documento.
+
+## Segunda ronda de la Parte 12 (2026-11-26)
+
+Ninguna fila pasa a «Cumplido»: falta prueba manual.
+
+10. **INT-001 (actualización).** La decisión del responsable resuelve la observación de la fila de arriba: `anular_sesion` pide ahora el permiso de un solo uso en dos pasos (un uso, caduca a 2 minutos, ligado a persona, recurso `sesion` y sesión de Keycloak; un permiso de tarea o presupuesto no sirve). Evidencia automática: `test/mcp/cancel-session.test.ts`. Estado: **Parcial**. **No comprobado:** ningún widget llama a `anular_sesion` ni a `corregir_sesion` (sin pantalla de confirmación) y no hay prueba manual.
+11. **INT-002.** Misma evidencia de permiso de un solo uso para sesiones (reutilizado, caducado, de otro recurso, de otra persona, de otra `sid`) en `test/mcp/cancel-session.test.ts`. Sigue **Parcial**.
+12. **Cierre de mes con sesiones abiertas (D11).** Al cerrar el mes se cierran las sesiones abiertas que empezaron en él, en una transacción con la auditoría (`test/domain/period-close-sessions.test.ts`; PostgreSQL: `test/persistence/postgres-period-close-sessions.integration.test.ts`: pasó el 2026-11-26 en la base del contenedor de desarrollo, no en una base vacía como la CI). **No comprobado:** no existe herramienta MCP de «cerrar mes» y no hay prueba manual. **Pendiente de decisión:** el mes del servicio de periodos (Parte 10) se calcula en UTC y el cierre de sesiones usa el de Madrid (franja 00:00 a 02:00 de Madrid del día 1).
+13. **Tope de 7 días** al corregir una sesión: tope de seguridad elegido por el orquestador, no una regla del plan (prueba automática en `test/domain/sessions/session-service.test.ts`).
