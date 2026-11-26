@@ -12,6 +12,7 @@
     "dev": "mcp-use dev",
     "start": "mcp-use start",
     "migrate": "node src/persistence/migrate-cli.ts",
+    "importar:catalogos": "node src/import/main.ts",
     "typecheck": "mcp-use typecheck",
     "test": "vitest run",
     "lint": "eslint . --max-warnings 0",
