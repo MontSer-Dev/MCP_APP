@@ -36,6 +36,10 @@ export const WRITE_TOOLS: ReadonlySet<string> = new Set([
   "completar_tarea",
   "editar_tarea",
   "borrar_tarea",
+  // Parte 11: escrituras de catálogos y presupuestos. La lista es cerrada: una herramienta de escritura que no
+  // esté aquí se salta los límites de escrituras por minuto y por día.
+  "gestionar_catalogo",
+  "gestionar_presupuestos",
 ]);
 
 /** Límite que ha rechazado una petición; conjunto cerrado (docs/monitorizacion.md, sección 2.3). */
