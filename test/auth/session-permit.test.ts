@@ -25,7 +25,7 @@ async function arrancar(): Promise<TaskServer> {
 }
 
 const enSesion = (sid: string): { authorization: string } => ({
-  authorization: `Bearer ${emisor.firmar(emisor.datos({ scope: LEER_Y_ESCRIBIR, sub: LUIS, sid }))}`,
+  authorization: `Bearer ${emisor.firmar(emisor.datos({ scope: LEER_Y_ESCRIBIR, sub: LUIS, sid, realm_access: { roles: ["tecnico"] } }))}`,
 });
 
 interface Respuesta {

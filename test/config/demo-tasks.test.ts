@@ -3,16 +3,18 @@
 // autorización), solo para el usuario local, e incluyen títulos «trampa» para la prueba manual de abuso.
 import { describe, expect, it } from "vitest";
 import { DEMO_TASKS, seedDemoTasks } from "../../src/config/demo-tasks.ts";
-import { createTaskService } from "../../src/domain/task-service.ts";
+import { createTaskService, type TaskActor } from "../../src/domain/task-service.ts";
 import { InMemoryTaskRepository } from "../../src/persistence/in-memory-task-repository.ts";
-import { ownerOnlyPolicy } from "../../src/security/authorization.ts";
+import { authorize } from "../../src/security/authorization.ts";
 
 const ANA = "0000aaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
 const OTRO = "1111aaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
+const tecnico = (id: string): TaskActor => ({ id, role: "tecnico" });
 
 function nuevoServicio() {
   return createTaskService({
-    authorizer: ownerOnlyPolicy,
+    authorize,
+    isMonthOpen: () => Promise.resolve(true),
     repository: new InMemoryTaskRepository(),
   });
 }
@@ -23,8 +25,8 @@ describe("datos ficticios de ejemplo", () => {
 
     await seedDemoTasks(service, ANA);
 
-    expect((await service.listTasks(ANA, {})).total).toBe(DEMO_TASKS.length);
-    expect((await service.listTasks(OTRO, {})).total).toBe(0);
+    expect((await service.listTasks(tecnico(ANA), {})).total).toBe(DEMO_TASKS.length);
+    expect((await service.listTasks(tecnico(OTRO), {})).total).toBe(0);
   });
 
   it("cubre las tres prioridades, los dos estados y alguna fecha límite", async () => {
@@ -32,7 +34,7 @@ describe("datos ficticios de ejemplo", () => {
 
     await seedDemoTasks(service, ANA);
 
-    const { tasks } = await service.listTasks(ANA, {});
+    const { tasks } = await service.listTasks(tecnico(ANA), {});
     expect(new Set(tasks.map((tarea) => tarea.priority))).toEqual(
       new Set(["baja", "media", "alta"]),
     );

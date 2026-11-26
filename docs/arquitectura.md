@@ -168,6 +168,15 @@ docs/  odd/  scripts/  .github/   Documentación, documentos ODD, utilidades de 
 
 Interfaz (Anexo V4.3): `autorizar({ sujeto, accion, recurso, finalidad_aprobada, detalle, contexto_servidor })`.
 
+**Cómo es en el código desde la Parte 10** (la interfaz del Anexo V4.3 es la referencia de diseño; esto es lo implementado):
+
+- **Puerto, en el dominio:** `src/domain/authorization.ts` define `AccessRequest` (`role`, `action`, `relation`, `monthOpen`, `reason`), `AccessDecision` (permitido con un `Scope`, o denegado) y el tipo `Authorize` que se inyecta en los servicios. El dominio no importa la política.
+- **Política, en seguridad:** `src/security/authorization.ts` exporta `authorize`, la única función que decide. Cuatro roles (`tecnico`, `responsable`, `administracion`, `direccion`), acciones y tres relaciones con el dato (`propio`, `equipo`, `ajeno`). Deniega un rol desconocido o `null`, una relación o acción desconocida y toda combinación no prevista. Prueba: `test/security/permission-matrix.test.ts`.
+- **El rol viene del token:** `roleFromClaims` (`src/auth/caller-role.ts`) lo lee de `realm_access.roles` del token ya verificado y lo pone en el contexto autenticado en `src/auth/oauth-provider.ts`. Sin rol conocido o con más de uno, es `null` y se deniega. Origen y motivos: `docs/adr/005-origen-del-rol-y-de-la-jerarquia.md`. Explicación por rol: `docs/roles-y-permisos.md`.
+- **Conjunto visible en la consulta:** la decisión devuelve un ámbito (`Scope`); `visibleWindows` (`src/domain/team.ts`) lo convierte en ventanas por propietario y fechas, y el repositorio las aplica dentro de la consulta (`findActiveVisibleById` y `findActiveVisible`, `src/domain/task-repository.ts`). Lo ajeno responde «no encontrada». Pruebas: `test/domain/team-visibility.test.ts` y el bloque «conjunto visible» de `test/persistence/task-repository-contract.ts`. Hoy solo lo usan las pruebas: las herramientas existentes son «mis tareas» (`ownerId = actor.id`) y los ámbitos amplios llegan con las Partes 11 y 12.
+- **Cierre de mes (D11):** las escrituras de tareas piden a `authorize` con `monthOpen`; el mes de una tarea es el de su `createdAt` (UTC) y, con el mes cerrado, se deniega con `no_autorizado` (`src/domain/task-service.ts`, `src/domain/period-service.ts`).
+- **Auditoría de cambios en una sola transacción (S9):** editar, completar y borrar una tarea, y cerrar o reabrir un mes, guardan el cambio y su registro en `app.audit_changes` (valor anterior y nuevo) en UNA transacción: `TaskRepository.updateAudited` y `PeriodRepository.setStateAudited`. Si falla cualquiera de los dos, no se aplica ninguno y el error se propaga; si el cambio no afecta a ninguna fila, se revierte sin registrar. Con persistencia en memoria el comportamiento es el mismo. La tabla es de solo inserción (`migrations/app/006-roles-hierarchy-periods-audit.sql`). Pruebas: `test/domain/task-month-audit.test.ts` y `test/domain/period-service.test.ts` (bloques «S9»), y los contratos `test/persistence/task-repository-contract.ts` y `test/persistence/period-repository-contract.ts`, que se ejecutan en memoria y en PostgreSQL.
+
 **Reglas de diseño (CLAUDE.md y V4.3):**
 
 - **Única:** ninguna herramienta comprueba permisos por su cuenta.
@@ -185,7 +194,7 @@ Interfaz (Anexo V4.3): `autorizar({ sujeto, accion, recurso, finalidad_aprobada,
 | 4, lectura | El técnico ve lo suyo; el responsable, lo suyo y lo de sus técnicos en las fechas en que estuvieron a su cargo; Administración, todo; Dirección, resúmenes, y el detalle por técnico indicando el motivo, que queda auditado |
 | 4, escritura | Tareas y horas: solo el propio técnico, sobre lo suyo (D8). Presupuestos: solo Administración (D10). Clientes, subclientes, proyectos y bloques: cualquier rol, solo desde el widget (D9, D12). Cierre y reapertura de mes: Administración (D11). Usuarios, roles y asociaciones: fuera del chat (D15) |
 
-La Etapa 4 añade reglas y pruebas a la misma función; no cambia su interfaz.
+La Etapa 4 añade reglas y pruebas a la misma función; no cambia su interfaz. La Parte 10 ya añadió la política de los cuatro roles (lectura y escritura de tareas, cierre de mes, presupuestos y detalle de Dirección); quedan para las Partes 11 y 12 las herramientas que usarán los ámbitos amplios.
 
 ## Modelo de datos
 

@@ -3,21 +3,33 @@
 // herramienta. El scope es un permiso del token, no de negocio: la función de autorización sigue
 // decidiendo sobre cada tarea.
 import type { MCPServer } from "mcp-use";
-import type { CallerIdentity } from "../auth/caller-identity.ts";
+import type { AuthenticatedCaller } from "../auth/caller-identity.ts";
+import type { IdentityResolver } from "../auth/identity-resolver.ts";
+import type { TaskActor } from "../domain/task-service.ts";
 
 export const SCOPE_READ = "tareas:leer";
 export const SCOPE_WRITE = "tareas:escribir";
 
-/** Servidor con OAuth: las herramientas reciben la identidad verificada en `ctx.auth.user`. */
-export type TaskServer = MCPServer<CallerIdentity>;
+/** Servidor con OAuth: las herramientas reciben la identidad y el rol verificados en `ctx.auth.user`. */
+export type TaskServer = MCPServer<AuthenticatedCaller>;
 
-/** Lo que una herramienta sabe de quien llama: la identidad verificada del token, si la hay. */
+/** Lo que una herramienta sabe de quien llama: la identidad y el rol verificados del token, si los hay. */
 export interface ToolAuthContext {
-  readonly auth?: { readonly user: CallerIdentity };
+  readonly auth?: { readonly user: AuthenticatedCaller };
 }
 
 /**
- * Identificador interno de quien llama, resuelto desde el contexto autenticado del servidor (Parte 7, C5).
- * Nunca desde los argumentos de una herramienta ni desde la interfaz. Sin identidad, falla.
+ * Quien llama, resuelto desde el contexto autenticado del servidor (Parte 7, C5; Parte 10, S8.6): el
+ * identificador interno y el rol. Nunca desde los argumentos de una herramienta ni desde la interfaz.
+ * Sin identidad, falla.
  */
-export type CurrentSubject = (ctx: ToolAuthContext) => Promise<string>;
+export type CurrentActor = (ctx: ToolAuthContext) => Promise<TaskActor>;
+
+/** Construye `currentActor`: el id sale de `identities.resolve` y el rol, de `ctx.auth.user.role`. */
+export function createCurrentActor(identities: IdentityResolver): CurrentActor {
+  return async (ctx) => {
+    if (ctx.auth === undefined) throw new Error("Unauthenticated tool call");
+    const { role, ...identity } = ctx.auth.user;
+    return { id: await identities.resolve(identity), role };
+  };
+}

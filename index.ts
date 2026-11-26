@@ -8,6 +8,7 @@ import { assertProductionReady } from "./src/config/production-config.js";
 import { seedDemoTasks } from "./src/config/demo-tasks.js";
 import { loadServerConfig } from "./src/config/server-config.js";
 import { SERVER_INFO } from "./src/config/server-info.js";
+import { createPeriodService } from "./src/domain/period-service.js";
 import { createTaskService } from "./src/domain/task-service.js";
 import { registerBodyLimit } from "./src/http/body-limit.js";
 import { registerResponseHeaders } from "./src/http/cache-headers.js";
@@ -22,9 +23,9 @@ import { registerCreateTask } from "./src/mcp/tools/create-task.js";
 import { registerDeleteTask } from "./src/mcp/tools/delete-task.js";
 import { registerEditTask } from "./src/mcp/tools/edit-task.js";
 import { registerListTasks } from "./src/mcp/tools/list-tasks.js";
-import type { ToolAuthContext } from "./src/mcp/tool-scopes.js";
+import { createCurrentActor } from "./src/mcp/tool-scopes.js";
 import { createPersistence } from "./src/persistence/create-persistence.js";
-import { ownerOnlyPolicy } from "./src/security/authorization.js";
+import { authorize } from "./src/security/authorization.js";
 import { createDeletePermits } from "./src/security/delete-permits.js";
 
 // MCP server (Parts 4 and 5). Tools go through the domain service and the central authorization policy.
@@ -89,8 +90,17 @@ registerResponseHeaders(server);
 // Part 6 (C3): exact Origin check (scheme, host and port); foreign origins get a generic 403.
 registerOriginGuard(server, serverConfig.allowedOrigins);
 
+// Part 10 (D11): a month closed by the administration role stops every change to its tasks. The period service owns
+// that state; the task service only asks it whether the month of a date is open.
+const periodService = createPeriodService({
+  authorizer: authorize,
+  repository: persistence.periods,
+});
+
+// Part 10 (S8): one authorization function for the four roles; the task service never decides permissions.
 const taskService = createTaskService({
-  authorizer: ownerOnlyPolicy,
+  authorize,
+  isMonthOpen: (date) => periodService.isOpenFor(date),
   repository: persistence.repository,
 });
 
@@ -104,11 +114,9 @@ const identities = persistence.identities(
     : undefined,
 );
 
-// Tools read the identity that mcp-use verified and mapped (ctx.auth.user). Without it, they deny.
-const currentSubject = (ctx: ToolAuthContext): Promise<string> => {
-  if (ctx.auth === undefined) return Promise.reject(new Error("Unauthenticated tool call"));
-  return identities.resolve(ctx.auth.user);
-};
+// Tools read the identity that mcp-use verified and mapped (ctx.auth.user): the internal id comes from the
+// identity resolver and the role from the token's realm role (Part 10, S8.6). Without it, they deny.
+const currentActor = createCurrentActor(identities);
 
 // Per-person limits. Middleware gets no ctx.auth, so it verifies the same token again with the shared
 // verifier (Part 7, C5); the result is kept per Request so both limits verify it only once.
@@ -142,7 +150,7 @@ registerWriteRateLimit(server, {
 });
 
 // Part 6 (C9): every write is audited, in PostgreSQL or in memory depending on PERSISTENCE (Part 8, A3).
-const deps = { taskService, currentSubject, audit: persistence.audit };
+const deps = { taskService, currentActor, audit: persistence.audit };
 
 // Exported so mcp-env.d.ts gives the widget each tool's input and output types. Visibility (Part 5):
 // listar_tareas, crear_tarea and completar_tarea are visible to the model and the App; editar_tarea and

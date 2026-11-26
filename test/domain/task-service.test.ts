@@ -2,11 +2,13 @@
 // («Pruebas que guiarán el desarrollo») o a un refuerzo V3/V4; ver odd/tasks/parte-03-dominio-persistencia.md.
 import { describe, expect, it } from "vitest";
 import { type NewTaskInput } from "../../src/domain/task.ts";
-import { createTaskService } from "../../src/domain/task-service.ts";
+import { createTaskService, type TaskActor } from "../../src/domain/task-service.ts";
 import { InMemoryTaskRepository } from "../../src/persistence/in-memory-task-repository.ts";
-import { ownerOnlyPolicy } from "../../src/security/authorization.ts";
+import { authorize } from "../../src/security/authorization.ts";
 
 const PEPE = "0000aaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
+const mesAbierto = (): Promise<boolean> => Promise.resolve(true);
+const tecnico = (id: string): TaskActor => ({ id, role: "tecnico" });
 const ID_GENERADO = "3f8b5a2e-6c1d-4e9a-8b7f-2d4c6e8a0b1c";
 const AHORA = new Date("2026-11-21T10:00:00.000Z");
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -14,7 +16,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 function servicioDePrueba() {
   const repository = new InMemoryTaskRepository();
   const service = createTaskService({
-    authorizer: ownerOnlyPolicy,
+    authorize,
+    isMonthOpen: mesAbierto,
     repository,
     now: () => AHORA,
     newId: () => ID_GENERADO,
@@ -26,7 +29,7 @@ describe("prueba 1: crear una tarea válida", () => {
   it("la deja pendiente, con id y fechas puestos por el sistema", async () => {
     const { service } = servicioDePrueba();
 
-    const tarea = await service.createTask(PEPE, { title: "Comprar pan" });
+    const tarea = await service.createTask(tecnico(PEPE), { title: "Comprar pan" });
 
     expect(tarea).toEqual({
       id: ID_GENERADO,
@@ -45,7 +48,7 @@ describe("prueba 1: crear una tarea válida", () => {
   it("guarda la tarea en el repositorio", async () => {
     const { repository, service } = servicioDePrueba();
 
-    const tarea = await service.createTask(PEPE, { title: "Comprar pan" });
+    const tarea = await service.createTask(tecnico(PEPE), { title: "Comprar pan" });
 
     expect(repository.snapshot()).toEqual([tarea]);
   });
@@ -60,7 +63,7 @@ describe("prueba 1: crear una tarea válida", () => {
       ownerId: "ffffeeee-dddd-4ccc-8bbb-aaaaaaaaaaaa",
     } as unknown as NewTaskInput;
 
-    const tarea = await service.createTask(PEPE, entradaManipulada);
+    const tarea = await service.createTask(tecnico(PEPE), entradaManipulada);
 
     expect(tarea).toMatchObject({
       id: ID_GENERADO,
@@ -72,12 +75,13 @@ describe("prueba 1: crear una tarea válida", () => {
 
   it("genera por defecto un id UUID y la fecha actual", async () => {
     const service = createTaskService({
-      authorizer: ownerOnlyPolicy,
+      authorize,
+      isMonthOpen: mesAbierto,
       repository: new InMemoryTaskRepository(),
     });
     const antes = Date.now();
 
-    const tarea = await service.createTask(PEPE, { title: "Comprar pan" });
+    const tarea = await service.createTask(tecnico(PEPE), { title: "Comprar pan" });
 
     expect(tarea.id).toMatch(UUID);
     expect(tarea.createdAt.getTime()).toBeGreaterThanOrEqual(antes);
@@ -92,7 +96,7 @@ describe("prueba 2: el título", () => {
   ])("rechaza un título %s y no guarda nada", async (_caso, title) => {
     const { repository, service } = servicioDePrueba();
 
-    await expect(service.createTask(PEPE, { title })).rejects.toMatchObject({
+    await expect(service.createTask(tecnico(PEPE), { title })).rejects.toMatchObject({
       code: "entrada_invalida",
     });
     expect(repository.snapshot()).toEqual([]);
@@ -101,8 +105,8 @@ describe("prueba 2: el título", () => {
   it("acepta un título de 120 caracteres y lo guarda sin los espacios de los extremos", async () => {
     const { service } = servicioDePrueba();
 
-    const largo = await service.createTask(PEPE, { title: "a".repeat(120) });
-    const conEspacios = await service.createTask(PEPE, { title: "  Comprar pan  " });
+    const largo = await service.createTask(tecnico(PEPE), { title: "a".repeat(120) });
+    const conEspacios = await service.createTask(tecnico(PEPE), { title: "  Comprar pan  " });
 
     expect(largo.title).toHaveLength(120);
     expect(conEspacios.title).toBe("Comprar pan");
@@ -114,7 +118,7 @@ describe("prueba 3: la prioridad y el resto de campos", () => {
     const { repository, service } = servicioDePrueba();
     const entrada = { title: "x", priority: "urgente" } as unknown as NewTaskInput;
 
-    await expect(service.createTask(PEPE, entrada)).rejects.toMatchObject({
+    await expect(service.createTask(tecnico(PEPE), entrada)).rejects.toMatchObject({
       code: "entrada_invalida",
     });
     expect(repository.snapshot()).toEqual([]);
@@ -123,7 +127,9 @@ describe("prueba 3: la prioridad y el resto de campos", () => {
   it.each(["baja", "media", "alta"] as const)("acepta la prioridad %s", async (priority) => {
     const { service } = servicioDePrueba();
 
-    await expect(service.createTask(PEPE, { title: "x", priority })).resolves.toMatchObject({
+    await expect(
+      service.createTask(tecnico(PEPE), { title: "x", priority }),
+    ).resolves.toMatchObject({
       priority,
     });
   });
@@ -132,7 +138,7 @@ describe("prueba 3: la prioridad y el resto de campos", () => {
     const { service } = servicioDePrueba();
 
     await expect(
-      service.createTask(PEPE, { title: "x", description: "a".repeat(1001) }),
+      service.createTask(tecnico(PEPE), { title: "x", description: "a".repeat(1001) }),
     ).rejects.toMatchObject({ code: "entrada_invalida" });
   });
 
@@ -141,7 +147,9 @@ describe("prueba 3: la prioridad y el resto de campos", () => {
     async (dueDate) => {
       const { service } = servicioDePrueba();
 
-      await expect(service.createTask(PEPE, { title: "x", dueDate })).rejects.toMatchObject({
+      await expect(
+        service.createTask(tecnico(PEPE), { title: "x", dueDate }),
+      ).rejects.toMatchObject({
         code: "entrada_invalida",
       });
     },
@@ -151,7 +159,7 @@ describe("prueba 3: la prioridad y el resto de campos", () => {
     const { service } = servicioDePrueba();
 
     await expect(
-      service.createTask(PEPE, { title: "x", dueDate: "2026-12-01" }),
+      service.createTask(tecnico(PEPE), { title: "x", dueDate: "2026-12-01" }),
     ).resolves.toMatchObject({ dueDate: "2026-12-01" });
   });
 });
@@ -160,19 +168,21 @@ describe("prueba 4: el límite de 500 tareas", () => {
   const LUIS = "1111aaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
 
   async function conTareas(service: ReturnType<typeof servicioDePrueba>["service"], n: number) {
-    for (let i = 0; i < n; i++) await service.createTask(PEPE, { title: `Tarea ${String(i)}` });
+    for (let i = 0; i < n; i++)
+      await service.createTask(tecnico(PEPE), { title: `Tarea ${String(i)}` });
   }
 
   it("al llegar a 500 tareas, crear otra se rechaza y no se guarda", async () => {
     const repository = new InMemoryTaskRepository();
     const service = createTaskService({
-      authorizer: ownerOnlyPolicy,
+      authorize,
+      isMonthOpen: mesAbierto,
       repository,
       now: () => AHORA,
     });
     await conTareas(service, 500);
 
-    await expect(service.createTask(PEPE, { title: "La 501" })).rejects.toMatchObject({
+    await expect(service.createTask(tecnico(PEPE), { title: "La 501" })).rejects.toMatchObject({
       code: "limite_alcanzado",
     });
     expect(repository.snapshot()).toHaveLength(500);
@@ -181,29 +191,33 @@ describe("prueba 4: el límite de 500 tareas", () => {
   it("el límite es por propietario: otro usuario puede seguir creando", async () => {
     const repository = new InMemoryTaskRepository();
     const service = createTaskService({
-      authorizer: ownerOnlyPolicy,
+      authorize,
+      isMonthOpen: mesAbierto,
       repository,
       now: () => AHORA,
     });
     await conTareas(service, 500);
 
-    await expect(service.createTask(LUIS, { title: "La de Luis" })).resolves.toMatchObject({
-      ownerId: LUIS,
-    });
+    await expect(service.createTask(tecnico(LUIS), { title: "La de Luis" })).resolves.toMatchObject(
+      {
+        ownerId: LUIS,
+      },
+    );
   });
 
   it("las tareas borradas no cuentan para el límite", async () => {
     const repository = new InMemoryTaskRepository();
     const service = createTaskService({
-      authorizer: ownerOnlyPolicy,
+      authorize,
+      isMonthOpen: mesAbierto,
       repository,
       now: () => AHORA,
     });
     await conTareas(service, 499);
-    const borrada = await service.createTask(PEPE, { title: "Borrada" });
+    const borrada = await service.createTask(tecnico(PEPE), { title: "Borrada" });
     await repository.insert({ ...borrada, deletedAt: AHORA });
 
-    await expect(service.createTask(PEPE, { title: "Cabe" })).resolves.toMatchObject({
+    await expect(service.createTask(tecnico(PEPE), { title: "Cabe" })).resolves.toMatchObject({
       title: "Cabe",
     });
   });
@@ -215,17 +229,21 @@ describe("prueba 5: listar", () => {
   async function escenario() {
     const repository = new InMemoryTaskRepository();
     const service = createTaskService({
-      authorizer: ownerOnlyPolicy,
+      authorize,
+      isMonthOpen: mesAbierto,
       repository,
       now: () => AHORA,
     });
-    const pan = await service.createTask(PEPE, { title: "Comprar pan", priority: "alta" });
-    const leche = await service.createTask(PEPE, { title: "Comprar leche", priority: "baja" });
-    const hecha = await service.createTask(PEPE, { title: "Hecha", priority: "alta" });
+    const pan = await service.createTask(tecnico(PEPE), { title: "Comprar pan", priority: "alta" });
+    const leche = await service.createTask(tecnico(PEPE), {
+      title: "Comprar leche",
+      priority: "baja",
+    });
+    const hecha = await service.createTask(tecnico(PEPE), { title: "Hecha", priority: "alta" });
     await repository.insert({ ...hecha, status: "completada" });
-    const borrada = await service.createTask(PEPE, { title: "Borrada" });
+    const borrada = await service.createTask(tecnico(PEPE), { title: "Borrada" });
     await repository.insert({ ...borrada, deletedAt: AHORA });
-    await service.createTask(LUIS, { title: "De Luis", priority: "alta" });
+    await service.createTask(tecnico(LUIS), { title: "De Luis", priority: "alta" });
     return { service, pan, leche };
   }
 
@@ -235,7 +253,7 @@ describe("prueba 5: listar", () => {
   it("devuelve solo las tareas del propietario, sin las borradas", async () => {
     const { service } = await escenario();
 
-    const resultado = await service.listTasks(PEPE, {});
+    const resultado = await service.listTasks(tecnico(PEPE), {});
 
     expect(titulos(resultado)).toEqual(["Comprar leche", "Comprar pan", "Hecha"]);
     expect(resultado.total).toBe(3);
@@ -244,27 +262,29 @@ describe("prueba 5: listar", () => {
   it("aplica los filtros de estado y prioridad, juntos o por separado", async () => {
     const { service } = await escenario();
 
-    expect(titulos(await service.listTasks(PEPE, { status: "pendiente" }))).toEqual([
+    expect(titulos(await service.listTasks(tecnico(PEPE), { status: "pendiente" }))).toEqual([
       "Comprar leche",
       "Comprar pan",
     ]);
-    expect(titulos(await service.listTasks(PEPE, { priority: "alta" }))).toEqual([
+    expect(titulos(await service.listTasks(tecnico(PEPE), { priority: "alta" }))).toEqual([
       "Comprar pan",
       "Hecha",
     ]);
     expect(
-      titulos(await service.listTasks(PEPE, { status: "pendiente", priority: "alta" })),
+      titulos(await service.listTasks(tecnico(PEPE), { status: "pendiente", priority: "alta" })),
     ).toEqual(["Comprar pan"]);
   });
 
   it("devuelve como mucho 100 tareas e informa del total", async () => {
     const service = createTaskService({
-      authorizer: ownerOnlyPolicy,
+      authorize,
+      isMonthOpen: mesAbierto,
       repository: new InMemoryTaskRepository(),
     });
-    for (let i = 0; i < 130; i++) await service.createTask(PEPE, { title: `T${String(i)}` });
+    for (let i = 0; i < 130; i++)
+      await service.createTask(tecnico(PEPE), { title: `T${String(i)}` });
 
-    const resultado = await service.listTasks(PEPE, {});
+    const resultado = await service.listTasks(tecnico(PEPE), {});
 
     expect(resultado.tasks).toHaveLength(100);
     expect(resultado.total).toBe(130);

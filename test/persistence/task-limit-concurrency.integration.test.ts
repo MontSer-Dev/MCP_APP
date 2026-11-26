@@ -8,7 +8,7 @@ import { type TaskRepository } from "../../src/domain/task-repository.ts";
 import { createTaskService } from "../../src/domain/task-service.ts";
 import { runMigrations } from "../../src/persistence/migrations.ts";
 import { PostgresTaskRepository } from "../../src/persistence/postgres-task-repository.ts";
-import { ownerOnlyPolicy } from "../../src/security/authorization.ts";
+import { authorize } from "../../src/security/authorization.ts";
 import { appPool, migratorPool } from "./test-database.ts";
 
 const MIGRATIONS = fileURLToPath(new URL("../../migrations/app", import.meta.url));
@@ -25,8 +25,11 @@ function conLatenciaTrasContar(repo: TaskRepository): TaskRepository {
     insert: (t) => repo.insert(t),
     insertWithinLimit: (t, max) => repo.insertWithinLimit(t, max),
     update: (t) => repo.update(t),
+    updateAudited: (t, event) => repo.updateAudited(t, event),
     findActiveById: (id, owner) => repo.findActiveById(id, owner),
     findActiveByOwner: (owner, filters, limit) => repo.findActiveByOwner(owner, filters, limit),
+    findActiveVisibleById: (id, visible) => repo.findActiveVisibleById(id, visible),
+    findActiveVisible: (visible, filters, limit) => repo.findActiveVisible(visible, filters, limit),
     countActiveByOwner: async (owner) => {
       const count = await repo.countActiveByOwner(owner);
       await new Promise((resolve) => setTimeout(resolve, 50));
@@ -76,13 +79,14 @@ describe("C12: el límite de 500 tareas con altas simultáneas", () => {
       Array.from({ length: SIMULTANEAS }, () => app.query("SELECT pg_sleep(0.02)")),
     );
     const service = createTaskService({
-      authorizer: ownerOnlyPolicy,
+      authorize,
+      isMonthOpen: () => Promise.resolve(true),
       repository: conLatenciaTrasContar(new PostgresTaskRepository(app)),
     });
 
     const resultados = await Promise.allSettled(
       Array.from({ length: SIMULTANEAS }, (_, i) =>
-        service.createTask(CARLA, { title: `Simultánea ${String(i)}` }),
+        service.createTask({ id: CARLA, role: "tecnico" }, { title: `Simultánea ${String(i)}` }),
       ),
     );
 

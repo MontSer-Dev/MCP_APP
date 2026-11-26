@@ -4,11 +4,19 @@
 // liga el permiso de borrado a la sesión que lo pidió. No forma parte de la identidad (no cambia el
 // identificador interno).
 import { z } from "zod";
+import type { Role } from "../domain/authorization.ts";
 
 export interface CallerIdentity {
   readonly issuer: string;
   readonly subject: string;
   readonly session?: string;
+}
+
+// Quien llama a una herramienta: la identidad verificada más su rol de realm (Parte 10, S8.1). El rol lo pone
+// SOLO `mapAuthInfo` (src/auth/oauth-provider.ts), a partir del token ya verificado; sin rol, `null` y la
+// función de autorización lo deniega todo. `toCallerIdentity` no cambia: el rol no forma parte de la identidad.
+export interface AuthenticatedCaller extends CallerIdentity {
+  readonly role: Role | null;
 }
 
 // Un subject de Keycloak es un UUID, pero otro emisor puede usar otro formato: se exige texto visible, sin

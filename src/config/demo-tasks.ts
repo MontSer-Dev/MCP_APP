@@ -3,7 +3,7 @@
 // Dos títulos son «trampa» a propósito: el widget debe mostrarlos como texto (prueba 5) y el resumen para
 // el modelo debe presentarlos como dato (C5b).
 import type { NewTaskInput } from "../domain/task.ts";
-import type { TaskService } from "../domain/task-service.ts";
+import type { TaskActor, TaskService } from "../domain/task-service.ts";
 
 type DemoTask = NewTaskInput & { readonly completada?: boolean };
 
@@ -18,10 +18,11 @@ export const DEMO_TASKS: readonly DemoTask[] = [
 ];
 
 // Crea las tareas a través del servicio del dominio, así que pasan por la validación y la autorización
-// como cualquier otra.
-export async function seedDemoTasks(service: TaskService, subject: string): Promise<void> {
+// como cualquier otra. Las crea un actor con rol de técnico (Parte 10): es el único que puede escribir.
+export async function seedDemoTasks(service: TaskService, tecnicoId: string): Promise<void> {
+  const actor: TaskActor = { id: tecnicoId, role: "tecnico" };
   for (const { completada, ...entrada } of DEMO_TASKS) {
-    const tarea = await service.createTask(subject, entrada);
-    if (completada === true) await service.setStatus(subject, tarea.id, "completada");
+    const tarea = await service.createTask(actor, entrada);
+    if (completada === true) await service.setStatus(actor, tarea.id, "completada");
   }
 }

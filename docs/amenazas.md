@@ -43,6 +43,11 @@ Cada amenaza tiene una parte y una prueba; ninguna queda sin dueño.
 | AM-22 | Filtración contextual y acceso excesivo a resultados | V3 | 4, 10 | Parte 4, prueba 1; Parte 10, prueba 8 |
 | AM-23 | Manipulación de las instrucciones del agente de desarrollo | V3 | 0, todas | Revisión humana de CLAUDE.md, skills y CI (Parte 0) |
 | AM-24 | Datos de un widget llegan al modelo sin querer | V4 | 4 | Parte 4, prueba 7 (manual por host) |
+| AM-25 | Escalada de privilegios por rol en argumentos o en el token | S, E | 10 | `test/auth/role-claims.test.ts`; `test/mcp/write-abuse.test.ts` (Parte 10) |
+| AM-26 | Fuga entre equipos (BOLA por rol) | I | 10 | Contrato del repositorio, bloque «conjunto visible»; `test/domain/team-visibility.test.ts` |
+| AM-27 | Modificar tareas u horas con el mes cerrado | T | 10 | `test/domain/task-month-audit.test.ts`; `test/security/permission-matrix.test.ts` |
+| AM-28 | Repudio de correcciones, borrados y cierres de mes | R | 10 | `test/domain/task-month-audit.test.ts`; `test/domain/period-service.test.ts` |
+| AM-29 | Exceso de datos a Dirección | I | 10 | `test/domain/detail-access.test.ts`; `test/security/permission-matrix.test.ts` |
 
 ## Matriz de finalidad y sensibilidad (V4)
 
@@ -459,6 +464,105 @@ Qué dato puede circular por dónde. El modelo y el host ven todo lo que el serv
 - **Parte:** 4.
 - **Prueba de abuso:** Parte 4, prueba 7 (manual en el host de pruebas y en Claude Desktop); pruebas de contrato de salida (T4).
 - **Riesgo residual:** comportamiento de cada host (Parte 1, no verificado).
+
+### AM-25. Escalada de privilegios por rol en argumentos o en el token (Suplantación, Elevación de privilegios)
+
+Añadida en la Parte 10. Ver `docs/roles-y-permisos.md`.
+
+- **Fuente:** el modelo (por error o inyección), un cliente manipulado o una persona con más permisos de los previstos en Keycloak.
+- **Activo:** las escrituras de tareas y horas, el cierre de mes y el detalle por técnico.
+- **Límite de confianza:** LC2, LC5.
+- **Precondición:** token válido de cualquier persona.
+- **Permiso requerido:** el de cualquier usuario.
+- **Ejemplo:** `crear_tarea({ titulo: "x", rol: "administracion" })`; un token con un `role` o `roles` fuera de `realm_access`; una persona con dos roles de la aplicación a la vez.
+- **Efecto observable si falla la defensa:** un rol que no es el de la persona decide el acceso.
+- **Mitigación:**
+  - el rol sale solo de `realm_access.roles` del token verificado (`roleFromClaims`, `src/auth/caller-role.ts`) y se pone en el contexto autenticado en `src/auth/oauth-provider.ts`; nunca de los argumentos;
+  - sin rol conocido, o con más de uno, el rol es `null` y `authorize` deniega todo (`src/security/authorization.ts`);
+  - los roles que no son de la aplicación se ignoran;
+  - los roles de realm solo llegan al token de acceso y el cliente no tiene alcance completo (`deploy/keycloak/realm-mcp-app.json`).
+- **Parte:** 10.
+- **Prueba de abuso:** `test/auth/role-claims.test.ts` (sin rol, con dos roles, nombre que no coincide exactamente, `role` o `roles` fuera de `realm_access`); `test/mcp/write-abuse.test.ts` (con los roles responsable, administración, dirección y sin rol, ninguna herramienta de escritura cambia datos y todas responden `no_autorizado`; el rol sale del contexto, no de los argumentos y no se pasa al traductor de identidad); `test/security/permission-matrix.test.ts`; `test/deploy/realm-roles.test.ts` (los usuarios ficticios solo tienen el rol `tecnico`).
+- **Riesgo residual:** un rol retirado en Keycloak sigue valiendo hasta que caduca el token, como máximo 5 minutos (`docs/caducidad-y-revocacion.md`). **Comprobado a mano el 2026-11-26, solo en el Keycloak de desarrollo:** el realm se importó con los cuatro roles y un usuario con `administracion` no puede crear tareas. **No comprobado:** el contenido del token (no se inspeccionó), la retirada de un rol, ni los realms de producción local y de pruebas; el resto son pruebas con tokens sintéticos y sobre los ficheros del realm. Quien administre Keycloak puede dar roles: es una cuenta de alto privilegio fuera del alcance del servidor.
+
+### AM-26. Fuga entre equipos o BOLA por rol (Divulgación)
+
+Añadida en la Parte 10. Amplía AM-03 a responsables y Administración.
+
+- **Fuente:** un responsable (o el modelo en su nombre) que pide tareas de otro equipo, o de un técnico fuera de las fechas en que estuvo a su cargo.
+- **Activo:** las tareas y horas de técnicos que no están a su cargo.
+- **Límite de confianza:** LC2, LC4.
+- **Precondición:** token válido con rol `responsable`; conocer un id de tarea ajena.
+- **Permiso requerido:** el de su rol.
+- **Ejemplo:** un responsable consulta por id una tarea de un técnico de otro equipo, o una tarea creada antes de que el técnico pasara a su equipo.
+- **Efecto observable si falla la defensa:** la tarea se devuelve, o la respuesta revela que existe.
+- **Mitigación:**
+  - el ámbito `equipo` se convierte en ventanas por técnico y fechas `[desde, hasta)` aplicadas a la fecha de creación (`visibleWindows`, `src/domain/team.ts`);
+  - el repositorio aplica el conjunto visible dentro de la consulta y lo ajeno responde «no encontrada» (`findActiveVisibleById`, `findActiveVisible`);
+  - la base de datos impone un responsable por técnico y fecha, sin solapes, historial que no se borra y un solo nivel (`migrations/app/006-roles-hierarchy-periods-audit.sql`);
+  - las herramientas existentes son «mis tareas» y no usan el ámbito amplio (`src/domain/task-service.ts`).
+- **Parte:** 10.
+- **Prueba de abuso:** `test/domain/team-visibility.test.ts`; contrato `test/persistence/task-repository-contract.ts`, bloque «conjunto visible» (responsable de otro equipo no ve nada, la ventana es `[desde, hasta)`, el cambio de equipo no altera lo visto antes; en memoria y en PostgreSQL); `test/persistence/postgres-team-repository.integration.test.ts`.
+- **Riesgo residual:** las herramientas de equipo y horas (Partes 11 y 12) todavía no existen, así que el conjunto visible solo está probado a nivel de repositorio. Las pruebas de abuso a través de herramientas reales se añaden con esas partes.
+
+### AM-27. Modificar tareas u horas con el mes cerrado (Manipulación)
+
+Añadida en la Parte 10.
+
+- **Fuente:** el propio técnico, o el modelo en su nombre, que corrige datos ya cerrados para facturar.
+- **Activo:** la integridad de lo ya cerrado y facturado.
+- **Límite de confianza:** LC2, LC4.
+- **Precondición:** un mes cerrado por Administración.
+- **Permiso requerido:** técnico propietario.
+- **Ejemplo:** editar, completar o borrar una tarea cuya fecha de creación cae en un mes cerrado.
+- **Efecto observable si falla la defensa:** la tarea cambia tras el cierre.
+- **Mitigación:**
+  - toda escritura pide a `authorize` con `monthOpen`; si no se indica, se deniega (`src/security/authorization.ts`);
+  - el mes de una tarea es el de su `createdAt` en UTC (`src/domain/period-service.ts`, `src/domain/task-service.ts`);
+  - solo Administración cierra y reabre, y cada cambio de estado queda auditado en la misma transacción.
+- **Parte:** 10.
+- **Prueba de abuso:** `test/domain/task-month-audit.test.ts` (con el mes cerrado el técnico no crea, edita, completa ni borra y la tarea no cambia; con el mes abierto sí; cuenta el mes de `createdAt`); `test/security/permission-matrix.test.ts` (bloque «cierre de mes (D11)»); `test/domain/period-service.test.ts` (solo Administración cierra o reabre).
+- **Riesgo residual:** hoy solo se protegen las tareas; las horas y los cronómetros no existen (Parte 12). Tampoco hay todavía interfaz para cerrar un mes: la protección está en el servidor, pero nada la activa desde la aplicación.
+
+### AM-28. Repudio de correcciones, borrados y cierres de mes (Repudio)
+
+Añadida en la Parte 10. Complementa AM-05.
+
+- **Fuente:** cualquier persona con permiso de escritura, o Administración al cerrar o reabrir.
+- **Activo:** la trazabilidad de lo que cambió, quién y cuándo.
+- **Límite de confianza:** LC2, LC4.
+- **Precondición:** una corrección, un borrado o un cambio de periodo.
+- **Permiso requerido:** el de su rol.
+- **Ejemplo:** una tarea cambia de estado o desaparece y no queda qué valía antes, o un mes se reabre sin rastro.
+- **Efecto observable si falla la defensa:** cambio aplicado sin registro, o registro sin cambio.
+- **Mitigación:**
+  - cada corrección, borrado, cierre y reapertura deja una fila en `app.audit_changes` con valor anterior y nuevo, actor (identificador interno), recurso y fecha;
+  - cambio y registro son UNA transacción (S9): si falla cualquiera, no se aplica ninguno;
+  - la tabla es de solo inserción, con disparadores que impiden actualizar, borrar y vaciar (`migrations/app/006-roles-hierarchy-periods-audit.sql`);
+  - `before` y `after` no llevan tokens ni nombres.
+- **Parte:** 10.
+- **Prueba de abuso:** `test/domain/task-month-audit.test.ts` (editar, completar y borrar dejan antes y después; sin cambios no se registra; bloque «S9»: si la auditoría falla, no se aplica el cambio); `test/domain/period-service.test.ts` (cierre y reapertura auditados; si falla la auditoría, el mes no cambia); `test/persistence/task-repository-contract.ts` y `test/persistence/period-repository-contract.ts` (en memoria y en PostgreSQL); `test/persistence/postgres-audit-changes.integration.test.ts`.
+- **Riesgo residual:** el plazo de conservación de `app.audit_changes` está solo propuesto (`docs/privacidad/rgpd-parte-10.md`). El registro guarda al actor como identificador interno; el servidor no sabe si la llamada la originó el modelo o la persona (igual que AM-05).
+
+### AM-29. Exceso de datos a Dirección (Divulgación)
+
+Añadida en la Parte 10. Concreta AM-20 y AM-22 para el rol de Dirección.
+
+- **Fuente:** el diseño de las respuestas, o el modelo pidiendo más detalle del necesario para Dirección.
+- **Activo:** el detalle individual de horas de un técnico.
+- **Límite de confianza:** LC3.
+- **Precondición:** token con rol `direccion`.
+- **Permiso requerido:** el de su rol.
+- **Ejemplo:** Dirección pide el detalle por técnico sin indicar motivo, o con un motivo vacío o de espacios.
+- **Efecto observable si falla la defensa:** detalle por técnico sin rastro de por qué se consultó.
+- **Mitigación:**
+  - sin motivo, `authorize` concede solo el ámbito `resumen` y deniega `ver_detalle`;
+  - con motivo, `requestDetail` (`src/domain/detail-access.ts`) audita la consulta con el motivo antes de servir el detalle; si no puede auditar, la consulta falla; motivo de 500 caracteres como máximo;
+  - al modelo solo llega el alias (`TEC-0001`), nunca nombres, `tecnico_id`, `subject` ni tokens;
+  - Dirección no escribe tareas ni horas.
+- **Parte:** 10.
+- **Prueba de abuso:** `test/domain/detail-access.test.ts`; `test/security/permission-matrix.test.ts` (bloque «detalle por técnico de Dirección (D2)»).
+- **Riesgo residual:** AM-20 sigue **pendiente**: el umbral mínimo de los resúmenes y la defensa frente a restas de consultas agregadas se deciden con las herramientas de informes (Partes 12 y 13). Hoy `requestDetail` no tiene ninguna herramienta que la llame, así que el control está probado en el dominio, no de extremo a extremo.
 
 ## Reglas de uso
 

@@ -29,13 +29,14 @@ async function llamar(
   name: string,
   args: Record<string, unknown>,
   sub: string,
+  roles?: readonly string[],
 ): Promise<Resultado> {
   const { message } = await callModern(
     servidor,
     "tools/call",
     { name, arguments: args },
     name,
-    conToken(undefined, sub),
+    conToken(undefined, sub, roles),
   );
   return message;
 }
@@ -161,5 +162,75 @@ describe("C2: el servidor en producción", () => {
     await expect(arrancar({ NODE_ENV: "production" })).rejects.toThrow(
       "El servidor no está configurado: PERSISTENCE.",
     );
+  });
+});
+
+// Parte 10, T7 (S2, S4, S8.8): el rol sale del token verificado y llega hasta la función de autorización.
+// Solo el técnico escribe tareas; un token sin rol, o con más de uno, no llega a nada. Con el servidor real.
+describe("Parte 10: el rol del token decide, y solo el técnico escribe", () => {
+  const codigo = (resultado: Resultado) =>
+    (resultado.result?.structuredContent as { codigo?: string } | undefined)?.codigo;
+
+  it.each(["responsable", "administracion", "direccion"])(
+    "un token con el rol %s no crea tareas (no_autorizado) y no cambia nada",
+    async (rol) => {
+      const servidor = await arrancar();
+
+      const resultado = await llamar(
+        servidor,
+        "crear_tarea",
+        { titulo: "Intrusa" },
+        "sintetico-ana",
+        [rol],
+      );
+
+      expect(resultado.result?.isError).toBe(true);
+      expect(codigo(resultado)).toBe("no_autorizado");
+      expect(primeraLinea(await listar(servidor, "sintetico-ana"))).toBe("Tienes 0 tareas.");
+    },
+  );
+
+  it.each([
+    ["sin ningún rol", []],
+    ["con un rol que no es de la aplicación", ["offline_access"]],
+    ["con más de un rol de la aplicación", ["tecnico", "administracion"]],
+  ])("un token %s no escribe ni lee nada (no_autorizado)", async (_caso, roles) => {
+    const servidor = await arrancar();
+
+    const crear = await llamar(
+      servidor,
+      "crear_tarea",
+      { titulo: "Intrusa" },
+      "sintetico-ana",
+      roles,
+    );
+    const leer = await llamar(servidor, "listar_tareas", {}, "sintetico-ana", roles);
+
+    expect(codigo(crear)).toBe("no_autorizado");
+    expect(codigo(leer)).toBe("no_autorizado");
+    expect(primeraLinea(await listar(servidor, "sintetico-ana"))).toBe("Tienes 0 tareas.");
+  });
+
+  it("un rol en los argumentos no sirve: el contrato estricto lo rechaza y manda el del token", async () => {
+    const servidor = await arrancar();
+
+    const resultado = await llamar(
+      servidor,
+      "crear_tarea",
+      { titulo: "Intento", rol: "tecnico" },
+      "sintetico-ana",
+      ["direccion"],
+    );
+
+    expect(resultado.result?.isError).toBe(true);
+    expect(primeraLinea(await listar(servidor, "sintetico-ana"))).toBe("Tienes 0 tareas.");
+  });
+
+  it("el técnico con el mes abierto sí crea y lo ve", async () => {
+    const servidor = await arrancar();
+
+    await llamar(servidor, "crear_tarea", { titulo: "Propia" }, "sintetico-ana", ["tecnico"]);
+
+    expect(primeraLinea(await listar(servidor, "sintetico-ana"))).toBe("Tienes 1 tarea.");
   });
 });

@@ -12,7 +12,7 @@ import { registerEditTask } from "../../src/mcp/tools/edit-task.ts";
 import { registerListTasks } from "../../src/mcp/tools/list-tasks.ts";
 import { InMemoryAuditLog } from "../../src/persistence/in-memory-audit-log.ts";
 import { createDeletePermits } from "../../src/security/delete-permits.ts";
-import { ANA, llamar, montar, nuevoServicio, type Registrar } from "./tool-harness.ts";
+import { ANA, llamar, montar, nuevoServicio, type Registrar, tecnico } from "./tool-harness.ts";
 
 const LUIS = "0000aaaa-bbbb-4ccc-8ddd-00000000000b";
 const TITULO = "Título privado de prueba";
@@ -26,7 +26,7 @@ function escenario(registrars: readonly Registrar[], subject: string = ANA) {
 }
 
 async function crearComo(service: TaskService, subject: string) {
-  return service.createTask(subject, { title: TITULO, description: DESCRIPCION });
+  return service.createTask(tecnico(subject), { title: TITULO, description: DESCRIPCION });
 }
 
 describe("C9: auditoría de las escrituras", () => {

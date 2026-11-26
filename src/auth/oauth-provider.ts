@@ -7,6 +7,7 @@ import type { AuthConfig } from "../config/auth-config.ts";
 import { writeInternalLog } from "../observability/internal-log.ts";
 import { SCOPE_READ, SCOPE_WRITE } from "../mcp/tool-scopes.ts";
 import { toCallerIdentity } from "./caller-identity.ts";
+import { roleFromClaims } from "./caller-role.ts";
 
 // Scopes de mínimo privilegio (D-3): leer tareas y escribirlas. Cada herramienta declara el suyo.
 const TASK_SCOPES = [SCOPE_READ, SCOPE_WRITE];
@@ -84,10 +85,14 @@ export function createOAuthProvider(
     scopesSupported: TASK_SCOPES,
     createTokenVerifier: () => verifier,
     oauthMetadata: keycloakMetadata(config.issuer),
-    // Solo pasa a las herramientas la identidad validada (emisor y sub). El resto de datos del token no
-    // se copia, y los permisos nunca salen del token: los decide la función de autorización.
+    // Solo pasa a las herramientas la identidad validada (emisor y sub) y el rol de realm (Parte 10, S8.1;
+    // único sitio donde se lee, con `roleFromClaims`). El resto de datos del token no se copia, y los
+    // permisos nunca salen del token: los decide la función de autorización.
     mapAuthInfo: (authInfo) => ({
-      user: toCallerIdentity(authInfo.extra?.payload),
+      user: {
+        ...toCallerIdentity(authInfo.extra?.payload),
+        role: roleFromClaims(authInfo.extra?.payload),
+      },
       payload: {},
       permissions: [],
     }),

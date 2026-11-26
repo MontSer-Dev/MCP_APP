@@ -1,8 +1,10 @@
 // Batería de pruebas de contrato del repositorio de tareas (prueba 8 del plan): la misma batería se
 // ejecuta contra la implementación en memoria y contra PostgreSQL, para garantizar que se comportan igual.
 import { beforeEach, describe, expect, it } from "vitest";
+import { type ChangeEvent } from "../../src/domain/audit-changes.ts";
 import { type Task } from "../../src/domain/task.ts";
 import { type TaskRepository } from "../../src/domain/task-repository.ts";
+import { type VisibleSet } from "../../src/domain/team.ts";
 
 const PEPE = "0000aaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
 const LUIS = "1111aaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
@@ -139,6 +141,281 @@ export function describeTaskRepositoryContract(
       ).toEqual({ tasks: [a], total: 1 });
       expect(await repo.findActiveByOwner(PEPE, {}, 2)).toEqual({ tasks: [a, b], total: 3 });
       expect(await repo.findActiveByOwner(NADIE, {}, 100)).toEqual({ tasks: [], total: 0 });
+    });
+
+    // Parte 10 (S2, S5): consultas por conjunto visible. PEPE y LUIS son técnicos y NADIE es el responsable.
+    describe("conjunto visible", () => {
+      const dia = (d: number): Date => new Date(Date.UTC(2026, 10, d, 10, 0, 0));
+      const propio = (ownerId: string): VisibleSet => ({
+        kind: "windows",
+        windows: [{ ownerId, from: null, to: null }],
+      });
+      const equipoDeNadie = (from: Date | null, to: Date | null): VisibleSet => ({
+        kind: "windows",
+        windows: [
+          { ownerId: NADIE, from: null, to: null },
+          { ownerId: PEPE, from, to },
+        ],
+      });
+
+      it("findActiveVisibleById: devuelve la propia y trata lo ajeno, borrado o inexistente como no encontrado", async () => {
+        const mia = tarea();
+        const deLuis = tarea({ ownerId: LUIS });
+        const borrada = tarea({ deletedAt: dia(22) });
+        for (const t of [mia, deLuis, borrada]) await repo.insert(t);
+
+        expect(await repo.findActiveVisibleById(mia.id, propio(PEPE))).toEqual(mia);
+        expect(await repo.findActiveVisibleById(deLuis.id, propio(PEPE))).toBeNull();
+        expect(await repo.findActiveVisibleById(borrada.id, propio(PEPE))).toBeNull();
+        expect(
+          await repo.findActiveVisibleById("3f8b5a2e-6c1d-4e9a-8b7f-ffffffffffff", propio(PEPE)),
+        ).toBeNull();
+      });
+
+      it("responsable de otro equipo no ve nada: no encontrada", async () => {
+        const deLuis = tarea({ ownerId: LUIS });
+        await repo.insert(deLuis);
+
+        expect(await repo.findActiveVisibleById(deLuis.id, equipoDeNadie(null, null))).toBeNull();
+        expect(await repo.findActiveVisible(equipoDeNadie(null, null), {}, 100)).toEqual({
+          tasks: [],
+          total: 0,
+        });
+      });
+
+      it("con ventanas vacías no se ve nada", async () => {
+        const mia = tarea();
+        await repo.insert(mia);
+        const vacio: VisibleSet = { kind: "windows", windows: [] };
+
+        expect(await repo.findActiveVisibleById(mia.id, vacio)).toBeNull();
+        expect(await repo.findActiveVisible(vacio, {}, 100)).toEqual({ tasks: [], total: 0 });
+      });
+
+      it("sin restricción de propietario (todos) ve las activas de cualquiera", async () => {
+        const a = tarea({ ownerId: PEPE });
+        const b = tarea({ ownerId: LUIS });
+        const borrada = tarea({ ownerId: LUIS, deletedAt: dia(22) });
+        for (const t of [a, b, borrada]) await repo.insert(t);
+        const todos: VisibleSet = { kind: "all" };
+
+        expect(await repo.findActiveVisibleById(b.id, todos)).toEqual(b);
+        expect(await repo.findActiveVisibleById(borrada.id, todos)).toBeNull();
+        // La base de pruebas de Postgres es compartida con otras pruebas: no se puede exigir el listado
+        // exacto, pero sí que cuente al menos estas dos, que no devuelva ninguna borrada y que respete el tope.
+        const lista = await repo.findActiveVisible(todos, {}, 100);
+        expect(lista.total).toBeGreaterThanOrEqual(2);
+        expect(lista.tasks.length).toBeLessThanOrEqual(100);
+        expect(lista.tasks.every((t) => t.deletedAt === null)).toBe(true);
+        expect(lista.tasks.map((t) => t.id)).not.toContain(borrada.id);
+      });
+
+      it("la ventana es [desde, hasta) sobre la fecha de creación", async () => {
+        const antes = tarea({ createdAt: dia(9) });
+        const enDesde = tarea({ createdAt: dia(10) });
+        const dentro = tarea({ createdAt: dia(15) });
+        const enHasta = tarea({ createdAt: dia(20) });
+        for (const t of [antes, enDesde, dentro, enHasta]) await repo.insert(t);
+        const visible = equipoDeNadie(dia(10), dia(20));
+
+        expect(await repo.findActiveVisibleById(antes.id, visible)).toBeNull();
+        expect(await repo.findActiveVisibleById(enDesde.id, visible)).toEqual(enDesde);
+        expect(await repo.findActiveVisibleById(dentro.id, visible)).toEqual(dentro);
+        expect(await repo.findActiveVisibleById(enHasta.id, visible)).toBeNull();
+        expect((await repo.findActiveVisible(visible, {}, 100)).tasks).toEqual([enDesde, dentro]);
+      });
+
+      it("un responsable ve las tareas de un técnico solo de las fechas a su cargo", async () => {
+        const previa = tarea({ createdAt: dia(5) });
+        const acargo = tarea({ createdAt: dia(12) });
+        const posterior = tarea({ createdAt: dia(25) });
+        const suya = tarea({ ownerId: NADIE, createdAt: dia(26) });
+        for (const t of [previa, acargo, posterior, suya]) await repo.insert(t);
+
+        const page = await repo.findActiveVisible(equipoDeNadie(dia(10), dia(20)), {}, 100);
+
+        expect(page).toEqual({ tasks: [acargo, suya], total: 2 });
+      });
+
+      it("tras un cambio de equipo, lo que veía antes del cambio no cambia", async () => {
+        const antes = tarea({ createdAt: dia(12) });
+        await repo.insert(antes);
+        // El técnico estuvo a cargo del responsable en [10, 20); después pasa a otro.
+        const visible = equipoDeNadie(dia(10), dia(20));
+        const vistoAntes = await repo.findActiveVisible(visible, {}, 100);
+
+        await repo.insert(tarea({ createdAt: dia(22) }));
+        await repo.insert(tarea({ createdAt: dia(30) }));
+
+        expect(await repo.findActiveVisible(visible, {}, 100)).toEqual(vistoAntes);
+        expect(vistoAntes).toEqual({ tasks: [antes], total: 1 });
+      });
+
+      it("el técnico solo ve lo suyo", async () => {
+        const mia = tarea();
+        await repo.insert(mia);
+        await repo.insert(tarea({ ownerId: LUIS }));
+        await repo.insert(tarea({ ownerId: NADIE }));
+
+        expect(await repo.findActiveVisible(propio(PEPE), {}, 100)).toEqual({
+          tasks: [mia],
+          total: 1,
+        });
+      });
+
+      it("findActiveVisible: filtros, orden de creación, tope y total", async () => {
+        const a = tarea({ priority: "alta" });
+        const b = tarea({ priority: "baja", ownerId: NADIE });
+        const c = tarea({ priority: "alta", status: "completada" });
+        for (const t of [a, b, c, tarea({ ownerId: LUIS })]) await repo.insert(t);
+        const visible = equipoDeNadie(null, null);
+
+        expect(await repo.findActiveVisible(visible, {}, 100)).toEqual({
+          tasks: [a, b, c],
+          total: 3,
+        });
+        expect(await repo.findActiveVisible(visible, { priority: "alta" }, 100)).toEqual({
+          tasks: [a, c],
+          total: 2,
+        });
+        expect(
+          await repo.findActiveVisible(visible, { priority: "alta", status: "pendiente" }, 100),
+        ).toEqual({ tasks: [a], total: 1 });
+        expect(await repo.findActiveVisible(visible, {}, 2)).toEqual({ tasks: [a, b], total: 3 });
+      });
+
+      it("findActiveVisible rechaza un tope de página menor que 1", async () => {
+        await expect(repo.findActiveVisible(propio(PEPE), {}, 0)).rejects.toThrow(/tope/);
+      });
+    });
+  });
+}
+
+// Contrato del cambio con su auditoría en una sola operación (S9, L18): el repositorio aplica el cambio de la
+// tarea y deja su registro de auditoría en la misma transacción. Lo cumplen la versión en memoria y la de
+// PostgreSQL. El `eventoQueFalla` es un evento que la auditoría rechaza (en PostgreSQL, un `resource` de más
+// de 64 caracteres viola un CHECK de app.audit_changes); sirve para forzar el fallo del segundo paso.
+export interface AuditedTaskFixture {
+  readonly repository: TaskRepository;
+  // Entradas de auditoría del actor, en orden de inserción.
+  readonly auditOf: (actor: string) => Promise<readonly ChangeEvent[]>;
+  readonly eventoQueFalla: (base: ChangeEvent) => ChangeEvent;
+}
+
+function eventoDeCorreccion(task: Task, extra: Partial<ChangeEvent> = {}): ChangeEvent {
+  return {
+    occurredAt: task.updatedAt,
+    actor: task.ownerId,
+    action: "corregir",
+    resourceType: "tarea",
+    resource: task.id,
+    before: { title: task.title },
+    after: { title: "Después" },
+    reason: null,
+    correlation: null,
+    ...extra,
+  };
+}
+
+export function describeAuditedTaskContract(
+  nombre: string,
+  crear: () => Promise<AuditedTaskFixture>,
+): void {
+  describe(`contrato del cambio y su auditoría en una transacción: ${nombre}`, () => {
+    let fixture: AuditedTaskFixture;
+    // Cada prueba usa un propietario propio: en PostgreSQL la auditoría no se limpia entre pruebas.
+    let propietario: string;
+
+    beforeEach(async () => {
+      fixture = await crear();
+      propietario = crypto.randomUUID();
+    });
+
+    it("aplica el cambio y deja exactamente una entrada con antes y después", async () => {
+      const t = tarea({ id: crypto.randomUUID(), ownerId: propietario });
+      await fixture.repository.insert(t);
+      const cambiada = { ...t, title: "Después" };
+      const evento = eventoDeCorreccion(t);
+
+      expect(await fixture.repository.updateAudited(cambiada, evento)).toBe(true);
+
+      expect(await fixture.repository.findActiveById(t.id, propietario)).toEqual(cambiada);
+      expect(await fixture.auditOf(propietario)).toEqual([evento]);
+    });
+
+    it("si la auditoría falla, la tarea queda como estaba, sin entrada, y el error se propaga", async () => {
+      const t = tarea({ id: crypto.randomUUID(), ownerId: propietario });
+      await fixture.repository.insert(t);
+      const evento = fixture.eventoQueFalla(eventoDeCorreccion(t));
+
+      await expect(
+        fixture.repository.updateAudited({ ...t, title: "Después" }, evento),
+      ).rejects.toThrow();
+
+      expect(await fixture.repository.findActiveById(t.id, propietario)).toEqual(t);
+      expect(await fixture.auditOf(propietario)).toEqual([]);
+    });
+
+    it("si la tarea ya está borrada, devuelve false y no registra nada", async () => {
+      const borrada = tarea({
+        id: crypto.randomUUID(),
+        ownerId: propietario,
+        deletedAt: new Date(Date.UTC(2026, 10, 22)),
+      });
+      await fixture.repository.insert(borrada);
+
+      expect(
+        await fixture.repository.updateAudited(
+          { ...borrada, deletedAt: null, title: "Después" },
+          eventoDeCorreccion(borrada),
+        ),
+      ).toBe(false);
+
+      expect(await fixture.repository.findActiveById(borrada.id, propietario)).toBeNull();
+      expect(await fixture.auditOf(propietario)).toEqual([]);
+    });
+
+    it("si la tarea es de otro propietario, devuelve false y no registra nada", async () => {
+      const ajena = tarea({ id: crypto.randomUUID(), ownerId: propietario });
+      await fixture.repository.insert(ajena);
+      const intruso = crypto.randomUUID();
+
+      expect(
+        await fixture.repository.updateAudited(
+          { ...ajena, ownerId: intruso, title: "Robada" },
+          eventoDeCorreccion(ajena, { actor: intruso }),
+        ),
+      ).toBe(false);
+
+      expect(await fixture.repository.findActiveById(ajena.id, propietario)).toEqual(ajena);
+      expect(await fixture.auditOf(intruso)).toEqual([]);
+      expect(await fixture.auditOf(propietario)).toEqual([]);
+    });
+
+    it("el borrado lógico es atómico: aplicado con su entrada, y con auditoría fallida no se aplica", async () => {
+      const t = tarea({ id: crypto.randomUUID(), ownerId: propietario });
+      const otra = tarea({ id: crypto.randomUUID(), ownerId: propietario });
+      await fixture.repository.insert(t);
+      await fixture.repository.insert(otra);
+      const deletedAt = new Date(Date.UTC(2026, 10, 23));
+      const borrado = (x: Task) => ({ ...x, deletedAt, updatedAt: deletedAt });
+      const evento = (x: Task) =>
+        eventoDeCorreccion(x, {
+          action: "borrar",
+          occurredAt: deletedAt,
+          before: { title: x.title },
+          after: null,
+        });
+
+      await expect(
+        fixture.repository.updateAudited(borrado(t), fixture.eventoQueFalla(evento(t))),
+      ).rejects.toThrow();
+      expect(await fixture.repository.findActiveById(t.id, propietario)).toEqual(t);
+      expect(await fixture.auditOf(propietario)).toEqual([]);
+
+      expect(await fixture.repository.updateAudited(borrado(otra), evento(otra))).toBe(true);
+      expect(await fixture.repository.findActiveById(otra.id, propietario)).toBeNull();
+      expect(await fixture.auditOf(propietario)).toEqual([evento(otra)]);
     });
   });
 }
