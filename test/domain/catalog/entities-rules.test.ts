@@ -27,6 +27,21 @@ const invalid = (fn: () => unknown): void => {
   expect(fn).toThrow(expect.objectContaining({ code: "entrada_invalida" }));
 };
 
+describe("entidades: los nombres se guardan sin caracteres invisibles", () => {
+  // Un nombre con un carácter invisible se ve igual que otro sin él: guardarlo tal cual permitiría dos
+  // nombres «exactos» distintos que a la vista son el mismo (V3).
+  it.each([
+    ["ancho cero", "Ac​me"],
+    ["relleno de hangul", "Acㅤme"],
+    ["braille en blanco", "Ac⠀me"],
+  ])("un cliente con un carácter invisible (%s) se guarda sin él", (_caso, nombre) => {
+    const client = newClient(randomUUID(), nombre, NOW);
+
+    expect(client.name).toBe("Acme");
+    expect(client.normalizedName).toBe("acme");
+  });
+});
+
 describe("entidades: el dominio calcula la forma normalizada", () => {
   it("un cliente guarda el nombre sin espacios sobrantes y su forma normalizada, activo", () => {
     const client = newClient(randomUUID(), "  Fábricas   Ñandú ", NOW);

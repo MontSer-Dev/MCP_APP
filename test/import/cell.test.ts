@@ -49,6 +49,9 @@ describe("cleanCell", () => {
     ["carácter de etiqueta", "Ac\u{E0041}me"],
     ["selector de variación", "Ac️me"],
     ["control C0", "Ac\u0007me"],
+    ["relleno de hangul", "Acㅤme"],
+    ["relleno de hangul de media anchura", "Acﾠme"],
+    ["braille en blanco", "Ac⠀me"],
   ])("quita el carácter invisible (%s) del valor guardado y avisa", (_nombre, text) => {
     expect(cleanCell({ text, isFormula: false })).toEqual({
       value: "Acme",

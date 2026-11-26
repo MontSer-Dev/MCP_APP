@@ -140,6 +140,22 @@ describe("planImport: rechazos con código, hoja, fila y columna", () => {
     expect(plan.create.blocks).toHaveLength(1);
   });
 
+  // El dominio mide en unidades de UTF-16 (`string.length`); el plan debe medir igual, o la ejecución en seco
+  // promete que una fila es válida y después el servicio la rechaza al aplicar.
+  it("mide la longitud como el dominio: 100 caracteres de dos unidades superan el límite de 120", () => {
+    const plan = planImport(
+      book({
+        clientes: sheet({ Nombre: "\u{1F600}".repeat(100) }, { Nombre: "\u{1F600}".repeat(60) }),
+      }),
+      EMPTY_CATALOG,
+    );
+
+    expect(plan.rejected).toEqual([
+      { sheet: "clientes", row: 2, column: "Nombre", code: "TOO_LONG" },
+    ]);
+    expect(plan.create.clients).toHaveLength(1);
+  });
+
   it("rechaza un estado que no es abierto ni cerrado", () => {
     const plan = planImport(
       book({ proyectos: sheet({ Nombre: "Proyecto Ejemplo 1", Estado: "pendiente" }) }),

@@ -193,13 +193,20 @@ describe("duplicados (prueba 10; D12)", () => {
     expect((await service.searchClients(tecnico, { query: "nandu norte" })).status).toBe("una");
   });
 
-  it("un nombre con caracteres invisibles también se detecta como parecido", async () => {
+  // Los invisibles se quitan al guardar el nombre (V3): «Ac<ancho cero>me Nor<guion blando>te» pasa a ser
+  // «Acme Norte», un duplicado EXACTO. Se rechaza, también con la confirmación de la interfaz: no hay forma de
+  // crear dos clientes que a la vista se llamen igual.
+  it("un nombre con caracteres invisibles se guarda sin ellos y es un duplicado exacto: se rechaza", async () => {
     const { service } = montar();
     await service.createClient(tecnico, { name: "Acme Norte" });
+    const conInvisibles = "Ac\u200Bme Nor\u00ADte";
 
-    const warning = await service.createClient(tecnico, { name: "Ac​me Nor­te" });
-
-    expect(warning.status).toBe("posible_duplicado");
+    await rejectsWith(service.createClient(tecnico, { name: conInvisibles }), "entrada_invalida");
+    await rejectsWith(
+      service.createClient(tecnico, { name: conInvisibles, confirmDuplicate: true }),
+      "entrada_invalida",
+    );
+    expect((await service.searchClients(tecnico, { query: "acme norte" })).status).toBe("una");
   });
 
   it("con la confirmación de la interfaz (confirmDuplicate: true) se crea y los dos conviven", async () => {

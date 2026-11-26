@@ -6,7 +6,7 @@
 // `normalizedNumber`) la calcula SIEMPRE este módulo con `normalizeName`; el llamante nunca la fija.
 // El nombre que se guarda y se enseña es el original, sin espacios en los extremos.
 import { DomainError } from "../errors.ts";
-import { normalizeName } from "../normalize.ts";
+import { normalizeName, stripInvisible } from "../normalize.ts";
 
 export const MAX_NAME_LENGTH = 120;
 export const MAX_NUMBER_LENGTH = 40;
@@ -71,7 +71,8 @@ const invalid = (message: string): DomainError => new DomainError("entrada_inval
 // vale) y no más largo que el límite.
 function validText(value: unknown, max: number, label: string): string {
   if (typeof value !== "string") throw invalid(`${label} no es válido.`);
-  const text = value.trim();
+  // Sin caracteres invisibles: un nombre con uno se ve igual que otro sin él (V3).
+  const text = stripInvisible(value).trim();
   if (normalizeName(text) === "") throw invalid(`${label} no puede estar vacío.`);
   if (text.length > max) throw invalid(`${label} no puede superar ${String(max)} caracteres.`);
   return text;

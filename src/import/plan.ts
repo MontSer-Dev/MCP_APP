@@ -229,7 +229,9 @@ export function planImport(
       reject(sheet, row, column, "REQUIRED_MISSING");
       return false;
     }
-    if (Array.from(value).length > max) {
+    // Unidades de UTF-16, como el dominio (`validText` en entities.ts): si se contaran puntos de código, la
+    // ejecución en seco daría por válida una fila que el servicio rechaza al aplicar.
+    if (value.length > max) {
       reject(sheet, row, column, "TOO_LONG");
       return false;
     }

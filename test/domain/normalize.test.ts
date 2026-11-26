@@ -2,7 +2,7 @@
 // nombres sin distinguir mayúsculas ni acentos, para que "espana" encuentre "ESPAÑA"». También quita los
 // caracteres invisibles (V3: una celda manipulada no puede esconder un duplicado). Datos sintéticos.
 import { describe, expect, it } from "vitest";
-import { normalizeName } from "../../src/domain/normalize.ts";
+import { normalizeName, stripInvisible } from "../../src/domain/normalize.ts";
 
 describe("normalizeName", () => {
   it.each([
@@ -30,8 +30,19 @@ describe("normalizeName", () => {
     ["control de dirección (RLO)", "‮Acme"],
     ["unión de palabras de ancho cero", "A⁠cme"],
     ["guion blando", "Ac­me"],
+    // Invisibles que no son de formato: los daba por buenos el normalizador y escondían un duplicado.
+    ["relleno de hangul (U+3164)", "Acㅤme"],
+    ["relleno de hangul (U+115F)", "Acᅟme"],
+    ["relleno de hangul (U+1160)", "Acᅠme"],
+    ["relleno de hangul de media anchura (U+FFA0)", "Acﾠme"],
+    ["separador vocálico mongol (U+180E)", "Ac᠎me"],
+    ["braille en blanco (U+2800)", "Ac⠀me"],
   ])("ignora un carácter invisible: %s", (_caso, entrada) => {
     expect(normalizeName(entrada)).toBe("acme");
+  });
+
+  it("stripInvisible quita solo lo invisible: conserva mayúsculas, acentos y espacios", () => {
+    expect(stripInvisible("Á c​mㅤe⠀")).toBe("Á cme");
   });
 
   it.each([

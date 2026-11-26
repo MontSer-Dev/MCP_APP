@@ -8,11 +8,18 @@
 // formato (ancho cero, orden de bytes, control de dirección, guion blando), los espacios y controles
 // se juntan en un solo espacio, y se pasa a minúsculas.
 export function normalizeName(text: string): string {
-  return text
-    .normalize("NFKD")
-    .replace(/\p{M}/gu, "")
-    .replace(/\p{Cf}/gu, "")
+  return stripInvisible(text.normalize("NFKD").replace(/\p{M}/gu, ""))
     .replace(/[\s\p{Cc}]+/gu, " ")
     .trim()
     .toLowerCase();
+}
+
+// Caracteres que no se ven: los de formato (ancho cero, orden de bytes, controles de dirección, guion blando), los
+// «ignorables por defecto» de Unicode (los rellenos de hangul U+115F, U+1160, U+3164 y U+FFA0, los selectores
+// de variación, las etiquetas…) y el braille en blanco U+2800, que no es ignorable pero tampoco se ve. Una sola
+// definición para la normalización, para los nombres que se guardan y para la importación (V3).
+const INVISIBLE = /[\p{Cf}\p{Default_Ignorable_Code_Point}⠀]/gu;
+
+export function stripInvisible(text: string): string {
+  return text.replace(INVISIBLE, "");
 }
