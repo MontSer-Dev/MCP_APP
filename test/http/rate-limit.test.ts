@@ -212,3 +212,109 @@ describe("límite de escrituras por persona", () => {
     expect(resultado.structuredContent.total).toBe(1);
   });
 });
+
+// Parte 9, B1 (docs/monitorizacion.md, cambio 3; S2.6: «alertas ante picos […] de respuestas 429»): cada
+// rechazo escribe en el registro interno un evento `limite_superado` que solo nombra el límite. Nunca la
+// persona (ni sub, ni identificador interno, ni alias), el token ni el cuerpo de la petición.
+interface Registro {
+  readonly entradas: readonly Record<string, unknown>[];
+  readonly texto: string;
+}
+
+async function conRegistro(accion: () => Promise<void>): Promise<Registro> {
+  const escrito: string[] = [];
+  const espia = vi.spyOn(process.stderr, "write").mockImplementation((trozo) => {
+    escrito.push(String(trozo));
+    return true;
+  });
+  try {
+    await accion();
+  } finally {
+    espia.mockRestore();
+  }
+  const texto = escrito.join("");
+  const entradas = texto
+    .split("\n")
+    .filter((linea) => linea.includes('"limite_superado"'))
+    .map((linea) => JSON.parse(linea) as Record<string, unknown>);
+  return { entradas, texto };
+}
+
+const evento = (limite: string) => ({
+  fecha: expect.any(String) as unknown,
+  evento: "limite_superado",
+  nivel: "aviso",
+  limite,
+});
+
+function sinDatosDePersona(texto: string): void {
+  for (const prohibido of ["sintetico-pepe", "Bearer", "eyJ", "Tarea ", "TEC-"]) {
+    expect(texto).not.toContain(prohibido);
+  }
+}
+
+describe("B1: evento limite_superado en el registro interno", () => {
+  it("límite general: una sola entrada con limite servidor, y el 429 no cambia", async () => {
+    const s = await arrancar({ RATE_LIMIT_PER_MINUTE: "2" });
+    let tercera: Awaited<ReturnType<typeof listar>> | undefined;
+    const registro = await conRegistro(async () => {
+      await listar(s, "sintetico-pepe");
+      await listar(s, "sintetico-pepe");
+      tercera = await listar(s, "sintetico-pepe");
+    });
+
+    expect(registro.entradas).toEqual([evento("servidor")]);
+    sinDatosDePersona(registro.texto);
+    expect(tercera?.status).toBe(429);
+    expect(tercera?.message).toEqual(DEMASIADAS);
+    expect(Number(tercera?.headers.get("retry-after"))).toBeGreaterThan(0);
+  });
+
+  it("límite por persona: una sola entrada con limite persona", async () => {
+    const s = await arrancar({ RATE_LIMIT_PER_MINUTE: "100", PERSON_RATE_LIMIT_PER_MINUTE: "1" });
+    const registro = await conRegistro(async () => {
+      await listar(s, "sintetico-pepe");
+      expect((await listar(s, "sintetico-pepe")).status).toBe(429);
+    });
+
+    expect(registro.entradas).toEqual([evento("persona")]);
+    sinDatosDePersona(registro.texto);
+  });
+
+  it("escrituras por minuto: una sola entrada con limite escrituras_minuto", async () => {
+    const s = await arrancar({ WRITE_LIMIT_PER_MINUTE: "1" });
+    const registro = await conRegistro(async () => {
+      await crear(s, 1, "sintetico-pepe");
+      expect((await crear(s, 2, "sintetico-pepe")).status).toBe(429);
+    });
+
+    expect(registro.entradas).toEqual([evento("escrituras_minuto")]);
+    sinDatosDePersona(registro.texto);
+  });
+
+  it("escrituras al día: una sola entrada con limite escrituras_dia", async () => {
+    const s = await arrancar({ WRITE_LIMIT_PER_MINUTE: "100", WRITE_LIMIT_PER_DAY: "1" });
+    const registro = await conRegistro(async () => {
+      await crear(s, 1, "sintetico-pepe");
+      expect((await crear(s, 2, "sintetico-pepe")).status).toBe(429);
+    });
+
+    expect(registro.entradas).toEqual([evento("escrituras_dia")]);
+    sinDatosDePersona(registro.texto);
+  });
+
+  it("por debajo de los límites no escribe nada", async () => {
+    const s = await arrancar({
+      RATE_LIMIT_PER_MINUTE: "3",
+      PERSON_RATE_LIMIT_PER_MINUTE: "3",
+      WRITE_LIMIT_PER_MINUTE: "1",
+      WRITE_LIMIT_PER_DAY: "1",
+    });
+    const registro = await conRegistro(async () => {
+      expect((await crear(s, 1, "sintetico-pepe")).status).toBe(200);
+      expect((await listar(s, "sintetico-pepe")).status).toBe(200);
+    });
+
+    expect(registro.entradas).toEqual([]);
+  });
+});

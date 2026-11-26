@@ -23,7 +23,7 @@ const ignorados = lineas(leer(".dockerignore")).filter(
 const COMPILACION =
   "node:26.13.1-trixie-slim@sha256:e6bedef217677b276c591795e169840edd9096dbf13f29df8ef8d1856b8820bc";
 const EJECUCION =
-  "gcr.io/distroless/nodejs26-debian13:nonroot@sha256:ffa8a7545403036c94ec76674b5dbac2d425af2d679147cdf3e30180071487b7";
+  "gcr.io/distroless/nodejs26-debian13:nonroot@sha256:a84242e747fbb5aaaa0180c273b6f7130ca34b3300082192ef58eea96089eb3c";
 
 describe("B1: Dockerfile de producción", () => {
   it("es multietapa y cada imagen base está fijada por digest", () => {

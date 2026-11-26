@@ -1,0 +1,16 @@
+# Ajustes del ENTORNO DE PRUEBAS para el análisis activo de ZAP (Parte 9, A1; decisión L5). Nunca en la
+# producción local. Sube los límites de peticiones de la aplicación: con 120 por minuto en el servidor y 60
+# por persona, casi todo el análisis devolvería 429 y ZAP no llegaría a probar las herramientas. El
+# limitador se prueba aparte, en la prueba de carga (A3).
+# Arranque, desde la raíz del repositorio (Git Bash):
+#   docker compose -p mcp-app-pruebas --env-file /c/mcp-app-pruebas/.env.pruebas \
+#     -f deploy/docker-compose.yml -f deploy/pruebas/docker-compose.zap.yml up -d --build
+services:
+  app:
+    environment:
+      RATE_LIMIT_PER_MINUTE: "100000"
+      PERSON_RATE_LIMIT_PER_MINUTE: "100000"
+      # Escrituras: 20 por minuto y 200 por día por persona; el primer análisis agotó el cupo diario y las
+      # herramientas de escritura quedaron sin probar (decisión L6).
+      WRITE_LIMIT_PER_MINUTE: "100000"
+      WRITE_LIMIT_PER_DAY: "1000000"

@@ -9,9 +9,66 @@
 	admin off
 	local_certs
 	skip_install_trust
+	# Java no envía SNI para nombres sin punto como localhost; sin esto Caddy corta el TLS (ZAP, Parte 9, A1).
+	default_sni localhost
+	# Límites de cliente en el borde (Parte 9, A4), con valores justificados en docs/configuracion.md.
+	servers {
+		timeouts {
+			read_header 10s
+			read_body 30s
+			write 2m
+			idle 5m
+		}
+		max_header_size 16KiB
+	}
 }
 
 localhost {
+	# TLS con los valores por defecto de Caddy escritos (Parte 9, A4; ASVS 9.1.2 y 9.1.3): TLS 1.2 y 1.3 y, en
+	# TLS 1.2, solo suites ECDHE con cifrado autenticado. Las de TLS 1.3 no se configuran; las curvas tampoco,
+	# como recomienda Caddy (incluyen x25519mlkem768). Certificado de la autoridad propia de Caddy.
+	tls internal {
+		protocols tls1.2 tls1.3
+		ciphers TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256 TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256 TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384 TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384 TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256 TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256
+	}
+
+	# Cuerpo máximo: el doble del límite de la aplicación (64 KiB), muy por debajo de los 4 MB que mcp-use
+	# leería en memoria antes de sus middlewares. Por encima, 413 (Parte 9, A4).
+	request_body {
+		max_size 128KiB
+	}
+
+	# Cabeceras comunes (Parte 9, A4), puestas aquí para que cubran también las respuestas que mcp-use genera
+	# antes de los middlewares de la aplicación y las páginas de Keycloak. `defer` las aplica al enviar la
+	# respuesta: sustituyen a las del servicio de detrás, sin duplicarlas.
+	header {
+		defer
+		# HSTS de un año. Sin includeSubDomains (los *.localhost son otras aplicaciones locales) ni preload
+		# (no existe para localhost). Sustituye al de Keycloak, que traía includeSubDomains. Chrome 132+ y
+		# Firefox ignoran el HSTS de localhost: no fuerza https en http://localhost:3000 (docs/configuracion.md).
+		Strict-Transport-Security "max-age=31536000"
+		# Mismos valores que pone la aplicación (src/http/cache-headers.ts) y que ya usa Keycloak.
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		# Ni la aplicación ni el inicio de sesión de Keycloak usan estas funciones del navegador.
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+		# Ninguna otra web puede incrustar estas respuestas con <script> o <img>. No afecta a fetch con CORS
+		# ni al widget, que va en línea dentro del recurso MCP (mcp-use build --inline).
+		Cross-Origin-Resource-Policy same-origin
+	}
+
+	# Solo para la aplicación (no sirve páginas HTML). Fuera de /auth: un COOP en el inicio de sesión de
+	# Keycloak cortaría la relación con la ventana que lo abre, y un cliente web que inicie sesión en una
+	# ventana emergente dejaría de recibir el resultado. Sin COEP en ningún sitio: nada necesita aislamiento
+	# entre orígenes y obligaría a marcar cada recurso de los temas de Keycloak (docs/configuracion.md).
+	@app not path /auth/*
+	header @app {
+		defer
+		Cross-Origin-Opener-Policy same-origin
+		# La CSP de la aplicación, solo si la respuesta no la trae: la añade a las respuestas previas de mcp-use.
+		?Content-Security-Policy "default-src 'none'; frame-ancestors 'none'"
+	}
+
 	@bloqueado path /auth/admin* /auth/realms/master*
 
 	route {
@@ -23,4 +80,10 @@ localhost {
 
 		reverse_proxy app:3000
 	}
+}
+
+# Cualquier otro Host por HTTPS (por ejemplo 127.0.0.1): 421 en lugar de un 200 vacío, sin pasar a Keycloak
+# ni a la aplicación (Parte 9, A4).
+https:// {
+	respond 421
 }
