@@ -6,7 +6,6 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { type Task } from "../../src/domain/task.ts";
 import { type TaskRepository } from "../../src/domain/task-repository.ts";
 import { createTaskService } from "../../src/domain/task-service.ts";
-import { InMemoryAuditChanges } from "../../src/persistence/in-memory-audit-changes.ts";
 import { runMigrations } from "../../src/persistence/migrations.ts";
 import { PostgresTaskRepository } from "../../src/persistence/postgres-task-repository.ts";
 import { authorize } from "../../src/security/authorization.ts";
@@ -26,6 +25,7 @@ function conLatenciaTrasContar(repo: TaskRepository): TaskRepository {
     insert: (t) => repo.insert(t),
     insertWithinLimit: (t, max) => repo.insertWithinLimit(t, max),
     update: (t) => repo.update(t),
+    updateAudited: (t, event) => repo.updateAudited(t, event),
     findActiveById: (id, owner) => repo.findActiveById(id, owner),
     findActiveByOwner: (owner, filters, limit) => repo.findActiveByOwner(owner, filters, limit),
     findActiveVisibleById: (id, visible) => repo.findActiveVisibleById(id, visible),
@@ -81,7 +81,6 @@ describe("C12: el límite de 500 tareas con altas simultáneas", () => {
     const service = createTaskService({
       authorize,
       isMonthOpen: () => Promise.resolve(true),
-      auditChanges: new InMemoryAuditChanges(),
       repository: conLatenciaTrasContar(new PostgresTaskRepository(app)),
     });
 

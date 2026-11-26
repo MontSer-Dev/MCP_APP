@@ -25,12 +25,12 @@ class FakeAuditLog implements AuditChangeLog {
 }
 
 function montar() {
-  const repository = new InMemoryPeriodRepository();
   const auditLog = new FakeAuditLog();
+  // S9: el repositorio recibe el registro y hace el cambio y su auditoría en una sola operación.
+  const repository = new InMemoryPeriodRepository(auditLog);
   const service = createPeriodService({
     authorizer: authorize,
     repository,
-    auditLog,
     now: () => AHORA,
   });
   return { repository, auditLog, service };
@@ -189,16 +189,17 @@ describe("servicio de periodos", () => {
     },
   );
 
-  it("si falla la auditoría, el error se ve y el mes vuelve a su estado anterior", async () => {
+  it("S9: si falla la auditoría al cerrar, el error se ve, el mes no cambia y no queda entrada", async () => {
     const { service, repository, auditLog } = montar();
     auditLog.failWith = new Error("auditoría caída");
 
     await expect(service.closeMonth(admin, "2026-11-01")).rejects.toThrow("auditoría caída");
 
     expect(await repository.getState("2026-11-01")).toBe("abierto");
+    expect(auditLog.events).toHaveLength(0);
   });
 
-  it("si falla la auditoría al reabrir, el mes vuelve a quedar cerrado", async () => {
+  it("S9: si falla la auditoría al reabrir, el mes sigue cerrado y solo queda la entrada del cierre", async () => {
     const { service, repository, auditLog } = montar();
     await service.closeMonth(admin, "2026-11-01");
     auditLog.failWith = new Error("auditoría caída");
@@ -206,5 +207,6 @@ describe("servicio de periodos", () => {
     await expect(service.reopenMonth(admin, "2026-11-01")).rejects.toThrow("auditoría caída");
 
     expect(await repository.getState("2026-11-01")).toBe("cerrado");
+    expect(auditLog.events).toHaveLength(1);
   });
 });

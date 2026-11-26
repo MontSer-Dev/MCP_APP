@@ -7,7 +7,6 @@ import { createTaskService } from "../../src/domain/task-service.ts";
 import { claimToolName } from "../../src/mcp/tool-registry.ts";
 import { servidorProtegido } from "../auth/protected-server.ts";
 import { registerListTasks } from "../../src/mcp/tools/list-tasks.ts";
-import { InMemoryAuditChanges } from "../../src/persistence/in-memory-audit-changes.ts";
 import { InMemoryTaskRepository } from "../../src/persistence/in-memory-task-repository.ts";
 import { authorize } from "../../src/security/authorization.ts";
 import { SERVER_INFO } from "../characterization/mcp-use/harness.ts";
@@ -16,7 +15,6 @@ const deps = () => ({
   taskService: createTaskService({
     authorize,
     isMonthOpen: () => Promise.resolve(true),
-    auditChanges: new InMemoryAuditChanges(),
     repository: new InMemoryTaskRepository(),
   }),
   currentActor: () =>

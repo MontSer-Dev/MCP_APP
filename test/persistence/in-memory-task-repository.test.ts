@@ -1,10 +1,15 @@
 // Batería de contrato contra el repositorio en memoria.
 import { describe, expect, it } from "vitest";
 import type pg from "pg";
+import type { AuditChangeLog } from "../../src/domain/audit-changes.ts";
 import { type VisibleSet } from "../../src/domain/team.ts";
+import { InMemoryAuditChanges } from "../../src/persistence/in-memory-audit-changes.ts";
 import { InMemoryTaskRepository } from "../../src/persistence/in-memory-task-repository.ts";
 import { PostgresTaskRepository } from "../../src/persistence/postgres-task-repository.ts";
-import { describeTaskRepositoryContract } from "./task-repository-contract.ts";
+import {
+  describeAuditedTaskContract,
+  describeTaskRepositoryContract,
+} from "./task-repository-contract.ts";
 
 describeTaskRepositoryContract("en memoria", () => Promise.resolve(new InMemoryTaskRepository()));
 
@@ -50,5 +55,22 @@ describe("PostgresTaskRepository: el conjunto visible viaja en la consulta", () 
     expect(text).toMatch(/unnest\(\$\d+::uuid\[\]/);
     expect(text).not.toContain(OWNER);
     expect(values).toContainEqual([OWNER]);
+  });
+});
+
+// S9: el cambio y su auditoría son una sola operación. El registro falso imita el CHECK de PostgreSQL
+// (resource de como mucho 64 caracteres) para poder forzar el fallo del segundo paso.
+describeAuditedTaskContract("en memoria", () => {
+  const memoria = new InMemoryAuditChanges();
+  const log: AuditChangeLog = {
+    record: (event) =>
+      (event.resource?.length ?? 0) > 64
+        ? Promise.reject(new Error("auditoría rechazada"))
+        : memoria.record(event),
+  };
+  return Promise.resolve({
+    repository: new InMemoryTaskRepository(log),
+    auditOf: (actor) => Promise.resolve(memoria.events().filter((e) => e.actor === actor)),
+    eventoQueFalla: (base) => ({ ...base, resource: "x".repeat(65) }),
   });
 });

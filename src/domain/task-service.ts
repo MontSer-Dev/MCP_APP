@@ -6,7 +6,7 @@
 // antes de consultar o cambiar registros»; POL-001 y POL-005). Una tarea ajena y una que no existe
 // responden igual, «no encontrada», para no revelar qué identificadores existen (prueba 6 del plan).
 import { randomUUID } from "node:crypto";
-import { type AuditChangeLog, type ChangeValues } from "./audit-changes.ts";
+import { type ChangeEvent } from "./audit-changes.ts";
 import { taskChange, taskDeletion } from "./change-record.ts";
 import { type AccessRequest, type Action, type Authorize, type Role } from "./authorization.ts";
 import { DomainError } from "./errors.ts";
@@ -38,8 +38,6 @@ export interface TaskServiceDeps {
   readonly authorize: Authorize;
   // Dice si se pueden modificar tareas de la fecha (D11, cierre de mes): es el `monthOpen` de `authorize`.
   readonly isMonthOpen: (date: Date) => Promise<boolean>;
-  // Auditoría de los cambios (valor anterior y nuevo) de las correcciones y los borrados.
-  readonly auditChanges: AuditChangeLog;
   readonly repository: TaskRepository;
   // Reloj y generador de identificadores inyectables, para pruebas deterministas.
   readonly now?: () => Date;
@@ -109,45 +107,34 @@ export function createTaskService(deps: TaskServiceDeps) {
     return task;
   }
 
-  // Si la tarea dejó de estar activa entre la búsqueda y el guardado, la escritura no se aplica.
-  async function save(task: Task): Promise<Task> {
-    if (!(await deps.repository.update(task))) throw notFound();
+  // Guarda el cambio y su auditoría en UNA sola operación del repositorio (S9, L18): si falla cualquiera de
+  // los dos, no se aplica ninguno y el error se propaga; el servicio no guarda y audita por separado ni
+  // «restaura». Si la tarea dejó de estar activa entre la búsqueda y el guardado, no se aplica ni se
+  // registra nada y responde «no encontrada».
+  async function saveAudited(task: Task, event: ChangeEvent): Promise<Task> {
+    if (!(await deps.repository.updateAudited(task, event))) throw notFound();
     return task;
   }
 
-  // Auditoría de un cambio ya guardado (S8.5): primero se guarda y después se audita. Si la auditoría falla,
-  // el error se propaga (no se traga). Riesgo residual documentado: el cambio ya está aplicado, porque no hay
-  // transacción compartida entre el repositorio y la auditoría, y una tarea borrada no se puede resucitar
-  // con `update`.
-  async function record(
-    actor: TaskActor,
-    action: "corregir" | "borrar",
-    resource: string,
-    before: ChangeValues,
-    after: ChangeValues | null,
-    occurredAt: Date,
-  ): Promise<void> {
-    await deps.auditChanges.record({
-      occurredAt,
+  // Guarda la corrección y, si algún campo auditable cambió, deja el valor anterior y el nuevo en la misma
+  // transacción. Si no cambió ninguno, se guarda con el `update` normal y no se registra nada.
+  async function saveCorrection(actor: TaskActor, before: Task, after: Task): Promise<Task> {
+    const change = taskChange(before, after);
+    if (change === null) {
+      if (!(await deps.repository.update(after))) throw notFound();
+      return after;
+    }
+    return saveAudited(after, {
+      occurredAt: after.updatedAt,
       actor: actor.id,
-      action,
+      action: "corregir",
       resourceType: "tarea",
-      resource,
-      before,
-      after,
+      resource: after.id,
+      before: change.before,
+      after: change.after,
       reason: null,
       correlation: null,
     });
-  }
-
-  // Guarda la corrección y, si algún campo auditable cambió, deja el valor anterior y el nuevo.
-  async function saveAndAudit(actor: TaskActor, before: Task, after: Task): Promise<Task> {
-    const saved = await save(after);
-    const change = taskChange(before, saved);
-    if (change !== null) {
-      await record(actor, "corregir", saved.id, change.before, change.after, saved.updatedAt);
-    }
-    return saved;
   }
 
   return {
@@ -193,12 +180,16 @@ export function createTaskService(deps: TaskServiceDeps) {
 
     async setStatus(actor: TaskActor, id: string, status: Status): Promise<Task> {
       const task = await findOwnedForWrite(actor, "completar", id);
-      return saveAndAudit(actor, task, { ...task, status: validStatus(status), updatedAt: now() });
+      return saveCorrection(actor, task, {
+        ...task,
+        status: validStatus(status),
+        updatedAt: now(),
+      });
     },
 
     async editTask(actor: TaskActor, id: string, changes: TaskChanges): Promise<Task> {
       const task = await findOwnedForWrite(actor, "editar", id);
-      return saveAndAudit(actor, task, { ...task, ...validChanges(changes), updatedAt: now() });
+      return saveCorrection(actor, task, { ...task, ...validChanges(changes), updatedAt: now() });
     },
 
     // Comprobación previa al borrado (Parte 5, C6): la capa MCP la usa antes de emitir el permiso de un solo
@@ -208,13 +199,25 @@ export function createTaskService(deps: TaskServiceDeps) {
     },
 
     // Borrado lógico y auditado (AM-11, D8): la tarea deja de verse pero se conserva con su fecha de
-    // borrado. El permiso temporal de un solo uso se exige en la capa MCP (Parte 5).
+    // borrado; el borrado y su registro son una sola transacción (S9). El permiso temporal de un solo uso se exige en la capa MCP (Parte 5).
     async deleteTask(actor: TaskActor, id: string): Promise<void> {
       const task = await findOwnedForWrite(actor, "borrar", id);
       const deletedAt = now();
-      await save({ ...task, deletedAt, updatedAt: deletedAt });
       const { before, after } = taskDeletion(task);
-      await record(actor, "borrar", task.id, before, after, deletedAt);
+      await saveAudited(
+        { ...task, deletedAt, updatedAt: deletedAt },
+        {
+          occurredAt: deletedAt,
+          actor: actor.id,
+          action: "borrar",
+          resourceType: "tarea",
+          resource: task.id,
+          before,
+          after,
+          reason: null,
+          correlation: null,
+        },
+      );
     },
   };
 }

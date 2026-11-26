@@ -3,7 +3,6 @@
 import { describe, expect, it } from "vitest";
 import { type NewTaskInput } from "../../src/domain/task.ts";
 import { createTaskService, type TaskActor } from "../../src/domain/task-service.ts";
-import { InMemoryAuditChanges } from "../../src/persistence/in-memory-audit-changes.ts";
 import { InMemoryTaskRepository } from "../../src/persistence/in-memory-task-repository.ts";
 import { authorize } from "../../src/security/authorization.ts";
 
@@ -19,7 +18,6 @@ function servicioDePrueba() {
   const service = createTaskService({
     authorize,
     isMonthOpen: mesAbierto,
-    auditChanges: new InMemoryAuditChanges(),
     repository,
     now: () => AHORA,
     newId: () => ID_GENERADO,
@@ -79,7 +77,6 @@ describe("prueba 1: crear una tarea válida", () => {
     const service = createTaskService({
       authorize,
       isMonthOpen: mesAbierto,
-      auditChanges: new InMemoryAuditChanges(),
       repository: new InMemoryTaskRepository(),
     });
     const antes = Date.now();
@@ -180,7 +177,6 @@ describe("prueba 4: el límite de 500 tareas", () => {
     const service = createTaskService({
       authorize,
       isMonthOpen: mesAbierto,
-      auditChanges: new InMemoryAuditChanges(),
       repository,
       now: () => AHORA,
     });
@@ -197,7 +193,6 @@ describe("prueba 4: el límite de 500 tareas", () => {
     const service = createTaskService({
       authorize,
       isMonthOpen: mesAbierto,
-      auditChanges: new InMemoryAuditChanges(),
       repository,
       now: () => AHORA,
     });
@@ -215,7 +210,6 @@ describe("prueba 4: el límite de 500 tareas", () => {
     const service = createTaskService({
       authorize,
       isMonthOpen: mesAbierto,
-      auditChanges: new InMemoryAuditChanges(),
       repository,
       now: () => AHORA,
     });
@@ -237,7 +231,6 @@ describe("prueba 5: listar", () => {
     const service = createTaskService({
       authorize,
       isMonthOpen: mesAbierto,
-      auditChanges: new InMemoryAuditChanges(),
       repository,
       now: () => AHORA,
     });
@@ -286,7 +279,6 @@ describe("prueba 5: listar", () => {
     const service = createTaskService({
       authorize,
       isMonthOpen: mesAbierto,
-      auditChanges: new InMemoryAuditChanges(),
       repository: new InMemoryTaskRepository(),
     });
     for (let i = 0; i < 130; i++)

@@ -25,22 +25,21 @@ const OCTUBRE = new Date("2026-10-15T09:00:00.000Z");
 const tecnico: TaskActor = { id: TECNICO_ID, role: "tecnico" };
 const admin = { id: ADMIN_ID, role: "administracion" } as const;
 
+// S9: el repositorio recibe el registro de auditoría y hace el cambio y su registro en una sola operación.
+// `auditoriaFalsa` sustituye ese registro para forzar el fallo del segundo paso.
 function escenario(auditoriaFalsa?: AuditChangeLog) {
   const memoria = new InMemoryAuditChanges();
-  const auditChanges = auditoriaFalsa ?? memoria;
-  const repository = new InMemoryTaskRepository();
-  const periods = new InMemoryPeriodRepository();
+  const repository = new InMemoryTaskRepository(auditoriaFalsa ?? memoria);
+  const periods = new InMemoryPeriodRepository(auditoriaFalsa ?? memoria);
   // El servicio de periodos es el mismo que usa index.ts para saber si un mes está abierto.
   const periodService = createPeriodService({
     authorizer: authorize,
     repository: periods,
-    auditLog: new InMemoryAuditChanges(),
     now: () => AHORA,
   });
   const service = createTaskService({
     authorize,
     isMonthOpen: (date) => periodService.isOpenFor(date),
-    auditChanges,
     repository,
     now: () => AHORA,
   });
@@ -286,15 +285,62 @@ describe("S4: cada corrección y cada borrado dejan auditoría con valor anterio
 
     expect(eventos()).toEqual([]);
   });
+});
 
-  it("si la auditoría falla, el error se propaga y el cambio ya está aplicado (riesgo residual documentado)", async () => {
-    const fallo = new Error("auditoría caída");
-    const { repository, service } = escenario({ record: () => Promise.reject(fallo) });
-    const propia = await service.createTask(tecnico, { title: "Antes" });
+// S9 (L18): «no hace una transacción de los dos querys, si fallan. No se llega a termino en bd.» El cambio y su
+// registro son una sola operación: si falla el registro, no se aplica el cambio y el error llega a quien llama.
+// Sustituye al comportamiento anterior (S8.5), que dejaba el cambio ya aplicado.
+describe("S9: si la auditoría falla, no se aplica el cambio y el error se propaga", () => {
+  const fallo = new Error("auditoría caída");
+  const caida: AuditChangeLog = { record: () => Promise.reject(fallo) };
+
+  async function conTareaYAuditoriaCaida() {
+    // La tarea se crea con la auditoría normal (crear no audita) y después se rompe el registro.
+    let rota = false;
+    const log: AuditChangeLog = {
+      record: (event) => (rota ? caida.record(event) : Promise.resolve()),
+    };
+    const entorno = escenario(log);
+    const propia = await entorno.service.createTask(tecnico, { title: "Antes" });
+    rota = true;
+    return { ...entorno, propia };
+  }
+
+  it("editar: la tarea queda como estaba y el error se propaga", async () => {
+    const { repository, service, propia } = await conTareaYAuditoriaCaida();
 
     await expect(service.editTask(tecnico, propia.id, { title: "Después" })).rejects.toBe(fallo);
 
-    // No hay transacción compartida: el cambio ya se guardó (no se traga el error, no se deshace).
-    expect(repository.snapshot()[0]?.title).toBe("Después");
+    expect(repository.snapshot()).toEqual([propia]);
+  });
+
+  it("completar: la tarea queda pendiente y el error se propaga", async () => {
+    const { repository, service, propia } = await conTareaYAuditoriaCaida();
+
+    await expect(service.setStatus(tecnico, propia.id, "completada")).rejects.toBe(fallo);
+
+    expect(repository.snapshot()).toEqual([propia]);
+  });
+
+  it("borrar: la tarea sigue activa y el error se propaga", async () => {
+    const { repository, service, propia } = await conTareaYAuditoriaCaida();
+
+    await expect(service.deleteTask(tecnico, propia.id)).rejects.toBe(fallo);
+
+    expect(repository.snapshot()).toEqual([propia]);
+    await expect(service.getTask(tecnico, propia.id)).resolves.toEqual(propia);
+  });
+
+  it("una corrección sin cambios no toca la auditoría, así que no falla aunque esté caída", async () => {
+    const { service, propia } = await conTareaYAuditoriaCaida();
+
+    await expect(service.editTask(tecnico, propia.id, { title: "Antes" })).resolves.toEqual(propia);
+  });
+
+  it("cerrar y reabrir mes: si la auditoría falla, el estado del mes no cambia", async () => {
+    const { periodService } = escenario(caida);
+
+    await expect(periodService.closeMonth(admin, MES_ACTUAL)).rejects.toBe(fallo);
+    expect(await periodService.isOpenFor(AHORA)).toBe(true);
   });
 });

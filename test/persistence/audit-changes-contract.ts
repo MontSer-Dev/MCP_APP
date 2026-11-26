@@ -1,5 +1,6 @@
 // Contrato común de la auditoría de cambios (Parte 10, T6; S4): lo cumplen el adaptador en memoria y el de
 // PostgreSQL. Solo inserción: el puerto no tiene operaciones de modificar ni borrar. Datos sintéticos.
+import type pg from "pg";
 import { describe, expect, it } from "vitest";
 import type { AuditChangeLog, ChangeEvent } from "../../src/domain/audit-changes.ts";
 
@@ -7,6 +8,41 @@ export interface AuditChangesHarness {
   readonly log: AuditChangeLog;
   // Entradas guardadas del actor, en orden de inserción (lectura solo para pruebas).
   readonly readBy: (actor: string) => Promise<readonly ChangeEvent[]>;
+}
+
+interface AuditRow {
+  occurred_at: Date;
+  actor: string;
+  action: ChangeEvent["action"];
+  resource_type: ChangeEvent["resourceType"];
+  resource: string | null;
+  before: ChangeEvent["before"];
+  after: ChangeEvent["after"];
+  reason: string | null;
+  correlation: string | null;
+}
+
+// Lectura para pruebas de PostgreSQL: las entradas del actor, en orden de inserción.
+export async function readAuditBy(
+  pool: Pick<pg.Pool, "query">,
+  actor: string,
+): Promise<readonly ChangeEvent[]> {
+  const { rows } = await pool.query<AuditRow>(
+    `SELECT occurred_at, actor, action, resource_type, resource, before, after, reason, correlation
+       FROM app.audit_changes WHERE actor = $1 ORDER BY id`,
+    [actor],
+  );
+  return rows.map((row) => ({
+    occurredAt: row.occurred_at,
+    actor: row.actor,
+    action: row.action,
+    resourceType: row.resource_type,
+    resource: row.resource,
+    before: row.before,
+    after: row.after,
+    reason: row.reason,
+    correlation: row.correlation,
+  }));
 }
 
 export const newActor = (): string => crypto.randomUUID();

@@ -4,7 +4,6 @@
 import { describe, expect, it } from "vitest";
 import { DEMO_TASKS, seedDemoTasks } from "../../src/config/demo-tasks.ts";
 import { createTaskService, type TaskActor } from "../../src/domain/task-service.ts";
-import { InMemoryAuditChanges } from "../../src/persistence/in-memory-audit-changes.ts";
 import { InMemoryTaskRepository } from "../../src/persistence/in-memory-task-repository.ts";
 import { authorize } from "../../src/security/authorization.ts";
 
@@ -16,7 +15,6 @@ function nuevoServicio() {
   return createTaskService({
     authorize,
     isMonthOpen: () => Promise.resolve(true),
-    auditChanges: new InMemoryAuditChanges(),
     repository: new InMemoryTaskRepository(),
   });
 }

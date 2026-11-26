@@ -10,7 +10,6 @@ import {
 import type { TaskToolDeps } from "../../src/mcp/tools/deps.ts";
 import type { InternalLog } from "../../src/observability/internal-log.ts";
 import { InMemoryAuditLog } from "../../src/persistence/in-memory-audit-log.ts";
-import { InMemoryAuditChanges } from "../../src/persistence/in-memory-audit-changes.ts";
 import { InMemoryTaskRepository } from "../../src/persistence/in-memory-task-repository.ts";
 import { authorize } from "../../src/security/authorization.ts";
 import { callModern } from "../characterization/mcp-use/harness.ts";
@@ -32,7 +31,6 @@ export function nuevoServicio(): TaskService {
   return createTaskService({
     authorize,
     isMonthOpen: mesAbierto,
-    auditChanges: new InMemoryAuditChanges(),
     repository: new InMemoryTaskRepository(),
     now: () => AHORA,
   });

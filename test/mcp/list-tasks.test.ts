@@ -16,7 +16,6 @@ import {
   LIST_VIEW_PERMISSIONS,
   registerListTasks,
 } from "../../src/mcp/tools/list-tasks.ts";
-import { InMemoryAuditChanges } from "../../src/persistence/in-memory-audit-changes.ts";
 import { InMemoryTaskRepository } from "../../src/persistence/in-memory-task-repository.ts";
 import { authorize } from "../../src/security/authorization.ts";
 import { callModern } from "../characterization/mcp-use/harness.ts";
@@ -33,7 +32,6 @@ function nuevoServicio(): TaskService {
   return createTaskService({
     authorize,
     isMonthOpen: () => Promise.resolve(true),
-    auditChanges: new InMemoryAuditChanges(),
     repository: new InMemoryTaskRepository(),
     now: () => AHORA,
   });

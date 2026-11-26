@@ -1,6 +1,7 @@
 // Batería de pruebas de contrato del repositorio de tareas (prueba 8 del plan): la misma batería se
 // ejecuta contra la implementación en memoria y contra PostgreSQL, para garantizar que se comportan igual.
 import { beforeEach, describe, expect, it } from "vitest";
+import { type ChangeEvent } from "../../src/domain/audit-changes.ts";
 import { type Task } from "../../src/domain/task.ts";
 import { type TaskRepository } from "../../src/domain/task-repository.ts";
 import { type VisibleSet } from "../../src/domain/team.ts";
@@ -286,6 +287,135 @@ export function describeTaskRepositoryContract(
       it("findActiveVisible rechaza un tope de página menor que 1", async () => {
         await expect(repo.findActiveVisible(propio(PEPE), {}, 0)).rejects.toThrow(/tope/);
       });
+    });
+  });
+}
+
+// Contrato del cambio con su auditoría en una sola operación (S9, L18): el repositorio aplica el cambio de la
+// tarea y deja su registro de auditoría en la misma transacción. Lo cumplen la versión en memoria y la de
+// PostgreSQL. El `eventoQueFalla` es un evento que la auditoría rechaza (en PostgreSQL, un `resource` de más
+// de 64 caracteres viola un CHECK de app.audit_changes); sirve para forzar el fallo del segundo paso.
+export interface AuditedTaskFixture {
+  readonly repository: TaskRepository;
+  // Entradas de auditoría del actor, en orden de inserción.
+  readonly auditOf: (actor: string) => Promise<readonly ChangeEvent[]>;
+  readonly eventoQueFalla: (base: ChangeEvent) => ChangeEvent;
+}
+
+function eventoDeCorreccion(task: Task, extra: Partial<ChangeEvent> = {}): ChangeEvent {
+  return {
+    occurredAt: task.updatedAt,
+    actor: task.ownerId,
+    action: "corregir",
+    resourceType: "tarea",
+    resource: task.id,
+    before: { title: task.title },
+    after: { title: "Después" },
+    reason: null,
+    correlation: null,
+    ...extra,
+  };
+}
+
+export function describeAuditedTaskContract(
+  nombre: string,
+  crear: () => Promise<AuditedTaskFixture>,
+): void {
+  describe(`contrato del cambio y su auditoría en una transacción: ${nombre}`, () => {
+    let fixture: AuditedTaskFixture;
+    // Cada prueba usa un propietario propio: en PostgreSQL la auditoría no se limpia entre pruebas.
+    let propietario: string;
+
+    beforeEach(async () => {
+      fixture = await crear();
+      propietario = crypto.randomUUID();
+    });
+
+    it("aplica el cambio y deja exactamente una entrada con antes y después", async () => {
+      const t = tarea({ id: crypto.randomUUID(), ownerId: propietario });
+      await fixture.repository.insert(t);
+      const cambiada = { ...t, title: "Después" };
+      const evento = eventoDeCorreccion(t);
+
+      expect(await fixture.repository.updateAudited(cambiada, evento)).toBe(true);
+
+      expect(await fixture.repository.findActiveById(t.id, propietario)).toEqual(cambiada);
+      expect(await fixture.auditOf(propietario)).toEqual([evento]);
+    });
+
+    it("si la auditoría falla, la tarea queda como estaba, sin entrada, y el error se propaga", async () => {
+      const t = tarea({ id: crypto.randomUUID(), ownerId: propietario });
+      await fixture.repository.insert(t);
+      const evento = fixture.eventoQueFalla(eventoDeCorreccion(t));
+
+      await expect(
+        fixture.repository.updateAudited({ ...t, title: "Después" }, evento),
+      ).rejects.toThrow();
+
+      expect(await fixture.repository.findActiveById(t.id, propietario)).toEqual(t);
+      expect(await fixture.auditOf(propietario)).toEqual([]);
+    });
+
+    it("si la tarea ya está borrada, devuelve false y no registra nada", async () => {
+      const borrada = tarea({
+        id: crypto.randomUUID(),
+        ownerId: propietario,
+        deletedAt: new Date(Date.UTC(2026, 10, 22)),
+      });
+      await fixture.repository.insert(borrada);
+
+      expect(
+        await fixture.repository.updateAudited(
+          { ...borrada, deletedAt: null, title: "Después" },
+          eventoDeCorreccion(borrada),
+        ),
+      ).toBe(false);
+
+      expect(await fixture.repository.findActiveById(borrada.id, propietario)).toBeNull();
+      expect(await fixture.auditOf(propietario)).toEqual([]);
+    });
+
+    it("si la tarea es de otro propietario, devuelve false y no registra nada", async () => {
+      const ajena = tarea({ id: crypto.randomUUID(), ownerId: propietario });
+      await fixture.repository.insert(ajena);
+      const intruso = crypto.randomUUID();
+
+      expect(
+        await fixture.repository.updateAudited(
+          { ...ajena, ownerId: intruso, title: "Robada" },
+          eventoDeCorreccion(ajena, { actor: intruso }),
+        ),
+      ).toBe(false);
+
+      expect(await fixture.repository.findActiveById(ajena.id, propietario)).toEqual(ajena);
+      expect(await fixture.auditOf(intruso)).toEqual([]);
+      expect(await fixture.auditOf(propietario)).toEqual([]);
+    });
+
+    it("el borrado lógico es atómico: aplicado con su entrada, y con auditoría fallida no se aplica", async () => {
+      const t = tarea({ id: crypto.randomUUID(), ownerId: propietario });
+      const otra = tarea({ id: crypto.randomUUID(), ownerId: propietario });
+      await fixture.repository.insert(t);
+      await fixture.repository.insert(otra);
+      const deletedAt = new Date(Date.UTC(2026, 10, 23));
+      const borrado = (x: Task) => ({ ...x, deletedAt, updatedAt: deletedAt });
+      const evento = (x: Task) =>
+        eventoDeCorreccion(x, {
+          action: "borrar",
+          occurredAt: deletedAt,
+          before: { title: x.title },
+          after: null,
+        });
+
+      await expect(
+        fixture.repository.updateAudited(borrado(t), fixture.eventoQueFalla(evento(t))),
+      ).rejects.toThrow();
+      expect(await fixture.repository.findActiveById(t.id, propietario)).toEqual(t);
+      expect(await fixture.auditOf(propietario)).toEqual([]);
+
+      expect(await fixture.repository.updateAudited(borrado(otra), evento(otra))).toBe(true);
+      expect(await fixture.repository.findActiveById(otra.id, propietario)).toBeNull();
+      expect(await fixture.auditOf(propietario)).toEqual([evento(otra)]);
     });
   });
 }

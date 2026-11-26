@@ -7,7 +7,11 @@ import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { runMigrations } from "../../src/persistence/migrations.ts";
 import { PostgresPeriodRepository } from "../../src/persistence/postgres-period-repository.ts";
-import { periodRepositoryContract } from "./period-repository-contract.ts";
+import {
+  auditedPeriodRepositoryContract,
+  periodRepositoryContract,
+} from "./period-repository-contract.ts";
+import { readAuditBy } from "./audit-changes-contract.ts";
 import { appPool, migratorPool } from "./test-database.ts";
 
 const MIGRATIONS = fileURLToPath(new URL("../../migrations/app", import.meta.url));
@@ -37,6 +41,14 @@ async function nuevoUsuario(): Promise<string> {
 periodRepositoryContract(async () => ({
   repository: new PostgresPeriodRepository(app),
   userId: await nuevoUsuario(),
+}));
+
+auditedPeriodRepositoryContract(async () => ({
+  repository: new PostgresPeriodRepository(app),
+  userId: await nuevoUsuario(),
+  auditOf: (actor) => readAuditBy(app, actor),
+  // resource de más de 64 caracteres: viola el CHECK de app.audit_changes.
+  eventoQueFalla: (base) => ({ ...base, resource: "x".repeat(65) }),
 }));
 
 describe("repositorio de periodos en PostgreSQL", () => {

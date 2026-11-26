@@ -1,6 +1,8 @@
 // Periodos de mes (Parte 10, T5; D11): «una vez cerrado, nadie puede modificar tareas ni horas de ese
 // periodo». El estado de un mes es `abierto` o `cerrado`; un mes sin registro está abierto. La clave de un
 // mes es su primer día en UTC con forma `AAAA-MM-01`. Adaptadores: en memoria y PostgreSQL (app.month_periods).
+import type { ChangeEvent } from "./audit-changes.ts";
+
 export type PeriodState = "abierto" | "cerrado";
 
 export interface PeriodChange {
@@ -17,6 +19,9 @@ export interface PeriodRepository {
   getState(month: string): Promise<PeriodState>;
   // Fija el estado del mes (crea o actualiza el registro).
   setState(change: PeriodChange): Promise<void>;
+  // S9 (L18): fija el estado y, en la MISMA transacción, registra la auditoría del cambio: si falla cualquiera
+  // de los dos, no se aplica ninguno y el error se propaga.
+  setStateAudited(change: PeriodChange, event: ChangeEvent): Promise<void>;
 }
 
 // Cerrar un mes cerrado o reabrir uno abierto no es un efecto silencioso: se rechaza con este código.

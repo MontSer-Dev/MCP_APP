@@ -12,7 +12,9 @@ import {
   type TaskPage,
 } from "../domain/task.ts";
 import { assertPageLimit, type TaskRepository } from "../domain/task-repository.ts";
+import { type ChangeEvent } from "../domain/audit-changes.ts";
 import { type VisibleSet } from "../domain/team.ts";
+import { inTransaction, insertAuditChange } from "./postgres-audit-changes.ts";
 
 interface TaskRow {
   id: string;
@@ -167,7 +169,22 @@ export class PostgresTaskRepository implements TaskRepository {
 
   // Solo se aplica sobre una tarea activa del mismo propietario: nunca resucita una borrada (R1-001).
   async update(task: Task): Promise<boolean> {
-    const result = await this.#pool.query(
+    return (await this.#updateIn(this.#pool, task)) === 1;
+  }
+
+  // S9 (L18): el cambio y su auditoría en una sola transacción. Si el cambio no afecta a ninguna fila, ROLLBACK
+  // y no se registra nada; si falla el INSERT de auditoría, ROLLBACK y la tarea queda como estaba.
+  async updateAudited(task: Task, event: ChangeEvent): Promise<boolean> {
+    return inTransaction(this.#pool, async (client) => {
+      if ((await this.#updateIn(client, task)) !== 1) return { commit: false, result: false };
+      await insertAuditChange(client, event);
+      return { commit: true, result: true };
+    });
+  }
+
+  // El mismo UPDATE para la operación suelta (pool) y para la transacción (conexión): devuelve las filas.
+  async #updateIn(db: Pick<pg.Pool, "query">, task: Task): Promise<number | null> {
+    const result = await db.query(
       `UPDATE app.tasks
        SET title = $3, description = $4, priority = $5, status = $6, due_date = $7, updated_at = $8, deleted_at = $9
        WHERE id = $1 AND owner_id = $2 AND deleted_at IS NULL`,
@@ -183,7 +200,7 @@ export class PostgresTaskRepository implements TaskRepository {
         task.deletedAt,
       ],
     );
-    return result.rowCount === 1;
+    return result.rowCount;
   }
 
   async findActiveById(id: string, ownerId: string): Promise<Task | null> {

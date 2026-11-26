@@ -53,11 +53,13 @@ function poolFor(connection: DatabaseConnection, role: "app" | "identity"): pg.P
 
 export function createPersistence(config: PersistenceConfig): Persistence {
   if (config.kind === "memory") {
+    // Un solo registro de cambios: las tareas y los periodos auditan en él (S9) y las lecturas lo ven.
+    const auditChanges = new InMemoryAuditChanges();
     return {
-      repository: new InMemoryTaskRepository(),
+      repository: new InMemoryTaskRepository(auditChanges),
       audit: new InMemoryAuditLog(),
-      periods: new InMemoryPeriodRepository(),
-      auditChanges: new InMemoryAuditChanges(),
+      periods: new InMemoryPeriodRepository(auditChanges),
+      auditChanges,
       identities: (onProvisioned) =>
         new InMemoryIdentityResolver(onProvisioned === undefined ? {} : { onProvisioned }),
     };

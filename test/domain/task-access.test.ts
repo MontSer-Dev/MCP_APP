@@ -3,7 +3,6 @@
 import { describe, expect, it } from "vitest";
 import { type Authorize } from "../../src/domain/authorization.ts";
 import { createTaskService, type TaskActor } from "../../src/domain/task-service.ts";
-import { InMemoryAuditChanges } from "../../src/persistence/in-memory-audit-changes.ts";
 import { InMemoryTaskRepository } from "../../src/persistence/in-memory-task-repository.ts";
 import { authorize } from "../../src/security/authorization.ts";
 
@@ -21,7 +20,6 @@ async function escenario() {
   const service = createTaskService({
     authorize,
     isMonthOpen: mesAbierto,
-    auditChanges: new InMemoryAuditChanges(),
     repository,
     now: () => reloj,
   });
@@ -125,7 +123,6 @@ describe("POL-001: si la política deniega, no se toca nada", () => {
     const service = createTaskService({
       authorize: denyAll,
       isMonthOpen: mesAbierto,
-      auditChanges: new InMemoryAuditChanges(),
       repository,
     });
 
@@ -154,7 +151,6 @@ describe("una escritura no se aplica sobre una tarea que ya no está activa (R1-
     const service = createTaskService({
       authorize,
       isMonthOpen: mesAbierto,
-      auditChanges: new InMemoryAuditChanges(),
       repository,
       now: () => AHORA,
     });

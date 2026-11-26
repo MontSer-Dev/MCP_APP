@@ -37,7 +37,6 @@ function servicioCon(
   return createTaskService({
     authorize: politica,
     isMonthOpen: mesAbierto,
-    auditChanges: new InMemoryAuditChanges(),
     repository,
     now: () => AHORA,
   });
@@ -225,8 +224,7 @@ function servicioConMes(
   const service = createTaskService({
     authorize,
     isMonthOpen: mesAbiertoAhora,
-    auditChanges,
-    repository: new InMemoryTaskRepository(),
+    repository: new InMemoryTaskRepository(auditChanges),
     now: () => AHORA,
   });
   return { service, auditChanges };

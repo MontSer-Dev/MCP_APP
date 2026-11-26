@@ -95,14 +95,12 @@ registerOriginGuard(server, serverConfig.allowedOrigins);
 const periodService = createPeriodService({
   authorizer: authorize,
   repository: persistence.periods,
-  auditLog: persistence.auditChanges,
 });
 
 // Part 10 (S8): one authorization function for the four roles; the task service never decides permissions.
 const taskService = createTaskService({
   authorize,
   isMonthOpen: (date) => periodService.isOpenFor(date),
-  auditChanges: persistence.auditChanges,
   repository: persistence.repository,
 });
 

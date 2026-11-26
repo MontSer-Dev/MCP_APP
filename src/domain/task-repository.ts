@@ -1,6 +1,7 @@
 // Puerto del repositorio de tareas: lo define el dominio y lo implementa la persistencia. Todas las
 // búsquedas reciben el propietario y filtran en el propio almacenamiento (POL-005): nunca se carga una
 // tarea ajena para descartarla después.
+import { type ChangeEvent } from "./audit-changes.ts";
 import { type Task, type TaskFilters, type TaskPage } from "./task.ts";
 import { type VisibleSet } from "./team.ts";
 
@@ -13,6 +14,11 @@ export interface TaskRepository {
   // (task.ownerId). Devuelve si se aplicó: así una escritura nunca resucita una tarea borrada a la vez
   // (R1-001 de la revisión de la PR A).
   update(task: Task): Promise<boolean>;
+  // S9 (L18): lo mismo que `update` y, en la MISMA transacción, el registro de auditoría del cambio: si falla
+  // cualquiera de los dos, no se aplica ninguno y el error se propaga. Devuelve false, sin registrar nada, si
+  // el cambio no afecta a ninguna tarea (ya borrada o de otro propietario). El borrado lógico es un cambio
+  // con `deletedAt`, así que también es atómico.
+  updateAudited(task: Task, event: ChangeEvent): Promise<boolean>;
   // La tarea con ese id si es del propietario y no está borrada; si no, null.
   findActiveById(id: string, ownerId: string): Promise<Task | null>;
   // Tareas no borradas del propietario: es lo que cuenta para el límite de 500.

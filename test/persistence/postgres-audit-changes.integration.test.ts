@@ -6,7 +6,12 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { ChangeEvent } from "../../src/domain/audit-changes.ts";
 import { runMigrations } from "../../src/persistence/migrations.ts";
 import { PostgresAuditChanges } from "../../src/persistence/postgres-audit-changes.ts";
-import { auditChangeEvent, auditChangesContract, newActor } from "./audit-changes-contract.ts";
+import {
+  auditChangeEvent,
+  auditChangesContract,
+  newActor,
+  readAuditBy,
+} from "./audit-changes-contract.ts";
 import { appPool, migratorPool } from "./test-database.ts";
 
 const MIGRATIONS = fileURLToPath(new URL("../../migrations/app", import.meta.url));
@@ -27,36 +32,7 @@ afterAll(async () => {
   await migrator.end();
 });
 
-interface Row {
-  occurred_at: Date;
-  actor: string;
-  action: ChangeEvent["action"];
-  resource_type: ChangeEvent["resourceType"];
-  resource: string | null;
-  before: ChangeEvent["before"];
-  after: ChangeEvent["after"];
-  reason: string | null;
-  correlation: string | null;
-}
-
-async function readBy(actor: string): Promise<readonly ChangeEvent[]> {
-  const { rows } = await app.query<Row>(
-    `SELECT occurred_at, actor, action, resource_type, resource, before, after, reason, correlation
-       FROM app.audit_changes WHERE actor = $1 ORDER BY id`,
-    [actor],
-  );
-  return rows.map((row) => ({
-    occurredAt: row.occurred_at,
-    actor: row.actor,
-    action: row.action,
-    resourceType: row.resource_type,
-    resource: row.resource,
-    before: row.before,
-    after: row.after,
-    reason: row.reason,
-    correlation: row.correlation,
-  }));
-}
+const readBy = (actor: string): Promise<readonly ChangeEvent[]> => readAuditBy(app, actor);
 
 async function errorCode(promise: Promise<unknown>): Promise<string | undefined> {
   try {

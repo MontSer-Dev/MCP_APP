@@ -2,7 +2,6 @@
 // ese periodo. Para corregir, Administración reabre el mes (sin tocar datos), el técnico corrige lo suyo y
 // Administración lo vuelve a cerrar; todo queda auditado.» La autorización es la función inyectada: este
 // servicio no comprueba roles por su cuenta (CLAUDE.md).
-import type { AuditChangeLog } from "./audit-changes.ts";
 import type { Authorize, Role } from "./authorization.ts";
 import { DomainError } from "./errors.ts";
 import {
@@ -29,20 +28,17 @@ export interface PeriodService {
 export interface PeriodServiceDeps {
   readonly authorizer: Authorize;
   readonly repository: PeriodRepository;
-  readonly auditLog: AuditChangeLog;
   readonly now?: () => Date;
 }
 
 type PeriodAction = "cerrar_mes" | "reabrir_mes";
 
 export function createPeriodService(deps: PeriodServiceDeps): PeriodService {
-  const { authorizer, repository, auditLog } = deps;
+  const { authorizer, repository } = deps;
   const now = deps.now ?? (() => new Date());
 
-  // Decisión de orden: primero se guarda el cambio y después se audita. Si la auditoría falla, se intenta
-  // devolver el mes a su estado anterior y el error de la auditoría se propaga siempre (no se traga). Así
-  // no queda un cambio de estado sin rastro; si además falla la restauración, el fallo sigue siendo visible
-  // (se lanza el error de la auditoría) y el estado real lo dice el repositorio.
+  // S9 (L18): el cambio de estado y su registro de auditoría son UNA sola operación del repositorio. Si falla
+  // cualquiera de los dos no se aplica ninguno y el error se propaga: no hay «restaurar».
   async function change(
     actor: PeriodActor,
     month: string,
@@ -63,9 +59,9 @@ export function createPeriodService(deps: PeriodServiceDeps): PeriodService {
       throw new PeriodStateError(`El mes ya está ${target}.`);
     }
     const changedAt = now();
-    await repository.setState({ month, state: target, changedBy: actor.id, changedAt });
-    try {
-      await auditLog.record({
+    await repository.setStateAudited(
+      { month, state: target, changedBy: actor.id, changedAt },
+      {
         occurredAt: changedAt,
         actor: actor.id,
         action,
@@ -75,24 +71,8 @@ export function createPeriodService(deps: PeriodServiceDeps): PeriodService {
         after: { state: target },
         reason: null,
         correlation: null,
-      });
-    } catch (error) {
-      await restore(actor, month, before, changedAt);
-      throw error;
-    }
-  }
-
-  async function restore(
-    actor: PeriodActor,
-    month: string,
-    state: PeriodState,
-    at: Date,
-  ): Promise<void> {
-    try {
-      await repository.setState({ month, state, changedBy: actor.id, changedAt: at });
-    } catch {
-      // Se conserva el error original de la auditoría; la restauración fallida no lo sustituye.
-    }
+      },
+    );
   }
 
   return {
