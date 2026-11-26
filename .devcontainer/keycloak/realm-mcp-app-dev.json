@@ -15,6 +15,20 @@
   "ssoSessionMaxLifespan": 36000,
   "defaultDefaultClientScopes": ["basic"],
   "defaultOptionalClientScopes": ["tareas:leer", "tareas:escribir"],
+  "roles": {
+    "realm": [
+      { "name": "tecnico", "description": "Ve y gestiona solo sus tareas y horas" },
+      { "name": "responsable", "description": "Solo lectura de lo suyo y de su equipo en las fechas a su cargo" },
+      { "name": "administracion", "description": "Solo lectura de todo; presupuestos, usuarios, roles y cierre de mes" },
+      { "name": "direccion", "description": "Resúmenes; detalle por técnico con motivo auditado" }
+    ]
+  },
+  "scopeMappings": [
+    {
+      "client": "mcp-app-dev-cliente",
+      "roles": ["tecnico", "responsable", "administracion", "direccion"]
+    }
+  ],
   "clientScopes": [
     {
       "name": "basic",
@@ -33,6 +47,21 @@
           "config": {
             "access.token.claim": "true",
             "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "roles-de-realm",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "realm_access.roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true",
+            "userinfo.token.claim": "false"
           }
         }
       ]
@@ -122,6 +151,7 @@
       "lastName": "Prueba",
       "email": "pepe@example.invalid",
       "emailVerified": true,
+      "realmRoles": ["tecnico"],
       "credentials": [{ "type": "password", "value": "${PEPE_PASSWORD}", "temporary": false }]
     },
     {
@@ -131,6 +161,7 @@
       "lastName": "Prueba",
       "email": "luis@example.invalid",
       "emailVerified": true,
+      "realmRoles": ["tecnico"],
       "credentials": [{ "type": "password", "value": "${LUIS_PASSWORD}", "temporary": false }]
     }
   ]
