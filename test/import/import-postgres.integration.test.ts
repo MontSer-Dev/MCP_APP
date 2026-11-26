@@ -7,10 +7,12 @@ import { createHash, randomInt } from "node:crypto";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import type pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { EXIT_CODES, runImportCli } from "../../src/import/cli.ts";
 import { IMPORT_ACTOR_ID } from "../../src/import/apply.ts";
+import { runMigrations } from "../../src/persistence/migrations.ts";
 import { PostgresCatalogRepository } from "../../src/persistence/postgres-catalog-repository.ts";
 import { appPool, migratorPool } from "../persistence/test-database.ts";
 import { buildXlsx, type BuilderSheet } from "./xlsx-builder.ts";
@@ -34,7 +36,18 @@ beforeEach(() => {
   OWN = `%${MARK}%`;
 });
 
-beforeAll(() => {
+// Como el resto de las pruebas de integración, aplica las migraciones antes de empezar: en la CI la base nace
+// vacía y este fichero puede arrancar antes que otro que cree el esquema (sin esto, la primera importación
+// fallaba con «error interno» porque no existían las tablas; en una base ya migrada no se nota).
+const MIGRATIONS = fileURLToPath(new URL("../../migrations/app", import.meta.url));
+
+beforeAll(async () => {
+  const owner = migratorPool();
+  try {
+    await runMigrations(owner, MIGRATIONS, "app");
+  } finally {
+    await owner.end();
+  }
   app = appPool();
   repository = new PostgresCatalogRepository(app);
 });
