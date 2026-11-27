@@ -24,7 +24,8 @@ Las columnas «Ámbito» son los valores que devuelve `authorize` (`Scope`): `pr
 
 | Acción | Sobre lo suyo | Sobre su equipo o lo ajeno |
 | ------ | ------------- | -------------------------- |
-| Ver tareas y horas, y pedir informes | Sí, ámbito `propio` | Deniega |
+| Ver tareas y horas | Sí, ámbito `propio` | Deniega |
+| Pedir informes (`generar_informe`, `descargar_informe`) | **Deniega** (decisión de la persona responsable, 2026-11-27: sustituye a «pedir su informe» del plan V5) | Deniega |
 | Crear, corregir, borrar (lógico) y cronómetros | Sí, ámbito `propio`, solo con el mes abierto | Deniega |
 | Catálogos (clientes, subclientes, proyectos, bloques) | Sí | Sí (`sin_propietario`) |
 | Presupuestos: ver la lista básica | Sí (`sin_propietario`) | Sí (`sin_propietario`) |
@@ -171,14 +172,14 @@ Notas, con la evidencia:
 
 ## Informe mensual en Excel (Parte 13)
 
-Qué puede pedir cada rol con `generar_informe` y `descargar_informe`. Lo decide **solo** la función de autorización, a través del servicio de horas (la misma política que `consultar_horas`); las herramientas y el servicio de informes no comprueban roles. Explicación: `docs/informe-mensual.md`.
+Qué puede pedir cada rol con `generar_informe` y `descargar_informe`. Lo decide **solo** la función de autorización, a través del servicio de horas (la misma política que `consultar_horas`); las herramientas no comprueban roles. **El servicio de informes pregunta a la función de autorización con la acción `informe` antes de nada** (los técnicos no pueden pedir el informe) y deja el alcance al servicio de horas. Explicación: `docs/informe-mensual.md`.
 
 | Qué pide | Técnico | Responsable | Administración | Dirección | Rol nulo |
 | -------- | ------- | ----------- | -------------- | --------- | -------- |
-| Su informe (`propio`) | Sí | Sí | Sí | Sí, solo resumen salvo motivo | Deniega |
+| Su informe (`propio`) | **Deniega** (decisión 2026-11-27) | Sí | Sí | Sí, solo resumen salvo motivo | Deniega |
 | El informe de su equipo (`equipo`) | Deniega | Sí, en las fechas en que cada técnico estuvo a su cargo | — | — | Deniega |
 | El informe global | Deniega | Deniega | Sí | Solo resumen; con motivo auditado, el detalle | Deniega |
-| Filtrar por técnico (alias), cliente o bloque | Solo lo suyo | Dentro de su ámbito | Sí | Solo con motivo (el detalle) | Deniega |
+| Filtrar por técnico (alias), cliente o bloque | Deniega (no pide informes) | Dentro de su ámbito | Sí | Solo con motivo (el detalle) | Deniega |
 
 Notas, con la evidencia (todas pruebas automáticas):
 

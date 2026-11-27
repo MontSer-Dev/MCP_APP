@@ -46,8 +46,9 @@ const MATRIX: readonly Row[] = [
   row("ver", "responsable", "propio", "equipo", null),
   row("ver", "administracion", "todos", "todos", "todos"),
   row("ver", "direccion", "resumen", "resumen", "resumen"),
-  // Informes: el suyo, el de su equipo o el global.
-  row("informe", "tecnico", "propio", null, null),
+  // Informes: el de su equipo o el global. Decisión de la persona responsable (cierre de la Parte 13, que sustituye
+  // a «pedir su informe» del técnico en el plan V5): los técnicos no pueden pedir el informe en absoluto.
+  row("informe", "tecnico", null, null, null),
   row("informe", "responsable", "propio", "equipo", null),
   row("informe", "administracion", "todos", "todos", "todos"),
   row("informe", "direccion", "resumen", "resumen", "resumen"),
@@ -164,11 +165,31 @@ describe("cierre de mes (D11)", () => {
     expect(authorize({ role: "tecnico", action, relation: "propio" })).toEqual({ allowed: false });
   });
 
-  it.each(["ver", "informe"] as const)("el mes cerrado no impide %s", (action) => {
-    expect(authorize({ role: "tecnico", action, relation: "propio", monthOpen: false })).toEqual({
-      allowed: true,
-      scope: "propio",
-    });
+  it("el mes cerrado no impide ver", () => {
+    expect(
+      authorize({ role: "tecnico", action: "ver", relation: "propio", monthOpen: false }),
+    ).toEqual({ allowed: true, scope: "propio" });
+  });
+
+  it("el mes cerrado no impide el informe a quien puede pedirlo (responsable, administración, dirección)", () => {
+    for (const role of ["responsable", "administracion", "direccion"] as const) {
+      expect(
+        authorize({ role, action: "informe", relation: "propio", monthOpen: false }).allowed,
+      ).toBe(true);
+    }
+  });
+
+  it("el técnico no puede pedir el informe, esté el mes abierto o cerrado", () => {
+    for (const monthOpen of [true, false, undefined]) {
+      expect(
+        authorize({
+          role: "tecnico",
+          action: "informe",
+          relation: "propio",
+          ...(monthOpen === undefined ? {} : { monthOpen }),
+        }),
+      ).toEqual({ allowed: false });
+    }
   });
 });
 

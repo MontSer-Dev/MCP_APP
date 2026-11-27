@@ -69,8 +69,11 @@ function scopeFor(role: Role, action: Action, relation: Relation): Scope | null 
     return role === "tecnico" && relation === "propio" ? "propio" : null;
   switch (action) {
     case "ver":
-    case "informe":
       return readScope(role, relation);
+    case "informe":
+      // Decisión de la persona responsable (cierre de la Parte 13, sustituye a «pedir su informe» del técnico del
+      // plan V5): los técnicos no pueden pedir el informe en absoluto. Su ámbito sigue siendo el de las demás lecturas.
+      return role === "tecnico" ? null : readScope(role, relation);
     case "ver_detalle":
       return role === "direccion" ? "detalle_con_motivo" : null;
     case "catalogo":

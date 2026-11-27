@@ -132,7 +132,7 @@ Lo decide **solo** la función de autorización, a través de `HoursService.sess
 
 | Rol | Qué obtiene | Notas |
 | --- | ----------- | ----- |
-| Técnico | **Su** informe | Pedir `equipo`, el de otro técnico o filtrar por el alias de otro responde `no_autorizado` sin revelar si existe |
+| Técnico | **Nada: no puede pedir el informe** (decisión de la persona responsable, 2026-11-27, que sustituye a «pedir su informe» del plan V5) | Cualquier petición, con cualquier ámbito o filtro, responde `no_autorizado` y no deja rastro |
 | Responsable | `propio`: lo suyo. `equipo`: su equipo **solo en las fechas en que cada técnico estuvo a su cargo** | Sin indicar ámbito, el más estrecho |
 | Administración | **Global**, con filtros opcionales por técnico (alias), cliente y bloque | Un alias desconocido se rechaza |
 | Dirección | **Solo el resumen**: Registro vacío, sin técnicos ni alias. Con `motivo`, el detalle, y el motivo queda auditado | **Decisión V5 D2** |

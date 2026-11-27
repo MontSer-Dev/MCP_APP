@@ -250,6 +250,7 @@ export const miEquipo = registerMyTeam(server, hoursDeps);
 // only the read scope, ask the same hours service (same authorization, same split) on every call, and are
 // audited. They also count against the write limits (src/http/rate-limit.ts): sensitive and costly operations.
 const reportService = createReportService({
+  authorize,
   hoursService,
   catalog: persistence.catalog,
   displayNames: persistence.displayNames,
