@@ -312,7 +312,8 @@ describe("descargar", () => {
     expect(screen.getByRole("status").textContent).toContain("El cliente aceptó la descarga");
   });
 
-  it("si el host devuelve isError, avisa de que el cliente no permitió la descarga y no se rompe", async () => {
+  it("si el host devuelve isError y el navegador tampoco puede guardar, avisa de que el cliente no permitió la descarga y no se rompe", async () => {
+    Reflect.deleteProperty(URL, "createObjectURL");
     hooks.descargarArchivo.mockResolvedValue({ isError: true });
     render(<InformeMensualView />);
     await pulsar("Generar informe");
@@ -323,7 +324,8 @@ describe("descargar", () => {
     expect(botonDescargar().disabled).toBe(false);
   });
 
-  it("si la descarga al host lanza, avisa igual y no se rompe", async () => {
+  it("si la descarga al host lanza y el navegador tampoco puede guardar, avisa igual y no se rompe", async () => {
+    Reflect.deleteProperty(URL, "createObjectURL");
     hooks.descargarArchivo.mockRejectedValue(new Error("detalle interno del host"));
     render(<InformeMensualView />);
     await pulsar("Generar informe");
@@ -523,5 +525,111 @@ describe("solo las dos herramientas del informe", () => {
     expect(new Set(herramientasLlamadas())).toEqual(
       new Set(["generar_informe", "descargar_informe"]),
     );
+  });
+});
+
+// Claude Desktop no admite la petición ui/download-file (comprobado a mano: responde «denegado» sin ningún cuadro de
+// diálogo). Si el host la rechaza, el widget prueba a guardar el archivo con el propio navegador (un enlace con el
+// atributo download sobre un Blob). No se puede saber si el navegador lo guardó: el aviso lo dice con franqueza.
+describe("descarga con el navegador cuando el host la rechaza", () => {
+  let crearUrl: ReturnType<typeof vi.fn>;
+  let revocarUrl: ReturnType<typeof vi.fn>;
+  let clics: HTMLAnchorElement[];
+
+  beforeEach(() => {
+    crearUrl = vi.fn(() => "blob:http://localhost/prueba");
+    revocarUrl = vi.fn();
+    Object.assign(URL, { createObjectURL: crearUrl, revokeObjectURL: revocarUrl });
+    clics = [];
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      clics.push(this);
+    });
+  });
+
+  afterEach(() => {
+    Reflect.deleteProperty(URL, "createObjectURL");
+    Reflect.deleteProperty(URL, "revokeObjectURL");
+    vi.restoreAllMocks();
+  });
+
+  it("si el host devuelve isError, guarda con un enlace de descarga con el nombre y el contenido del servidor", async () => {
+    hooks.descargarArchivo.mockResolvedValue({ isError: true });
+    render(<InformeMensualView />);
+    await pulsar("Generar informe");
+
+    await pulsar("Descargar Excel");
+
+    expect(clics).toHaveLength(1);
+    expect(clics[0]?.download).toBe("informe-2026-10.xlsx");
+    expect(clics[0]?.href).toBe("blob:http://localhost/prueba");
+    const blob = (crearUrl.mock.calls as unknown as [Blob][])[0]?.[0];
+    if (blob === undefined) throw new Error("no se creó el Blob");
+    expect(blob.type).toBe(XLSX_MIME);
+    expect(Buffer.from(await blob.arrayBuffer()).toString("base64")).toBe(ARCHIVO_BASE64);
+  });
+
+  it("avisa con franqueza: lo intentó con el navegador y no puede confirmar que se guardó", async () => {
+    hooks.descargarArchivo.mockResolvedValue({ isError: true });
+    render(<InformeMensualView />);
+    await pulsar("Generar informe");
+
+    await pulsar("Descargar Excel");
+
+    const aviso = screen.getByRole("status").textContent;
+    expect(aviso).toContain("navegador");
+    expect(aviso).toContain("Si no aparece el archivo");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("si el host lanza, también prueba con el navegador y no filtra el detalle del fallo", async () => {
+    hooks.descargarArchivo.mockRejectedValue(new Error("detalle interno del host"));
+    render(<InformeMensualView />);
+    await pulsar("Generar informe");
+
+    await pulsar("Descargar Excel");
+
+    expect(clics).toHaveLength(1);
+    expect(document.body.textContent).not.toContain("detalle interno");
+  });
+
+  it("si el host acepta, no usa el navegador", async () => {
+    render(<InformeMensualView />);
+    await pulsar("Generar informe");
+
+    await pulsar("Descargar Excel");
+
+    expect(clics).toHaveLength(0);
+    expect(crearUrl).not.toHaveBeenCalled();
+  });
+
+  it("el enlace temporal se libera y no queda en la página", async () => {
+    hooks.descargarArchivo.mockResolvedValue({ isError: true });
+    render(<InformeMensualView />);
+    await pulsar("Generar informe");
+
+    await pulsar("Descargar Excel");
+
+    await vi.waitFor(
+      () => {
+        expect(revocarUrl).toHaveBeenCalledWith("blob:http://localhost/prueba");
+      },
+      {
+        timeout: 3000,
+      },
+    );
+    expect(document.querySelector("a[download]")).toBeNull();
+  });
+
+  it("si el navegador tampoco puede (sin createObjectURL), mantiene el aviso de que el cliente no permitió la descarga", async () => {
+    Reflect.deleteProperty(URL, "createObjectURL");
+    hooks.descargarArchivo.mockResolvedValue({ isError: true });
+    render(<InformeMensualView />);
+    await pulsar("Generar informe");
+
+    await pulsar("Descargar Excel");
+
+    expect(screen.getByRole("alert").textContent).toBe("El cliente no permitió la descarga.");
   });
 });
