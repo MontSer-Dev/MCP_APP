@@ -19,6 +19,8 @@ const ALIAS = /^TEC-\d{4,}$/;
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const NOMBRE_ARCHIVO = /^informe-\d{4}-\d{2}\.xlsx$/;
 const MAX_CADUCA_EN_S = 300;
+// Con tan pocos segundos la caja del enlace pasa a naranja para avisar de que va a caducar.
+const SEGUNDOS_PRONTO = 10;
 
 const ERROR_GENERAR = "No se pudo generar el informe. Inténtalo de nuevo.";
 const ERROR_DESCARGAR = "No se pudo descargar el informe. Inténtalo de nuevo.";
@@ -362,7 +364,7 @@ export default function InformeMensualView() {
           <div className="im-acciones">
             <button
               type="button"
-              className="im-boton"
+              className="im-boton im-boton-generar"
               disabled={ocupado}
               onClick={() => {
                 void alGenerar();
@@ -372,7 +374,7 @@ export default function InformeMensualView() {
             </button>
             <button
               type="button"
-              className="im-boton"
+              className="im-boton im-boton-descargar"
               disabled={ocupado || !puedeDescargar}
               onClick={() => {
                 void alDescargar();
@@ -387,11 +389,21 @@ export default function InformeMensualView() {
           <section className="im-totales" aria-label="Totales del informe">
             <h3>Informe de {generado.totales.mes}</h3>
             <ul className="im-lista">
-              <li>Sesiones: {generado.totales.sesiones}</li>
-              <li>Horas imputadas: {formatoHoras(generado.totales.total_horas_imputadas)}</li>
-              <li>Horas reales: {formatoHoras(generado.totales.total_horas_reales)}</li>
-              <li>Horas sin presupuesto: {formatoHoras(generado.totales.horas_sin_presupuesto)}</li>
-              <li>Ámbito aplicado: {nombreDelAmbito(generado.totales.ambito)}</li>
+              <li className="im-tarjeta im-tarjeta-sesiones">
+                Sesiones: {generado.totales.sesiones}
+              </li>
+              <li className="im-tarjeta im-tarjeta-imputadas">
+                Horas imputadas: {formatoHoras(generado.totales.total_horas_imputadas)}
+              </li>
+              <li className="im-tarjeta im-tarjeta-reales">
+                Horas reales: {formatoHoras(generado.totales.total_horas_reales)}
+              </li>
+              <li className="im-tarjeta im-tarjeta-sin-presupuesto">
+                Horas sin presupuesto: {formatoHoras(generado.totales.horas_sin_presupuesto)}
+              </li>
+              <li className="im-tarjeta im-tarjeta-ambito">
+                Ámbito aplicado: {nombreDelAmbito(generado.totales.ambito)}
+              </li>
             </ul>
             {generado.totales.detalle ? null : (
               <p role="status" className="im-alerta">
@@ -415,7 +427,12 @@ export default function InformeMensualView() {
             {AVISO_CADUCADO}
           </p>
         ) : (
-          <section className="im-enlace" aria-label="Enlace de descarga">
+          <section
+            className={
+              descarga.restante <= SEGUNDOS_PRONTO ? "im-enlace im-enlace-pronto" : "im-enlace"
+            }
+            aria-label="Enlace de descarga"
+          >
             <a
               href={descarga.enlace}
               target="_blank"

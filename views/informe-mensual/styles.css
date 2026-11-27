@@ -13,6 +13,20 @@
   --im-peligro: var(--color-text-danger, #b3261e);
   --im-aviso: var(--color-text-warning, #9a5b00);
   --im-enlace-texto: var(--color-text-info, #1d4fb3);
+  /* Botones: azul para generar y verde para descargar, como en el formulario de tareas. */
+  --im-azul: #1d4ed8;
+  --im-sobre-azul: #ffffff;
+  --im-verde: #2e7d32;
+  --im-sobre-verde: #ffffff;
+  /* Acentos de las tarjetas de totales. */
+  --im-acento-azul: #1d4ed8;
+  --im-acento-verde: #2e7d32;
+  --im-acento-violeta: #6d28d9;
+  --im-acento-ambar: #b45309;
+  /* Cajas: aviso ámbar, enlace verde clarito y naranja cuando va a caducar. */
+  --im-fondo-aviso: #fff4e0;
+  --im-fondo-enlace: #e8f5e9;
+  --im-pronto: #b45309;
 }
 
 [data-theme="dark"] {
@@ -25,6 +39,18 @@
   --im-peligro: var(--color-text-danger, #ff8a80);
   --im-aviso: var(--color-text-warning, #f2b84b);
   --im-enlace-texto: var(--color-text-info, #8fb0ff);
+  --im-azul: #1d4ed8;
+  --im-sobre-azul: #ffffff;
+  /* En el tema oscuro el verde es mucho más claro y lleva texto oscuro. */
+  --im-verde: #81c784;
+  --im-sobre-verde: #0b1f0c;
+  --im-acento-azul: #8fb0ff;
+  --im-acento-verde: #81c784;
+  --im-acento-violeta: #c4b5fd;
+  --im-acento-ambar: #f2b84b;
+  --im-fondo-aviso: #3a2d10;
+  --im-fondo-enlace: #1b3a1e;
+  --im-pronto: #fb923c;
 }
 
 .im {
@@ -79,8 +105,21 @@
   background: var(--im-fondo-control);
   border: 1px solid var(--im-borde-campo);
   border-radius: var(--border-radius-sm, 6px);
-  padding: 4px 12px;
+  padding: 6px 16px;
+  font-weight: var(--font-weight-semibold, 600);
   cursor: pointer;
+}
+
+.im-boton-generar {
+  background: var(--im-azul);
+  color: var(--im-sobre-azul);
+  border-color: var(--im-azul);
+}
+
+.im-boton-descargar {
+  background: var(--im-verde);
+  color: var(--im-sobre-verde);
+  border-color: var(--im-verde);
 }
 
 .im-boton:disabled {
@@ -95,10 +134,38 @@
 }
 
 .im-lista {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 8px;
   list-style: none;
   margin: 8px 0;
   padding: 0;
   font-variant-numeric: tabular-nums;
+}
+
+.im-tarjeta {
+  padding: 8px 12px;
+  background: var(--im-fondo-control);
+  border: 1px solid var(--im-borde);
+  border-left: 4px solid var(--im-borde-campo);
+  border-radius: var(--border-radius-md, 8px);
+  font-weight: var(--font-weight-medium, 500);
+}
+
+.im-tarjeta-sesiones {
+  border-left-color: var(--im-acento-azul);
+}
+
+.im-tarjeta-imputadas {
+  border-left-color: var(--im-acento-verde);
+}
+
+.im-tarjeta-reales {
+  border-left-color: var(--im-acento-violeta);
+}
+
+.im-tarjeta-sin-presupuesto {
+  border-left-color: var(--im-acento-ambar);
 }
 
 .im-dato {
@@ -107,7 +174,11 @@
 }
 
 .im-alerta {
-  margin: 4px 0;
+  margin: 8px 0;
+  padding: 8px 12px;
+  background: var(--im-fondo-aviso);
+  border-left: 4px solid var(--im-aviso);
+  border-radius: var(--border-radius-md, 8px);
   color: var(--im-aviso);
   font-weight: var(--font-weight-semibold, 600);
 }
@@ -119,8 +190,14 @@
 
 .im-enlace {
   margin: 12px 0;
-  padding-top: 8px;
-  border-top: 1px solid var(--im-borde);
+  padding: 8px 12px;
+  background: var(--im-fondo-enlace);
+  border: 1px solid var(--im-acento-verde);
+  border-radius: var(--border-radius-md, 8px);
+}
+
+.im-enlace-pronto {
+  border: 2px solid var(--im-pronto);
 }
 
 .im-enlace a {
