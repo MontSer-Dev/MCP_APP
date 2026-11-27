@@ -300,3 +300,11 @@
  * El formulario «Nueva tarea» ya no vive aquí: es el mismo para «Mis tareas» y «Mi trabajo» y lleva su propia
  * hoja (new-task-form.css, con la misma copia en views/mi-trabajo/).
  */
+
+/* «+ Nueva tarea» en verde (paleta en new-task-form.css). */
+.lt-boton-nueva {
+  font-weight: var(--font-weight-semibold, 600);
+  color: var(--nt-sobre-color);
+  background: var(--nt-verde);
+  border-color: var(--nt-verde);
+}

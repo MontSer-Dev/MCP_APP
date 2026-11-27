@@ -24,3 +24,17 @@ Desde el cierre de la Parte 13, «Mis tareas» y «Mi trabajo» usan **el mismo 
 - El componente (`new-task-form.tsx`) y su hoja de estilos (`new-task-form.css`) existen **con el mismo contenido** en `views/lista-tareas/` y `views/mi-trabajo/`. No se comparten desde una carpeta común porque cada widget solo puede importar de la suya (`test/views/views-self-contained.test.ts`: mcp-use sirve en desarrollo solo lo que está bajo la carpeta del widget).
 - `test/views/new-task-form-parity.test.ts` falla si las dos copias dejan de ser idénticas: se cambia una, se copia a la otra.
 - Todo texto del catálogo (nombres de clientes) se muestra con JSX, que lo escapa. El recordatorio «No incluyas datos personales de otras personas» se mantiene (D1).
+
+## Colores de los botones
+
+Pedido de la persona responsable del proyecto, para que el formulario se distinga mejor:
+
+| Botón | Color |
+| --- | --- |
+| **Crear** | Verde |
+| **Crear y empezar** | Verde más oscuro |
+| **Cancelar** | Rojo |
+| **+ Nueva tarea** (en las dos vistas) | Verde |
+| **Empezar** (en «Mi trabajo») | Azul |
+
+El texto es blanco sobre cada color, y la prueba `test/views/lista-tareas/styles.test.ts` exige un contraste de al menos 4,5 en el tema claro y en el oscuro. La paleta (`--nt-rojo`, `--nt-verde`, `--nt-verde-oscuro`, `--nt-azul`) vive en `new-task-form.css`, y los dos widgets la reutilizan para sus propios botones.

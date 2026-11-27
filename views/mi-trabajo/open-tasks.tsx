@@ -55,7 +55,7 @@ export function OpenTasks({
             <li key={tarea.id} className="mt-fila">
               <button
                 type="button"
-                className="mt-boton"
+                className="mt-boton mt-boton-empezar"
                 aria-label={`Empezar ${tarea.titulo}`}
                 disabled={dosEnMarcha || ocupadas.has(tarea.id)}
                 onClick={() => {

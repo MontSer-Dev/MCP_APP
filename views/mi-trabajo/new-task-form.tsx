@@ -326,12 +326,12 @@ export function NewTaskForm({
         </p>
       )}
       <div className="nt-acciones">
-        <button type="button" className="nt-boton" onClick={onCancel}>
+        <button type="button" className="nt-boton nt-boton-cancelar" onClick={onCancel}>
           Cancelar
         </button>
         <button
           type="submit"
-          className={permitirEmpezar ? "nt-boton" : "nt-boton nt-boton-primario"}
+          className="nt-boton nt-boton-crear"
           disabled={!datosValidos || enviando}
         >
           Crear
@@ -339,7 +339,7 @@ export function NewTaskForm({
         {permitirEmpezar ? (
           <button
             type="button"
-            className="nt-boton nt-boton-primario"
+            className="nt-boton nt-boton-empezar"
             disabled={!datosValidos || enviando || dosEnMarcha}
             onClick={() => {
               enviar(true);

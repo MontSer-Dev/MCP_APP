@@ -180,6 +180,53 @@ describe("estilos del formulario «Nueva tarea»", () => {
   });
 });
 
+// Botones de colores (pedido de la persona responsable): Cancelar rojo, Crear verde, Crear y empezar otro verde,
+// «Nueva tarea» verde y Empezar azul. El texto es blanco sobre cada color: contraste mínimo 4,5 en los dos temas.
+describe("botones de colores", () => {
+  const COLORES = {
+    cancelar: ["nt-boton-cancelar", "--nt-rojo"],
+    crear: ["nt-boton-crear", "--nt-verde"],
+    "crear y empezar": ["nt-boton-empezar", "--nt-verde-oscuro"],
+  } as const;
+
+  it.each(Object.entries(COLORES))(
+    "%s usa su color y texto blanco, ambos de variables",
+    (_nombre, [clase, variable]) => {
+      const regla = reglaDelFormulario(`.${clase}`);
+      expect(regla).toContain(`background: var(${variable})`);
+      expect(regla).toContain("color: var(--nt-sobre-color)");
+    },
+  );
+
+  it("los tres colores del formulario son distintos entre sí", () => {
+    const hojas = ["--nt-rojo", "--nt-verde", "--nt-verde-oscuro", "--nt-azul"].map((v) =>
+      valorDeTema(v, "claro", FORM_CSS),
+    );
+    expect(new Set(hojas).size).toBe(4);
+  });
+
+  it.each(["--nt-rojo", "--nt-verde", "--nt-verde-oscuro", "--nt-azul"])(
+    "%s tiene contraste suficiente con el texto blanco en los dos temas",
+    (variable) => {
+      for (const tema of ["claro", "oscuro"] as const) {
+        const fondo = valorDeTema(variable, tema, FORM_CSS);
+        const texto = valorDeTema("--nt-sobre-color", tema, FORM_CSS);
+        expect(contraste(texto, fondo), `${variable} ${tema}`).toBeGreaterThanOrEqual(4.5);
+      }
+    },
+  );
+
+  it("«Nueva tarea» es verde y Empezar es azul en los dos widgets", () => {
+    const mt = readFileSync(
+      new URL("../../../views/mi-trabajo/styles.css", import.meta.url),
+      "utf8",
+    );
+    expect(CSS).toMatch(/\.lt-boton-nueva\s*\{[^}]*background: var\(--nt-verde\)/);
+    expect(mt).toMatch(/\.mt-boton-nueva\s*\{[^}]*background: var\(--nt-verde\)/);
+    expect(mt).toMatch(/\.mt-boton-empezar\s*\{[^}]*background: var\(--nt-azul\)/);
+  });
+});
+
 // Respaldo de una variable en el bloque :root (claro) o [data-theme="dark"] (oscuro).
 function valorDeTema(variable: string, tema: "claro" | "oscuro", hoja: string = CSS): string {
   const bloque = tema === "claro" ? ":root {" : '[data-theme="dark"] {';

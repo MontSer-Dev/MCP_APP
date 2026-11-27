@@ -171,7 +171,7 @@ export default function MiTrabajoView() {
   ) : (
     <button
       type="button"
-      className="mt-boton"
+      className="mt-boton mt-boton-nueva"
       onClick={() => {
         setFormularioAbierto(true);
       }}

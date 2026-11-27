@@ -317,7 +317,7 @@ export default function ListaTareasView() {
   ) : (
     <button
       type="button"
-      className="lt-boton"
+      className="lt-boton lt-boton-nueva"
       onClick={() => {
         setFormularioAbierto(true);
       }}
