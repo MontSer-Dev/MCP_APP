@@ -57,7 +57,13 @@ export async function inTransaction<T>(
 }
 
 export class PostgresAuditChanges implements AuditChangeLog {
-  constructor(private readonly pool: pg.Pool) {}
+  // Sin «parámetro de propiedad» (`private readonly pool` en el constructor): la imagen ejecuta el comando de
+  // importación con Node sin compilar y Node lo rechaza (test/import/strip-only-syntax.test.ts).
+  private readonly pool: pg.Pool;
+
+  constructor(pool: pg.Pool) {
+    this.pool = pool;
+  }
 
   async record(event: ChangeEvent): Promise<void> {
     await insertAuditChange(this.pool, event);
