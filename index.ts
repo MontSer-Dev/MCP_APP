@@ -7,7 +7,7 @@ import { loadPersistenceConfig } from "./src/config/database-config.js";
 import { assertProductionReady } from "./src/config/production-config.js";
 import { seedDemoTasks } from "./src/config/demo-tasks.js";
 import { loadServerConfig } from "./src/config/server-config.js";
-import { SERVER_INFO } from "./src/config/server-info.js";
+import { INSTRUCCIONES_DEL_SERVIDOR, SERVER_INFO } from "./src/config/server-info.js";
 import { createBudgetService } from "./src/domain/catalog/budget-service.js";
 import { createCatalogService } from "./src/domain/catalog/catalog-service.js";
 import { createPeriodService } from "./src/domain/period-service.js";
@@ -69,6 +69,8 @@ const persistence = createPersistence(persistenceConfig);
 // Part 6 (C2): the bind host and port are explicit, even when they match the mcp-use defaults (audit H6).
 const server = new MCPServer({
   ...SERVER_INFO,
+  // Closing of Part 13 (AM-55): usage instructions the model reads on connect (a request, not a block).
+  instructions: INSTRUCCIONES_DEL_SERVIDOR,
   host: serverConfig.host,
   port: serverConfig.port,
   // Part 7: every request needs a Keycloak access token for this resource (RS256, issuer, expiry,
