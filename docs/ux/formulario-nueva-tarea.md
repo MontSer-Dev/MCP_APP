@@ -38,3 +38,15 @@ Pedido de la persona responsable del proyecto, para que el formulario se disting
 | **Empezar** (en «Mi trabajo») | Azul |
 
 En el tema claro el texto es blanco sobre cada color. En el **tema oscuro los dos verdes son más claros** (verde 81c784 y 4caf50) con texto oscuro encima, porque un verde claro con texto blanco no llega al contraste necesario; rojo y azul no cambian. La prueba `test/views/lista-tareas/styles.test.ts` exige un contraste de al menos 4,5 en el tema claro y en el oscuro. La paleta (`--nt-rojo`, `--nt-verde`, `--nt-verde-oscuro`, `--nt-azul`) vive en `new-task-form.css`, y los dos widgets la reutilizan para sus propios botones.
+
+## Colores de «Mi equipo»
+
+Mismo criterio en el otro widget que los usa (`views/mi-equipo/styles.css`):
+
+| Elemento | Color |
+| --- | --- |
+| **Semana anterior** | Azul, texto blanco |
+| **Semana siguiente** | Verde (verde claro con texto oscuro en el tema oscuro) |
+| **Barras de horas** | Relleno azul clarito con un **contorno azul oscuro** |
+
+El contorno de la barra existe por una decisión de la persona responsable (opción A): un azul claro liso solo llega a contraste 1,7 sobre la pista pálida, y el mínimo de accesibilidad para elementos gráficos es 3, así que el 3 se exige al contorno frente al fondo (`test/views/mi-equipo/styles.test.ts`). La cifra de horas sigue siendo el dato; la barra la acompaña.

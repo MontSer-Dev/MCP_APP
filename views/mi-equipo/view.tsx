@@ -52,7 +52,7 @@ export default function MiEquipoView() {
           <nav className="me-semanas" aria-label="Cambiar de semana">
             <button
               type="button"
-              className="me-boton"
+              className="me-boton me-boton-anterior"
               onClick={() => {
                 irA(lunesAnterior(datos.desde));
               }}
@@ -61,7 +61,7 @@ export default function MiEquipoView() {
             </button>
             <button
               type="button"
-              className="me-boton"
+              className="me-boton me-boton-siguiente"
               onClick={() => {
                 irA(lunesSiguiente(datos.desde));
               }}
