@@ -140,6 +140,9 @@ authorizationUrl.search = new URLSearchParams({
   code_challenge: challenge,
   code_challenge_method: "S256",
   resource: RESOURCE,
+  // Obliga a Keycloak a pedir usuario y contraseña aunque el navegador tenga una sesión abierta: así cada
+  // ejecución comprueba al usuario que se escribe ahora y no al de la sesión anterior.
+  prompt: "login",
 }).toString();
 
 console.log(
