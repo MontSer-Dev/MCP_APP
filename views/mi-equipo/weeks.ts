@@ -19,3 +19,24 @@ export function lunesSiguiente(lunes: string): string {
 export function formatoHoras(horas: number): string {
   return `${String(Math.round(horas * 100) / 100).replace(".", ",")} h`;
 }
+
+const MESES = [
+  "enero",
+  "febrero",
+  "marzo",
+  "abril",
+  "mayo",
+  "junio",
+  "julio",
+  "agosto",
+  "septiembre",
+  "octubre",
+  "noviembre",
+  "diciembre",
+] as const;
+
+// «noviembre de 2026» para un día «AAAA-MM-DD» (el lunes de la semana mostrada). Texto fijo: nunca lleva datos de usuario.
+export function mesYAnio(dia: string): string {
+  const [anio, mes] = dia.split("-");
+  return `${MESES[Number(mes) - 1] ?? "mes"} de ${anio ?? ""}`;
+}
