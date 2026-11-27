@@ -13,10 +13,16 @@ import type { AuditChangeLog } from "../domain/audit-changes.ts";
 import type { AuditLog } from "../domain/audit-log.ts";
 import type { ReportService } from "../domain/monthly-report/report-service.ts";
 import type { InternalLog } from "../observability/internal-log.ts";
+import type { ReportDownloads } from "./report-download.ts";
 import type { CurrentActor } from "./tool-scopes.ts";
 
 export interface ReportToolDeps {
   readonly reportService: ReportService;
+  // Descarga por enlace de un solo uso (cierre de la Parte 13): `descargar_informe` pide el enlace; el archivo se genera
+  // al abrirlo en el navegador, tras comprobar quién es con el inicio de sesión (src/http/download-route.ts).
+  readonly downloads: ReportDownloads;
+  // Dirección pública del servidor (MCP_URL, sin barra final): base del enlace de descarga.
+  readonly publicBaseUrl: string;
   readonly currentActor: CurrentActor;
   readonly audit: AuditLog;
   // Registro de cambios donde queda la auditoría de CADA generación y descarga (S6.8, V3): sin rastro no hay informe.
@@ -33,9 +39,6 @@ export const INFORME_VIEW = "informe-mensual";
 
 // Tipo MIME de un libro de Excel (.xlsx).
 export const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-
-// Clave de `_meta` con el archivo en base64 que devuelve `descargar_informe`.
-export const INFORME_META_KEY = "archivo_base64";
 
 const mes = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Usa el formato AAAA-MM.");
 const alias = z.string().regex(/^TEC-\d{4,}$/);
@@ -68,15 +71,14 @@ export const generarInformeSalida = z.strictObject({
   horas_sin_presupuesto: horas,
 });
 
-// Lo que sabe el widget del archivo; los bytes van aparte, en `_meta[INFORME_META_KEY]`.
+// Lo que recibe el widget: el nombre del archivo y un ENLACE de un solo uso que caduca en poco tiempo (el archivo no
+// viaja por MCP ni se guarda). La ruta del enlace siempre empieza por /descargas/.
 export const descargarInformeSalida = z.strictObject({
-  nombre_archivo: z.string().regex(/^informe-\d{4}-\d{2}\.xlsx$/),
-  tipo_mime: z.literal(XLSX_MIME),
-  tamano_bytes: z.number().int().min(1),
-});
-
-export const descargarInformeMeta = z.strictObject({
-  [INFORME_META_KEY]: z.string().min(1),
+  nombre: z.string().regex(/^informe-\d{4}-\d{2}\.xlsx$/),
+  enlace: z.url().refine((valor) => new URL(valor).pathname.startsWith("/descargas/"), {
+    message: "El enlace debe apuntar a /descargas/.",
+  }),
+  caduca_en_s: z.number().int().min(1).max(300),
 });
 
 export type InformeEntrada = z.infer<typeof informeEntrada>;

@@ -56,7 +56,17 @@ export async function auditReport(
   args: InformeEntrada,
   model: ReportModel,
 ): Promise<void> {
-  const actor = await deps.currentActor(ctx);
+  await auditReportAs(deps, await deps.currentActor(ctx), operation, args, model);
+}
+
+// Lo mismo cuando el actor ya se conoce (la descarga por enlace se completa en el navegador, sin contexto de herramienta).
+export async function auditReportAs(
+  deps: Pick<ReportToolDeps, "auditChanges" | "now">,
+  actor: { readonly id: string },
+  operation: ReportOperation,
+  args: InformeEntrada,
+  model: ReportModel,
+): Promise<void> {
   const after: ChangeValues = {
     operacion: operation,
     mes: model.month,
