@@ -169,6 +169,28 @@ Notas, con la evidencia:
 - **Cerrar y reabrir son atómicos.** El cambio de estado y su registro de auditoría ocurren en una sola transacción (`setStateAudited`); si falla el registro, el mes no cambia (`test/domain/period-service.test.ts`, pruebas «S9»; `test/persistence/period-repository-contract.ts`, en memoria y en PostgreSQL).
 - **Alcance real hoy.** Solo se aplica a tareas: todavía no existen horas ni cronómetros (Parte 12).
 
+## Informe mensual en Excel (Parte 13)
+
+Qué puede pedir cada rol con `generar_informe` y `descargar_informe`. Lo decide **solo** la función de autorización, a través del servicio de horas (la misma política que `consultar_horas`); las herramientas y el servicio de informes no comprueban roles. Explicación: `docs/informe-mensual.md`.
+
+| Qué pide | Técnico | Responsable | Administración | Dirección | Rol nulo |
+| -------- | ------- | ----------- | -------------- | --------- | -------- |
+| Su informe (`propio`) | Sí | Sí | Sí | Sí, solo resumen salvo motivo | Deniega |
+| El informe de su equipo (`equipo`) | Deniega | Sí, en las fechas en que cada técnico estuvo a su cargo | — | — | Deniega |
+| El informe global | Deniega | Deniega | Sí | Solo resumen; con motivo auditado, el detalle | Deniega |
+| Filtrar por técnico (alias), cliente o bloque | Solo lo suyo | Dentro de su ámbito | Sí | Solo con motivo (el detalle) | Deniega |
+
+Notas, con la evidencia (todas pruebas automáticas):
+
+- **Decisión V5 D2 sobre el texto del plan.** El plan dice «Administración y Dirección, el global». Manda V5 D2: Dirección recibe solo el resumen (Registro vacío, sin alias) salvo que indique un motivo, que se audita. Si falla la auditoría, no hay detalle. `test/domain/monthly-report/report-scope-abuse.test.ts`, bloque «dirección (V5 D2)».
+- **Técnico:** pedir el ámbito del equipo, el global o el alias de otro responde `no_autorizado`, sin revelar si el alias existe.
+- **Responsable:** `propio` o `equipo`; sin indicarlo, el más estrecho. Solo ve a cada técnico desde la fecha a su cargo.
+- **Solo lectura.** El informe no cambia ningún dato; por eso no depende de que el mes esté abierto. Un mes cerrado se puede pedir.
+- **Scope OAuth:** ambas herramientas piden solo el scope de lectura.
+- **Cada llamada vuelve a autorizar.** Un rol revocado entre dos llamadas deja de obtener el informe (`test/mcp/report-abuse.test.ts`).
+- **«Solo App» (`descargar_informe`) es una promesa del host, no un control.**
+- **No comprobado:** con tokens reales de un Keycloak, ni con los widgets en un cliente real.
+
 ## Qué pasa al quitar un rol
 
 El rol viaja en el token de acceso, y el servidor no consulta a Keycloak en cada petición. Por eso:

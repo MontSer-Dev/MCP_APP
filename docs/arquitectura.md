@@ -335,6 +335,36 @@ Un índice único parcial (`work_sessions_one_open_per_task`) impide dos sesione
 
 **Todavía no comprobado.** Los widgets en Claude Desktop; el build de las vistas; la ejecución de las pruebas de PostgreSQL y de concurrencia; la prueba manual con el Keycloak de desarrollo; la medida de rendimiento del cálculo (se calcula al consultar, sin caché); el reloj real durante un cambio de hora. Ver la matriz de requisitos (filas con la Parte 12).
 
+## Informe mensual en Excel (Parte 13)
+
+Esta sección describe lo que **existe y tiene pruebas automáticas** al cerrar el desarrollo de la Parte 13. Explicación con ejemplos: `docs/informe-mensual.md`. Datos personales: `docs/privacidad/informe-parte-13.md`. No se ha cambiado nada de lo anterior.
+
+**Módulos nuevos.** El dominio no importa nada de mcp-use, de PostgreSQL ni de Zod.
+
+| Módulo | Qué contiene |
+| ------ | ------------ |
+| `src/domain/monthly-report/` | `report-model.ts` (modelo del informe, sin identidades), `report-service.ts` (`buildMonthlyReport`), `report-ports.ts` (puerto `DisplayNameDirectory`) |
+| `src/domain/hours/hours-service.ts` | Método nuevo `sessionRows`: una fila por sesión que empezó en el rango, con la misma política y el mismo reparto que `consultar_horas` |
+| `src/xlsx/` | `workbook.ts` (tipos del libro), `neutralize.ts` (fórmulas y caracteres no válidos), `xlsx-writer.ts` (escribe el `.xlsx` en memoria con `write-excel-file` 4.1.1 y aplica los límites) |
+| `src/mcp/report-contracts.ts` | Contratos Zod estrictos de las dos herramientas |
+| `src/mcp/tools/` | `generate-report.ts`, `download-report.ts`, `report-projection.ts` (entrada, totales y auditoría), `report-workbook.ts` (modelo a hojas) |
+| `src/persistence/` | `in-memory-display-names.ts` y `postgres-display-names.ts` (nombre visible, D3); `Persistence.displayNames` en `create-persistence.ts` |
+| `views/informe-mensual/` | El widget (React) y `download-file.ts`, el adaptador de la petición `ui/download-file` |
+
+**Flujo de generar.** La herramienta valida la entrada con Zod → toma el actor del contexto autenticado → `buildMonthlyReport` pide a `HoursService.sessionRows` las sesiones del año hasta el mes pedido (la función de autorización decide el ámbito) → completa los nombres de catálogo y los nombres visibles → construye el modelo → **audita** → devuelve al modelo solo los totales.
+
+**Flujo de descargar.** Igual hasta el modelo → `toWorkbook` lo convierte en las hojas Registro y Resumen → `writeWorkbook` lo escribe **en memoria** (neutralizando todo texto) → **audita** → devuelve el archivo en base64 en `_meta`. El widget lo pasa al cliente con la petición `ui/download-file`. El archivo no se guarda en ningún sitio del servidor.
+
+**No hay ruta HTTP nueva.** El informe viaja por `tools/call` como cualquier herramienta: no hay endpoint de descarga ni enlace firmado (opción A de H8). Las respuestas pasan por los mismos middlewares (Origin, Host, límites, cabeceras).
+
+**Cableado (`index.ts`).** `createReportService` recibe el servicio de horas, el catálogo y `persistence.displayNames`; las dos herramientas comparten `reportDeps` y entran en `WRITE_TOOLS` de `src/http/rate-limit.ts` (límites por minuto y por día).
+
+**Sin migración.** No hay tabla nueva. La auditoría usa la acción `consultar_detalle` y el recurso `consulta` que la base ya admite.
+
+**Catálogo de herramientas (MCP-004).** Las dos herramientas cambian la lista. **Catálogo aprobado por el responsable el 2026-11-26** (18 herramientas): `src/security/tool-catalog.json` incluye `generar_informe` y `descargar_informe`, y su prueba (`test/security/tool-catalog.test.ts`) pasa.
+
+**Todavía no comprobado.** Abrir el `.xlsx` en Excel real; la descarga en un cliente real y que acepte la petición del adaptador; que el widget reciba `_meta`; el rendimiento con 50 000 filas; la prueba manual con Keycloak; las pruebas PostgreSQL de `display-names` en la CI (usa una base vacía; pasaron solo en la base del contenedor).
+
 ## Lo que la Parte 1 cambia en este diseño
 
 | Hallazgo de la Parte 1 | Consecuencia en la arquitectura |

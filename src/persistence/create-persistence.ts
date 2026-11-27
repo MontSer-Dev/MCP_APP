@@ -11,6 +11,7 @@ import type { AuditChangeLog } from "../domain/audit-changes.ts";
 import type { AuditLog } from "../domain/audit-log.ts";
 import type { CatalogRepository, HoursUsage } from "../domain/catalog/catalog-repository.ts";
 import type { AliasDirectory, TechnicianDirectory } from "../domain/hours/hours-ports.ts";
+import type { DisplayNameDirectory } from "../domain/monthly-report/report-ports.ts";
 import type { PeriodRepository } from "../domain/period.ts";
 import type { SessionRepository } from "../domain/sessions/session-repository.ts";
 import type { TaskRepository } from "../domain/task-repository.ts";
@@ -20,6 +21,7 @@ import { InMemoryAliasDirectory } from "./in-memory-alias-directory.ts";
 import { InMemoryAuditChanges } from "./in-memory-audit-changes.ts";
 import { InMemoryAuditLog } from "./in-memory-audit-log.ts";
 import { InMemoryCatalogRepository } from "./in-memory-catalog-repository.ts";
+import { InMemoryDisplayNames } from "./in-memory-display-names.ts";
 import { InMemoryHoursUsage, InMemoryTechnicianDirectory } from "./in-memory-hours-usage.ts";
 import { InMemoryIdentityResolver } from "./in-memory-identity-resolver.ts";
 import { InMemoryPeriodRepository } from "./in-memory-period-repository.ts";
@@ -30,6 +32,7 @@ import { PostgresAliasDirectory } from "./postgres-alias-directory.ts";
 import { PostgresAuditChanges } from "./postgres-audit-changes.ts";
 import { PostgresAuditLog } from "./postgres-audit-log.ts";
 import { PostgresCatalogRepository } from "./postgres-catalog-repository.ts";
+import { PostgresDisplayNames } from "./postgres-display-names.ts";
 import { PostgresHoursUsage, PostgresTechnicianDirectory } from "./postgres-hours-usage.ts";
 import { PostgresIdentityResolver } from "./postgres-identity-resolver.ts";
 import { PostgresPeriodRepository } from "./postgres-period-repository.ts";
@@ -56,6 +59,8 @@ export interface Persistence {
   readonly technicians: TechnicianDirectory;
   /** Alias públicos de los técnicos (D5): lo único que identifica a un técnico en el chat. */
   readonly aliases: AliasDirectory;
+  /** Nombres visibles de los técnicos (D3), que el informe mensual muestra junto al alias (Parte 13). */
+  readonly displayNames: DisplayNameDirectory;
   /** El traductor de identidad; `onProvisioned` (datos de ejemplo) solo se admite con la memoria. */
   readonly identities: (onProvisioned?: (tecnicoId: string) => Promise<void>) => IdentityResolver;
 }
@@ -97,6 +102,7 @@ export function createPersistence(config: PersistenceConfig): Persistence {
       team: new InMemoryTeamRepository(),
       technicians: new InMemoryTechnicianDirectory(() => sessions.snapshot()),
       aliases: new InMemoryAliasDirectory(),
+      displayNames: new InMemoryDisplayNames(),
       identities: (onProvisioned) =>
         new InMemoryIdentityResolver(onProvisioned === undefined ? {} : { onProvisioned }),
     };
@@ -114,6 +120,7 @@ export function createPersistence(config: PersistenceConfig): Persistence {
     team: new PostgresTeamRepository(app),
     technicians: new PostgresTechnicianDirectory(app),
     aliases: new PostgresAliasDirectory(app),
+    displayNames: new PostgresDisplayNames(app),
     identities: (onProvisioned) => {
       if (onProvisioned !== undefined) {
         throw new Error("El servidor no está configurado: LOCAL_DEMO_DATA.");

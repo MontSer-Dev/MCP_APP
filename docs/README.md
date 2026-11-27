@@ -18,6 +18,8 @@
 | `privacidad/horas-parte-12.md` | BORRADOR de valoración de datos personales en sesiones y horas: qué se guarda, qué ve el modelo, Dirección y el motivo auditado, qué no se reutiliza (D7) y decisiones pendientes | Parte 12 |
 | `importacion-catalogos.md` | Procedimiento para Administración: importar una sola vez los catálogos desde el Excel (en seco, informe y aplicar con la huella) | Parte 11 |
 | `horas-y-reparto.md` | Explicación de las sesiones, el reparto del tiempo con ejemplos calculados, el redondeo, los cambios de hora, las correcciones y las herramientas de horas | Parte 12 |
+| `informe-mensual.md` | Explicación del informe mensual en Excel: hojas y columnas, por qué lleva valores y no fórmulas, neutralización de la inyección con ejemplos, alcance por rol, H8 resuelta (descarga desde el widget), política de exportaciones y lo no comprobado | Parte 13 |
+| `privacidad/informe-parte-13.md` | BORRADOR de valoración de datos personales en el informe Excel: qué sale en el archivo y quién lo recibe, auditoría de cada generación y descarga, y decisiones pendientes | Parte 13 |
 | `amenazas.md` | Modelo de amenazas: STRIDE, OWASP LLM y ampliaciones V3/V4, cada amenaza con parte y prueba de abuso; matriz de finalidad y sensibilidad | Parte 2; se revisa en cada parte |
 | `arquitectura.md` | Componentes, límites de confianza, flujos de datos, capas, función de autorización y modelo de datos (Etapas 1 a 4) | Parte 2 |
 | `auditoria-mcp-use.md` | Comportamiento verificado de mcp-use 2.12.3 (H1–H9, AUTH-003, MCP-001, MCP-004), riesgos y mitigaciones por parte | Parte 1; se repite al actualizar mcp-use |

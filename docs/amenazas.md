@@ -65,6 +65,14 @@ Cada amenaza tiene una parte y una prueba; ninguna queda sin dueño.
 | AM-44 | Fuga de alias, identificadores u horas ajenas por `consultar_horas`, `mi_trabajo` o `mi_equipo` | I | 12 | `test/mcp/hours-abuse.test.ts`; `test/domain/hours/hours-abuse.test.ts` |
 | AM-45 | Texto malicioso en el título de una tarea mostrado en los widgets de horas o leído por el modelo | LLM | 12 | `test/mcp/hours-abuse.test.ts` («el contenido de las tareas es dato no fiable»); `test/views/mi-trabajo/view.test.tsx` |
 | AM-46 | Vincular una tarea a un presupuesto o subcliente de otro cliente | T | 12 | `test/domain/task-catalog-links.test.ts`; `test/mcp/task-catalog-links.test.ts` |
+| AM-47 | Inyección de fórmulas al abrir el informe en Excel (Parte 13) | T | 13 | `test/xlsx/neutralize.test.ts`; `test/xlsx/xlsx-formula-evidence.test.ts`; `test/mcp/download-report.test.ts` |
+| AM-48 | Fuga de horas entre equipos por el alcance del informe (Parte 13) | I | 13 | `test/domain/monthly-report/report-scope-abuse.test.ts`; `test/mcp/generate-report.test.ts` |
+| AM-49 | El archivo del informe llega al modelo (Parte 13) | I, LLM | 13 | `test/mcp/generate-report.test.ts`; `test/mcp/download-report.test.ts` |
+| AM-50 | Exfiltración repetida o masiva del informe (Parte 13) | I, D | 13 | `test/mcp/report-abuse.test.ts`; `test/mcp/generate-report.test.ts`; `test/mcp/download-report.test.ts` |
+| AM-51 | El informe de un mes cerrado cambia (Parte 13) | T | 13 | `test/domain/monthly-report/report-closed-month.test.ts`; `test/mcp/generate-report.test.ts` |
+| AM-52 | La descarga va a un destino no previsto: `postMessage` con `*` (Parte 13) | I | 13 | `test/views/informe-mensual/download-file.test.ts` |
+| AM-53 | Nombre completo, subject o identificadores en el archivo (Parte 13) | I | 13 | `test/domain/monthly-report/report-scope-abuse.test.ts`; `test/mcp/download-report.test.ts` |
+| AM-54 | Denegación de servicio por un informe enorme (Parte 13) | D | 13 | `test/xlsx/xlsx-writer.test.ts`; `test/domain/monthly-report/report-service.test.ts`; `test/mcp/download-report.test.ts` |
 
 ## Matriz de finalidad y sensibilidad (V4)
 
@@ -920,6 +928,106 @@ Añadida en la Parte 12. Plan, prueba 10.
 - **Parte:** 12.
 - **Prueba de abuso:** `test/domain/task-catalog-links.test.ts` («prueba 10: rechaza un presupuesto de otro cliente…», «rechaza un subcliente de otro cliente…», y lo mismo al editar); `test/mcp/task-catalog-links.test.ts` («un presupuesto de otro cliente se rechaza con mensaje genérico y no crea nada»). Automáticas; las restricciones de la base no se han ejecutado contra PostgreSQL en este documento.
 - **Riesgo residual:** editar solo el título no revalida vínculos que ya existían (un proyecto cerrado después sigue vinculado; hay una prueba que lo fija). Los vínculos de una tarea con horas ya imputadas pueden cambiarse mientras el mes esté abierto: cambia a qué cliente van esas horas.
+
+## Parte 13: informe mensual en Excel (AM-47 a AM-54)
+
+Añadidas el 2026-11-26. Todas las pruebas citadas son **automáticas**; **ninguna prueba manual** (Excel real, cliente real, Keycloak) se ha hecho. Explicación: `docs/informe-mensual.md`; datos personales: `docs/privacidad/informe-parte-13.md`. Nada de lo anterior se ha cambiado.
+
+### AM-47. Inyección de fórmulas al abrir el informe (Manipulación)
+
+- **Fuente:** el título de una tarea, un nombre de catálogo, un nombre visible o un alias escritos por una persona.
+- **Activo:** el equipo de quien abre el Excel.
+- **Límite de confianza:** LC6 (el texto de las tareas es dato no fiable) y LC3 (el archivo sale hacia el widget).
+- **Ejemplo:** un título `=1+1` o `@SUM(1+1)`; también con tabulador, retorno de carro, espacios o caracteres invisibles delante, o `＝` de ancho completo.
+- **Efecto observable si falla la defensa:** Excel calcula o ejecuta el contenido de la celda al abrir el archivo.
+- **Mitigación:** el archivo lleva solo valores y ningún elemento `<f>`; el texto va como cadena con formato de texto y con una comilla delante si podría ser fórmula (`src/xlsx/neutralize.ts`), tras quitar invisibles y normalizar con NFKC.
+- **Parte:** 13.
+- **Prueba de abuso:** `test/xlsx/xlsx-formula-evidence.test.ts` (XML real: sin `<f>`, `t="s"`, comilla delante); `test/xlsx/neutralize.test.ts`; `test/mcp/download-report.test.ts` («títulos, nombres de catálogo, nombre visible y alias llegan como texto, sin celdas de fórmula»).
+- **Riesgo residual:** **no se ha abierto el archivo en Excel real** ni en otros lectores; el aviso «sin avisos» no está comprobado. `styles.xml` lleva un `<xf ></xf>` con un espacio que no se ha probado en Excel.
+
+### AM-48. Fuga de horas entre equipos por el alcance (Divulgación)
+
+- **Fuente:** un técnico, un responsable o el modelo pidiendo un ámbito, un alias o un filtro que no les corresponde.
+- **Activo:** las horas y las fechas de otros técnicos.
+- **Límite de confianza:** LC2, LC4.
+- **Ejemplo:** un técnico pide `ambito: "equipo"` o `tecnico: "TEC-0002"`; un responsable pide un mes en que un técnico aún no estaba a su cargo.
+- **Efecto observable si falla la defensa:** el Excel lleva filas de otras personas.
+- **Mitigación:** el informe usa `HoursService.sessionRows`, que decide el ámbito con la función de autorización (la misma que `consultar_horas`); un alias fuera del ámbito se deniega igual que cualquier acceso fuera de él, sin revelar si existe; el responsable solo ve a cada técnico en las fechas a su cargo; Dirección sin motivo no recibe detalle.
+- **Parte:** 13 (prueba 4 del plan).
+- **Prueba de abuso:** `test/domain/monthly-report/report-scope-abuse.test.ts` (técnico, responsable, administración, Dirección, rol nulo); `test/mcp/generate-report.test.ts` («alcance por rol a través de la herramienta»).
+- **Riesgo residual:** sin Keycloak real; sin PostgreSQL real en la CI (base vacía). No hay umbral mínimo de técnicos en los resúmenes (PRIV-003).
+
+### AM-49. El archivo llega al modelo (Divulgación, OWASP LLM)
+
+- **Fuente:** el diseño de la entrega; un cambio futuro que devuelva el archivo en `content`.
+- **Activo:** las horas por técnico, enviadas a un proveedor externo de IA.
+- **Límite de confianza:** LC3 (resultados hacia el modelo y el widget).
+- **Ejemplo:** `generar_informe` devolviendo filas o el base64.
+- **Efecto observable si falla la defensa:** el modelo recibe datos de varias personas.
+- **Mitigación:** `generar_informe` devuelve solo confirmación y totales (siete campos) con salida estricta; el archivo viaja solo en `_meta` de `descargar_informe`, que es solo App.
+- **Parte:** 13 (prueba 8 del plan).
+- **Prueba de abuso:** `test/mcp/generate-report.test.ts` («devuelve solo confirmación y totales…»); `test/mcp/download-report.test.ts` («el archivo va en _meta, nunca en content ni en structuredContent»; «la herramienta se declara con visibility app y no se lista para el modelo»).
+- **Riesgo residual:** «solo App» es una promesa del host, no un control. `useCallTool` conserva el último resultado con el base64 hasta cerrar la vista. **No comprobado** en un cliente real qué hace el host con `_meta`.
+
+### AM-50. Exfiltración repetida o masiva del informe (Divulgación, Denegación de servicio)
+
+- **Fuente:** una persona con permiso (o un token robado) pidiendo el informe muchas veces, de muchos meses o con muchos filtros; un rol revocado que sigue usando una llamada anterior.
+- **Activo:** las horas del ámbito de ese rol.
+- **Límite de confianza:** LC2.
+- **Ejemplo:** pedir cada mes del año y todos los filtros en un bucle.
+- **Efecto observable si falla la defensa:** extracción silenciosa de datos.
+- **Mitigación:** cada llamada vuelve a autorizar con identidad, scope y rol vigentes (no hay enlace que reutilizar); cada generación y descarga queda auditada y, si la auditoría falla, no hay datos; las dos herramientas cuentan en los límites de escrituras por minuto y por día (`WRITE_TOOLS`); el archivo no se guarda.
+- **Parte:** 13 (sustituye a la prueba 7 del plan con la opción A).
+- **Prueba de abuso:** `test/mcp/report-abuse.test.ts` («otra identidad solo obtiene lo suyo», «un rol revocado entre dos llamadas deja de obtener el informe»); auditoría en `test/mcp/generate-report.test.ts` y `test/mcp/download-report.test.ts`; conjunto `WRITE_TOOLS` en `test/http/rate-limit.test.ts`.
+- **Riesgo residual:** quien tiene permiso puede extraer legítimamente todo su ámbito, y los límites solo frenan el ritmo. No hay alerta específica por volumen de informes (ver `docs/monitorizacion.md`). Una vez guardado, el archivo escapa al control de la aplicación.
+
+### AM-51. El informe de un mes cerrado cambia (Manipulación)
+
+- **Fuente:** cambios de equipos o de catálogo después del cierre.
+- **Activo:** la fiabilidad del informe como registro.
+- **Límite de confianza:** LC4.
+- **Ejemplo:** un técnico cambia de equipo en julio y el informe de junio de un responsable cambia.
+- **Efecto observable si falla la defensa:** dos descargas del mismo mes dan cifras distintas.
+- **Mitigación:** el historial de equipos no se reescribe; orden de filas explícito; el modelo del informe no lleva fecha de generación.
+- **Parte:** 13 (prueba 6 del plan).
+- **Prueba de abuso:** `test/domain/monthly-report/report-closed-month.test.ts`; `test/mcp/generate-report.test.ts` («aunque cambien los equipos después, el informe de junio no cambia»).
+- **Riesgo residual:** los **bytes** del `.xlsx` sí cambian (hora de generación en el zip); renombrar un cliente cambia el **texto** del informe de un mes cerrado, no las horas; una sesión se cuenta entera en el mes en que empezó.
+
+### AM-52. Descarga a un destino no previsto: `postMessage` con `*` (Divulgación)
+
+- **Fuente:** una página que incruste el widget, o un host que no es el esperado.
+- **Activo:** el archivo del informe (base64).
+- **Límite de confianza:** LC3.
+- **Ejemplo:** el widget enviado a un iframe de una página ajena.
+- **Efecto observable si falla la defensa:** quien incrusta el widget recibe el archivo.
+- **Mitigación:** la petición `ui/download-file` va **solo** a `window.parent`; solo se aceptan respuestas de `window.parent` con el identificador esperado; el archivo se pide solo tras pulsar «Descargar» y no queda en pantalla ni en el DOM; la CSP del widget no permite dominios externos.
+- **Parte:** 13 (H8).
+- **Prueba de abuso:** `test/views/informe-mensual/download-file.test.ts` («envía ui/download-file al host…», «ignora los mensajes de otro origen y los de otra petición», «lanza si el host no contesta a tiempo»); `test/views/informe-mensual/view.test.tsx` («no deja el archivo en pantalla ni en el DOM tras la descarga»).
+- **Riesgo residual:** el `targetOrigin` ya no es `"*"` (lo bloqueó Semgrep en la CI): es el origen del padre inmediato, y sin origen utilizable se rechaza antes de enviar. Lo que queda: si Claude Desktop no ofrece `ancestorOrigins` ni `referrer`, la descarga fallará (cierre seguro). **No comprobado** en un cliente real, ni que el cliente acepte la petición del adaptador.
+
+### AM-53. Nombre completo, subject o identificadores en el archivo (Divulgación)
+
+- **Fuente:** un cambio que añada una columna con datos de identidad.
+- **Activo:** la identidad real de los técnicos (D3, D5).
+- **Límite de confianza:** LC3.
+- **Ejemplo:** una columna con el `subject` o el `tecnico_id`.
+- **Efecto observable si falla la defensa:** el Excel identifica a las personas más allá del nombre visible y el alias.
+- **Mitigación:** el modelo del informe no tiene ningún campo de identidad; el nombre visible se lee de una sola columna de `app.users` (`nombre_visible`).
+- **Parte:** 13 (prueba 9 del plan).
+- **Prueba de abuso:** `test/domain/monthly-report/report-scope-abuse.test.ts` («D3: nunca nombre completo, subject, tecnico_id ni ids internos»); `test/mcp/download-report.test.ts` («muestra el nombre visible y el alias, y nunca el subject ni el tecnico_id»); `test/persistence/display-names-contract.ts` (contrato en memoria y PostgreSQL).
+- **Riesgo residual:** el nombre visible lo escribe una persona y puede ser un nombre completo si ella lo decide; esta parte no añade ninguna validación de su contenido (no se ha comprobado si otra parte la hace). Las pruebas PostgreSQL de `display-names` pasaron solo en la base del contenedor; la CI usa una base vacía.
+
+### AM-54. Denegación de servicio por un informe enorme (Denegación de servicio)
+
+- **Fuente:** un ámbito amplio con muchas sesiones, o una celda muy larga.
+- **Activo:** la memoria y el tiempo del servidor.
+- **Límite de confianza:** LC2.
+- **Ejemplo:** Administración pide un año con decenas de miles de sesiones.
+- **Efecto observable si falla la defensa:** el servidor agota la memoria o tarda demasiado.
+- **Mitigación:** 50 000 filas, 50 columnas, 10 hojas y 32 767 caracteres por celda, rechazados con un error claro y sin truncar; el servicio rechaza más de 50 000 filas del Registro antes de construir el libro; las dos herramientas cuentan en los límites de frecuencia.
+- **Parte:** 13.
+- **Prueba de abuso:** `test/xlsx/xlsx-writer.test.ts` (bloque «límites defensivos»); `test/domain/monthly-report/report-service.test.ts` («rechaza con un error claro un Registro de más de 50 000 filas»); `test/mcp/download-report.test.ts` («un modelo con más filas de las que admite el libro se rechaza con un mensaje claro y sin archivo»).
+- **Riesgo residual:** **el rendimiento con 50 000 filas reales no está medido**; el servicio lee un año de sesiones para el Resumen anual aunque el Registro sea de un mes.
 
 ## Reglas de uso
 

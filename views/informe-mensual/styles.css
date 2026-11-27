@@ -1,0 +1,116 @@
+/*
+ * Estilos del widget «Informe mensual» (Parte 13, T7). Mismos criterios que los demás widgets: los colores, la
+ * letra y los radios salen de las variables de estilo de MCP Apps que escribe ThemeProvider, con un respaldo
+ * para cada tema. Ningún recurso externo (CSP vacía).
+ */
+:root {
+  --im-texto: var(--color-text-primary, #1f1f1e);
+  --im-texto-suave: var(--color-text-secondary, #5e5d59);
+  --im-borde: var(--color-border-tertiary, #e4e2da);
+  --im-fondo-control: var(--color-background-secondary, #f5f4ef);
+  --im-borde-campo: var(--color-border-primary, #85837b);
+  --im-foco: var(--color-ring-primary, #2c5cc5);
+  --im-peligro: var(--color-text-danger, #b3261e);
+  --im-aviso: var(--color-text-warning, #9a5b00);
+}
+
+[data-theme="dark"] {
+  --im-texto: var(--color-text-primary, #f2f1ec);
+  --im-texto-suave: var(--color-text-secondary, #b5b3ab);
+  --im-borde: var(--color-border-tertiary, #3d3c38);
+  --im-fondo-control: var(--color-background-secondary, #2a2a27);
+  --im-borde-campo: var(--color-border-primary, #77756e);
+  --im-foco: var(--color-ring-primary, #8fb0ff);
+  --im-peligro: var(--color-text-danger, #ff8a80);
+  --im-aviso: var(--color-text-warning, #f2b84b);
+}
+
+.im {
+  color: var(--im-texto);
+  font-family: var(--font-sans, system-ui, -apple-system, "Segoe UI", sans-serif);
+  font-size: var(--font-text-sm-size, 14px);
+  line-height: 1.4;
+  padding: 8px 4px;
+}
+
+.im h2,
+.im h3 {
+  margin: 0 0 8px;
+  font-size: var(--font-heading-sm-size, 16px);
+  font-weight: var(--font-weight-semibold, 600);
+}
+
+.im-campo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 8px 0;
+}
+
+.im-campo input,
+.im-campo select {
+  font: inherit;
+  color: var(--im-texto);
+  background: var(--im-fondo-control);
+  border: 1px solid var(--im-borde-campo);
+  border-radius: var(--border-radius-sm, 6px);
+  padding: 4px 8px;
+}
+
+.im-campo input:focus-visible,
+.im-campo select:focus-visible,
+.im-boton:focus-visible {
+  outline: 2px solid var(--im-foco);
+  outline-offset: 2px;
+}
+
+.im-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.im-boton {
+  font: inherit;
+  color: var(--im-texto);
+  background: var(--im-fondo-control);
+  border: 1px solid var(--im-borde-campo);
+  border-radius: var(--border-radius-sm, 6px);
+  padding: 4px 12px;
+  cursor: pointer;
+}
+
+.im-boton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.im-totales {
+  margin: 12px 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--im-borde);
+}
+
+.im-lista {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.im-dato {
+  margin: 4px 0;
+  color: var(--im-texto-suave);
+}
+
+.im-alerta {
+  margin: 4px 0;
+  color: var(--im-aviso);
+  font-weight: var(--font-weight-semibold, 600);
+}
+
+.im-error {
+  margin: 4px 0;
+  color: var(--im-peligro);
+}
