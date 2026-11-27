@@ -25,6 +25,7 @@
     "views/**/*",
     "laboratorio/**/*",
     "scripts/monitorizacion/**/*",
+    "scripts/dev/**/*.ts",
     ".mcp-use/**/*.d.ts"
   ],
   "exclude": ["node_modules", "dist"]
