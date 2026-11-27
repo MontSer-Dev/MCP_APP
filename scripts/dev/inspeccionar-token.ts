@@ -48,6 +48,10 @@ const text = (value: unknown, name: string): string =>
   typeof value === "string" ? value : fail(`Falta ${name} en la configuración del realm.`);
 
 // Espera la redirección de Keycloak al puerto local y devuelve el código de autorización (comprobando `state`).
+// El servidor es HTTP a propósito (Snyk lo marca como CWE-319, hallazgo aceptado): es la redirección «loopback» de
+// las aplicaciones nativas (RFC 8252, 7.3), escucha SOLO en 127.0.0.1, la dirección http exacta está registrada en
+// el cliente del realm de desarrollo, y lo que recibe (código de un solo uso con PKCE y `state`) no sirve sin el
+// verificador, que nunca sale de este proceso. Un HTTPS local exigiría un certificado y otra redirección registrada.
 function waitForCode(state: string): Promise<string> {
   return new Promise((resolve, reject) => {
     const server = createServer((request, response) => {
