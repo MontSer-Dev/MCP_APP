@@ -449,3 +449,48 @@ describe("Parte 11: catálogos y presupuestos con el servidor real", () => {
     expect(resultado.result?.isError).toBe(true);
   });
 });
+
+// Cierre de la Parte 13: el servidor real pasa el puerto de sesiones al servicio de tareas, así que completar una
+// tarea sin empezar (o en marcha) se rechaza por la herramienta, y se acepta una vez empezada y parada.
+describe("completar exige haber empezado la tarea (servidor real)", () => {
+  it("sin empezar no se completa; en marcha tampoco; empezada y parada, sí", async () => {
+    const servidor = await arrancar();
+    const creada = await llamar(
+      servidor,
+      "crear_tarea",
+      { titulo: "Revisar ejemplo", prioridad: "media", fecha_limite: "2030-01-15" },
+      "sintetico-pepe",
+    );
+    const { tarea } = creada.result?.structuredContent as { tarea: { id: string } };
+
+    const sinEmpezar = await llamar(
+      servidor,
+      "completar_tarea",
+      { id: tarea.id, estado: "completada" },
+      "sintetico-pepe",
+    );
+    expect(sinEmpezar.result?.isError).toBe(true);
+    expect(sinEmpezar.result?.content[0]?.text).toContain("Empieza la tarea antes de completarla.");
+
+    await llamar(servidor, "iniciar_tarea", { tarea_id: tarea.id }, "sintetico-pepe");
+    const enMarcha = await llamar(
+      servidor,
+      "completar_tarea",
+      { id: tarea.id, estado: "completada" },
+      "sintetico-pepe",
+    );
+    expect(enMarcha.result?.isError).toBe(true);
+    expect(enMarcha.result?.content[0]?.text).toContain(
+      "Para el cronómetro antes de completar la tarea.",
+    );
+
+    await llamar(servidor, "parar_tarea", { tarea_id: tarea.id }, "sintetico-pepe");
+    const completada = await llamar(
+      servidor,
+      "completar_tarea",
+      { id: tarea.id, estado: "completada" },
+      "sintetico-pepe",
+    );
+    expect(completada.result?.isError).toBeUndefined();
+  });
+});

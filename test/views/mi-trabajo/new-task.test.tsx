@@ -185,7 +185,9 @@ describe("formulario Nueva tarea", () => {
           cronometro(ID_SESION_1, ID_TAREA_A, "Revisión de red", "2026-11-26T09:00:00.000Z"),
           cronometro(ID_SESION_2, ID_TAREA_B, "Migración de correo", "2026-11-26T09:30:00.000Z"),
         ],
-        tareas: [{ id: ID_TAREA_C, titulo: "Incidencia impresora", cliente_id: null }],
+        tareas: [
+          { id: ID_TAREA_C, titulo: "Incidencia impresora", cliente_id: null, empezada: false },
+        ],
         tareas_total: 1,
       }),
     );

@@ -63,6 +63,38 @@ export function sessionRepositoryContract(nuevo: () => Promise<SessionRepository
       expect(await repository.findOpenByOwner(owner)).toEqual([s]);
     });
 
+    it("taskIdsWithSessions dice qué tareas se han empezado alguna vez: cuentan las cerradas, no las anuladas ni las ajenas", async () => {
+      const { repository, newTaskId } = await nuevo();
+      const owner = randomUUID();
+      const abierta = await newTaskId();
+      const cerrada = await newTaskId();
+      const anulada = await newTaskId();
+      const sinEmpezar = await newTaskId();
+      await repository.startWithinLimit(sesion(owner, abierta), 5);
+      const paraCerrar = sesion(owner, cerrada);
+      await repository.startWithinLimit(paraCerrar, 5);
+      await repository.close({ ...paraCerrar, endedAt: hora(2), updatedAt: hora(2) });
+      const paraAnular = sesion(owner, anulada);
+      await repository.startWithinLimit(paraAnular, 5);
+      await repository.deleteAudited(
+        { ...paraAnular, deletedAt: hora(3), updatedAt: hora(3) },
+        evento(owner, paraAnular, { action: "borrar", before: null, after: null }),
+      );
+
+      const conSesion = await repository.taskIdsWithSessions(owner, [
+        abierta,
+        cerrada,
+        anulada,
+        sinEmpezar,
+      ]);
+
+      expect([...conSesion].sort()).toEqual([abierta, cerrada].sort());
+      expect(await repository.taskIdsWithSessions(randomUUID(), [abierta, cerrada])).toEqual(
+        new Set(),
+      );
+      expect(await repository.taskIdsWithSessions(owner, [])).toEqual(new Set());
+    });
+
     it("iniciar una tarea que ya tiene sesión abierta devuelve la existente y no crea otra fila", async () => {
       const { repository, newTaskId } = await nuevo();
       const owner = randomUUID();

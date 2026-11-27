@@ -111,6 +111,11 @@ describe("C6: con el token de pepe, ninguna herramienta lee ni modifica tareas d
     await comprobarIntacta(servidor, id);
     // Control positivo: la misma llamada es válida para su dueño. Así el fallo de pepe se debe a la
     // autorización y no a unos argumentos mal formados.
+    // Completar exige haber empezado la tarea (cierre de la Parte 13): luis la empieza y la para antes.
+    if (herramienta === "completar_tarea") {
+      await llamar(servidor, "iniciar_tarea", { tarea_id: id }, LUIS);
+      await llamar(servidor, "parar_tarea", { tarea_id: id }, LUIS);
+    }
     const propia = await llamar(servidor, herramienta, args(id), LUIS);
     expect(propia.result?.isError).toBeUndefined();
   });

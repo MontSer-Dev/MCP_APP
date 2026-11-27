@@ -17,7 +17,8 @@ export function registerCompleteTask(server: TaskServer, deps: TaskToolDeps) {
     {
       name: "completar_tarea",
       securitySchemes: [{ type: "oauth2", scopes: [SCOPE_WRITE] }],
-      description: "Marca una tarea del usuario como completada o la devuelve a pendiente.",
+      description:
+        "Marca una tarea del usuario como completada o la devuelve a pendiente. Solo se puede completar una tarea que ya se ha empezado y que no tiene el cronómetro en marcha.",
       inputSchema: completarTareaEntrada,
       outputSchema: completarTareaSalida,
       annotations: {

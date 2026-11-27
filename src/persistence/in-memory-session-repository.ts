@@ -54,6 +54,17 @@ export class InMemorySessionRepository implements SessionRepository {
     return Promise.resolve(found ?? null);
   }
 
+  taskIdsWithSessions(ownerId: string, taskIds: readonly string[]): Promise<ReadonlySet<string>> {
+    const wanted = new Set(taskIds);
+    return Promise.resolve(
+      new Set(
+        this.#active(ownerId)
+          .map((s) => s.taskId)
+          .filter((id) => wanted.has(id)),
+      ),
+    );
+  }
+
   findOpenByOwner(ownerId: string): Promise<readonly WorkSession[]> {
     return Promise.resolve(
       this.#active(ownerId)

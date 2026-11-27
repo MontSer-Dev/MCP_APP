@@ -42,8 +42,8 @@ export function salida(parcial: Partial<MiTrabajoSalida> = {}): MiTrabajoSalida 
     dia: "2026-11-26",
     cronometros: [],
     tareas: [
-      { id: ID_TAREA_A, titulo: "Revisión de red", cliente_id: null },
-      { id: ID_TAREA_B, titulo: "Migración de correo", cliente_id: ID_CLIENTE },
+      { id: ID_TAREA_A, titulo: "Revisión de red", cliente_id: null, empezada: false },
+      { id: ID_TAREA_B, titulo: "Migración de correo", cliente_id: ID_CLIENTE, empezada: true },
     ],
     tareas_total: 2,
     total_imputado_hoy: 5.67,

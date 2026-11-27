@@ -26,6 +26,7 @@ export default function MiTrabajoView() {
   const actualizar = useCallTool("mi_trabajo");
   const iniciar = useCallTool("iniciar_tarea");
   const parar = useCallTool("parar_tarea");
+  const completar = useCallTool("completar_tarea");
   const crear = useCallTool("crear_tarea");
   const clientes = useCallTool("buscar_clientes");
   const presupuestos = useCallTool("listar_presupuestos");
@@ -94,6 +95,16 @@ export default function MiTrabajoView() {
       tarea.id,
       iniciar.callTool({ tarea_id: tarea.id }),
       "No se pudo empezar la tarea. Inténtalo de nuevo.",
+    );
+  };
+
+  // Completar: solo una tarea ya empezada (el servidor lo exige también y responde con su propio mensaje).
+  const completarTarea = (tarea: MiTrabajoTarea) => {
+    if (!tarea.empezada) return;
+    ejecutar(
+      tarea.id,
+      completar.callTool({ id: tarea.id, estado: "completada" }),
+      "No se pudo completar la tarea. Inténtalo de nuevo.",
     );
   };
 
@@ -199,6 +210,7 @@ export default function MiTrabajoView() {
           enMarcha={enMarcha}
           dosEnMarcha={dosEnMarcha}
           onEmpezar={empezar}
+          onCompletar={completarTarea}
           ocupadas={ocupadas}
         />
         {nuevaTarea}

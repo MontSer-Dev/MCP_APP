@@ -124,6 +124,8 @@ const taskService = createTaskService({
   // Part 12 (S5): a task can be linked to a client, subclient, budget, project and block; the service checks
   // each link against the catalog (without it, any link is refused).
   catalog: persistence.catalog,
+  // Closing of Part 13: a task is only completed once it has been started, and not while its timer runs.
+  sessions: persistence.sessions,
 });
 
 // Part 12 (T1, T2, T7): work sessions. The server clock sets every start and stop; at most two sessions open per
@@ -150,7 +152,7 @@ const budgetService = createBudgetService({
 // Only with in-memory persistence: with PostgreSQL the server refuses to start (Part 8, A3).
 const identities = persistence.identities(
   process.env.LOCAL_DEMO_DATA === "true"
-    ? (tecnicoId) => seedDemoTasks(taskService, tecnicoId)
+    ? (tecnicoId) => seedDemoTasks(taskService, tecnicoId, persistence.sessions)
     : undefined,
 );
 
