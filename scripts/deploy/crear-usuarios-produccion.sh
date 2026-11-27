@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Alinea el Keycloak de la PRODUCCIÓN LOCAL con el realm versionado y crea los usuarios con rol que faltan.
+# Alinea el Keycloak de la PRODUCCIÓN LOCAL (o de las pruebas, con KEYCLOAK_PROYECTO) con el realm versionado y crea los usuarios con rol que faltan.
 # El realm de producción se creó ANTES de añadir los cuatro roles (commit a3643b1) y Keycloak solo importa el realm
 # la primera vez, así que le faltaban los roles, su permiso para el cliente (el cliente usa fullScopeAllowed=false) y
 # el rol tecnico de pepe y luis y el mapper `roles-de-realm` del scope `basic` (sin él el token no lleva
@@ -25,7 +25,9 @@ case "$carpeta/" in
 esac
 [ ! -e "$salida" ] || { echo "ERROR: $salida ya existe; no se sobrescribe." >&2; exit 1; }
 
-proyecto=mcp-app-produccion
+# Por defecto, la producción local; para el entorno de pruebas: KEYCLOAK_PROYECTO=mcp-app-pruebas (su realm tiene la
+# misma deriva) y un fichero de salida bajo C:\mcp-app-pruebas, fuera del repositorio.
+proyecto="${KEYCLOAK_PROYECTO:-mcp-app-produccion}"
 
 umask 077
 docker exec -i "${proyecto}-keycloak-1" bash -s >"$salida" <<'KC'
