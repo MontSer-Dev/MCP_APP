@@ -34,6 +34,7 @@ import { registerEditTask } from "./src/mcp/tools/edit-task.js";
 import { registerGenerateReport } from "./src/mcp/tools/generate-report.js";
 import { registerListBudgets } from "./src/mcp/tools/list-budgets.js";
 import { registerListTasks } from "./src/mcp/tools/list-tasks.js";
+import { createNameLookup } from "./src/mcp/tools/hours-names.js";
 import { registerMyTeam } from "./src/mcp/tools/my-team.js";
 import { registerMyWork } from "./src/mcp/tools/my-work.js";
 import { registerQueryHours } from "./src/mcp/tools/query-hours.js";
@@ -235,7 +236,9 @@ export const anularSesion = registerCancelSession(server, {
 
 // Part 12 (T8): consultar_horas, mi_trabajo (widget "Mi trabajo", technicians) and mi_equipo (widget "Mi equipo",
 // read-only, managers) are visible to the model and the App and need only the read scope. None of them writes.
-const hoursDeps = { hoursService, taskService, currentActor, audit: persistence.audit };
+// Closing of Part 13 (D1): the hours queries also return titles and catalog names (sanitized, delimited as data).
+const names = createNameLookup({ tasks: persistence.repository, catalog: persistence.catalog });
+const hoursDeps = { hoursService, taskService, names, currentActor, audit: persistence.audit };
 export const consultarHoras = registerQueryHours(server, hoursDeps);
 export const miTrabajo = registerMyWork(server, hoursDeps);
 export const miEquipo = registerMyTeam(server, hoursDeps);

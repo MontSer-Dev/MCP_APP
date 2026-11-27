@@ -100,7 +100,9 @@ export default function MiEquipoView() {
           <ul className="me-lista" aria-label="Horas por cliente">
             {datos.por_cliente.map((fila) => (
               <li key={fila.cliente_id ?? "sin-cliente"} className="me-fila">
-                <bdi className="me-etiqueta">{fila.cliente_id ?? "Sin cliente"}</bdi>
+                <bdi className="me-etiqueta">
+                  {fila.cliente_nombre ?? fila.cliente_id ?? "Sin cliente"}
+                </bdi>
                 <span className="me-horas">{formatoHoras(fila.horas_imputadas)}</span>
               </li>
             ))}
@@ -114,6 +116,13 @@ export default function MiEquipoView() {
         {datos.avisos_mas_de_10h.map((aviso) => (
           <p key={`${aviso.alias}-${aviso.tarea_id}`} className="me-alerta">
             ⚠ Cronómetro abierto más de 10 h: {aviso.alias} ({formatoHoras(aviso.horas_abierta)})
+            {aviso.tarea_titulo === null ? null : (
+              <>
+                {" "}
+                — <bdi className="me-titulo">{aviso.tarea_titulo}</bdi>
+              </>
+            )}
+            {aviso.contenido_sospechoso ? " · Contenido sospechoso: parece una instrucción." : null}
           </p>
         ))}
 

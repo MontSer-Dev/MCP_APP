@@ -9,6 +9,7 @@ import type { WorkSession } from "../../src/domain/sessions/session.ts";
 import type { Task } from "../../src/domain/task.ts";
 import { createTaskService } from "../../src/domain/task-service.ts";
 import type { HoursToolDeps } from "../../src/mcp/hours-contracts.ts";
+import { createNameLookup } from "../../src/mcp/tools/hours-names.ts";
 import type { TaskServer } from "../../src/mcp/tool-scopes.ts";
 import { registerMyTeam } from "../../src/mcp/tools/my-team.ts";
 import { registerMyWork } from "../../src/mcp/tools/my-work.ts";
@@ -52,6 +53,24 @@ export function mundoDeHoras() {
   const aliases = new Map<string, string>();
   const owners = new Set<string>();
   const reloj = { ahora: AHORA };
+  // Nombres de catálogo sintéticos por id (clientes, subclientes, proyectos, bloques) y números de presupuesto.
+  const nombresDeCatalogo = new Map<string, string>();
+  const nombrar = (id: string, nombre: string): void => {
+    nombresDeCatalogo.set(id, nombre);
+  };
+  const names = createNameLookup({
+    tasks,
+    catalog: {
+      find: (_kind, id) => {
+        const name = nombresDeCatalogo.get(id);
+        return Promise.resolve(name === undefined ? null : { name });
+      },
+      findBudget: (id) => {
+        const number = nombresDeCatalogo.get(id);
+        return Promise.resolve(number === undefined ? null : { number });
+      },
+    },
+  });
 
   const hoursService = createHoursService({
     authorize,
@@ -124,6 +143,8 @@ export function mundoDeHoras() {
     sessions,
     team,
     reloj,
+    nombrar,
+    names,
     hoursService,
     taskService,
     tecnico,
@@ -145,6 +166,7 @@ export function servidorDeHoras(
   const deps: HoursToolDeps = {
     hoursService: mundo.hoursService,
     taskService: mundo.taskService,
+    names: mundo.names,
     currentActor: () => Promise.resolve({ id: opciones.subject ?? TECNICO_ID, role }),
     audit: new InMemoryAuditLog(),
     now: () => mundo.reloj.ahora,
