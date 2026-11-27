@@ -98,3 +98,27 @@ describe("Mi equipo: barras de horas en azul clarito", () => {
     }
   });
 });
+
+describe("Mi equipo: botón «Generar informe mensual» en morado", () => {
+  it("la regla usa las variables del morado y su texto", () => {
+    const informe = regla(".me-boton-informe");
+    expect(informe).toContain("background: var(--me-morado)");
+    expect(informe).toContain("color: var(--me-sobre-morado)");
+    expect(informe).not.toMatch(/#[0-9a-f]{3,8}\b/i);
+  });
+
+  it("el morado tiene contraste suficiente con su texto en los dos temas", () => {
+    for (const tema of ["claro", "oscuro"] as const) {
+      expect(
+        contraste(respaldo("--me-sobre-morado", tema), respaldo("--me-morado", tema)),
+        tema,
+      ).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it("en el tema oscuro el morado es más claro que en el claro", () => {
+    expect(luminancia(respaldo("--me-morado", "oscuro"))).toBeGreaterThan(
+      luminancia(respaldo("--me-morado", "claro")),
+    );
+  });
+});
