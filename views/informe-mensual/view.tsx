@@ -5,7 +5,7 @@
 // el servidor comprueba el inicio de sesión de Keycloak y entrega el archivo. Este widget solo llama a esas dos
 // herramientas. La identidad nunca sale de aquí: el técnico se filtra por alias (TEC-0001) y el servidor decide
 // el alcance. Todo texto, incluido el que llega del servidor, se muestra con JSX, que React escapa.
-import { ThemeProvider, useCallTool } from "mcp-use/react";
+import { ThemeProvider, useCallTool, useOpenExternal } from "mcp-use/react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { esEnlaceDeDescarga } from "./link.ts";
 import { esMesValido, formatoHoras, mesActualMadrid, mesAnterior } from "./months.ts";
@@ -170,6 +170,8 @@ function ConTemaDelHost({ children }: { readonly children: ReactNode }) {
 export default function InformeMensualView() {
   const generar = useCallTool("generar_informe");
   const descargar = useCallTool("descargar_informe");
+  // El iframe del widget no puede abrir el navegador por su cuenta: se lo pide al host (ui/open-link).
+  const abrirExterno = useOpenExternal();
   const id = useId();
   const [filtros, setFiltros] = useState<Filtros>(() => ({
     mes: mesAnterior(mesActualMadrid(new Date())),
@@ -414,7 +416,16 @@ export default function InformeMensualView() {
           </p>
         ) : (
           <section className="im-enlace" aria-label="Enlace de descarga">
-            <a href={descarga.enlace} target="_blank" rel="noopener noreferrer">
+            <a
+              href={descarga.enlace}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(evento) => {
+                // Solo se pide abrir el enlace ya validado (leerEnlace). Si el host lo rechaza, queda la dirección en texto.
+                evento.preventDefault();
+                void Promise.resolve(abrirExterno({ url: descarga.enlace })).catch(() => undefined);
+              }}
+            >
               {descarga.nombre}
             </a>
             <p className="im-dato">Caduca en {descarga.restante} s…</p>

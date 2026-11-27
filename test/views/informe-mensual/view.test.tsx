@@ -25,6 +25,7 @@ vi.mock("mcp-use/react", async () => {
   const { hooks: simulados } = await import("./harness.tsx");
   return {
     useCallTool: simulados.useCallTool,
+    useOpenExternal: simulados.useOpenExternal,
     ThemeProvider: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   };
 });
@@ -64,6 +65,8 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
   vi.setSystemTime(new Date("2026-11-26T10:00:00Z"));
   prepararLlamadas();
+  hooks.abrirExterno.mockResolvedValue(undefined);
+  hooks.useOpenExternal.mockReturnValue(hooks.abrirExterno);
   herramienta("generar_informe").mockResolvedValue(respuestaGenerar());
   herramienta("descargar_informe").mockResolvedValue(respuestaDescargar());
 });
@@ -353,6 +356,23 @@ describe("enlace de descarga", () => {
     expect(enlace.getAttribute("href")).toBe(ENLACE);
     expect(enlace.getAttribute("target")).toBe("_blank");
     expect(enlace.getAttribute("rel")).toBe("noopener noreferrer");
+  });
+
+  it("al hacer clic pide al host abrir el enlace y no deja que el iframe navegue", async () => {
+    await conEnlace();
+
+    const enlace = screen.getByRole("link", { name: "informe-2026-10.xlsx" });
+    const noCancelado = fireEvent.click(enlace);
+
+    expect(hooks.abrirExterno).toHaveBeenCalledTimes(1);
+    expect(hooks.abrirExterno).toHaveBeenCalledWith({ url: ENLACE });
+    expect(noCancelado).toBe(false);
+  });
+
+  it("no pide abrir nada hasta que la persona hace clic", async () => {
+    await conEnlace();
+
+    expect(hooks.abrirExterno).not.toHaveBeenCalled();
   });
 
   it("muestra la dirección en un elemento seleccionable <code> y la frase de copiar", async () => {

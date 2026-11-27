@@ -17,6 +17,8 @@ export const ENLACE_2 = "https://localhost/descargas/ZyXwVuTsRqPoNmLkJiHgFeDcBa9
 
 export const hooks = {
   useCallTool: vi.fn(),
+  abrirExterno: vi.fn(),
+  useOpenExternal: vi.fn(),
   herramientas: new Map<string, Mock>(),
 };
 
