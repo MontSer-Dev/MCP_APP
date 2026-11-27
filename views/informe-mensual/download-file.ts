@@ -28,11 +28,41 @@ export const ESPERA_MAXIMA_MS = 120_000;
 
 let contador = 0;
 
+// Origen al que se envía el archivo: el del padre inmediato, que es quien aloja la vista. Nunca «*»: con ese destino
+// cualquier página que enmarcara la vista podría leer el archivo. Chromium (y Electron) lo da en
+// location.ancestorOrigins; si no, se usa el origen del referrer. Sin un origen utilizable se rechaza ANTES de enviar.
+function padreInmediato(): unknown {
+  // Firefox no define ancestorOrigins: en tiempo de ejecución puede faltar aunque el tipo diga lo contrario.
+  const ancestros: unknown = Reflect.get(window.location, "ancestorOrigins");
+  return typeof ancestros === "object" && ancestros !== null && 0 in ancestros
+    ? ancestros[0]
+    : undefined;
+}
+
+function origenDelHost(): string {
+  for (const candidato of [padreInmediato(), document.referrer]) {
+    if (typeof candidato !== "string" || candidato === "") continue;
+    try {
+      const url = new URL(candidato);
+      if (url.protocol === "https:" || url.protocol === "http:") return url.origin;
+    } catch {
+      // Texto que no es una dirección: se prueba el siguiente.
+    }
+  }
+  throw new Error("No se puede determinar el origen del host para la descarga.");
+}
+
 function esRespuestaA(dato: unknown, id: string): dato is { result?: unknown; error?: unknown } {
   return typeof dato === "object" && dato !== null && "id" in dato && dato.id === id;
 }
 
 export function descargarArchivo(peticion: PeticionDeDescarga): Promise<ResultadoDeDescarga> {
+  let destino: string;
+  try {
+    destino = origenDelHost();
+  } catch (error) {
+    return Promise.reject(error instanceof Error ? error : new Error("Descarga no disponible."));
+  }
   contador += 1;
   const id = `informe-descarga-${String(contador)}`;
   return new Promise<ResultadoDeDescarga>((resolver, rechazar) => {
@@ -61,7 +91,7 @@ export function descargarArchivo(peticion: PeticionDeDescarga): Promise<Resultad
     window.addEventListener("message", alRecibir);
     window.parent.postMessage(
       { jsonrpc: "2.0", id, method: "ui/download-file", params: peticion },
-      "*",
+      destino,
     );
   });
 }

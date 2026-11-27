@@ -33,6 +33,10 @@ function idEnviado(): string {
 beforeEach(() => {
   vi.useFakeTimers();
   enviados = [];
+  Object.defineProperty(window.location, "ancestorOrigins", {
+    value: ["https://host.example.test"],
+    configurable: true,
+  });
   vi.spyOn(window.parent, "postMessage").mockImplementation(((
     message: unknown,
     targetOrigin: unknown,
@@ -42,6 +46,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  Reflect.deleteProperty(window.location, "ancestorOrigins");
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
@@ -57,6 +62,49 @@ describe("descargarArchivo", () => {
       method: "ui/download-file",
       params: PETICION,
     });
+  });
+
+  describe("origen de destino (nunca «*»: el archivo solo puede leerlo quien lo aloja)", () => {
+    const definir = (objeto: object, nombre: string, valor: unknown) => {
+      Object.defineProperty(objeto, nombre, { value: valor, configurable: true });
+    };
+    const quitar = (objeto: object, nombre: string) => {
+      Reflect.deleteProperty(objeto, nombre);
+    };
+
+    afterEach(() => {
+      quitar(window.location, "ancestorOrigins");
+      quitar(document, "referrer");
+    });
+
+    it("usa como destino el origen del padre inmediato (ancestorOrigins)", () => {
+      definir(window.location, "ancestorOrigins", ["https://host.example.test"]);
+
+      void descargarArchivo(PETICION);
+
+      expect(enviados[0]?.targetOrigin).toBe("https://host.example.test");
+    });
+
+    it("sin ancestorOrigins usa el origen del referrer, sin ruta", () => {
+      definir(document, "referrer", "https://host.example.test/ruta/privada?x=1");
+
+      void descargarArchivo(PETICION);
+
+      expect(enviados[0]?.targetOrigin).toBe("https://host.example.test");
+    });
+
+    it.each([["null"], [""], ["file://"]])(
+      "si el origen no es utilizable (%j) no envía nada y lanza",
+      async (origen) => {
+        definir(window.location, "ancestorOrigins", [origen]);
+        definir(document, "referrer", "");
+
+        await expect(descargarArchivo(PETICION)).rejects.toThrow(
+          "No se puede determinar el origen del host para la descarga.",
+        );
+        expect(enviados).toHaveLength(0);
+      },
+    );
   });
 
   it("devuelve el resultado del host cuando contesta con su id", async () => {

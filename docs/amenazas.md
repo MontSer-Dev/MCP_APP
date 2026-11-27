@@ -1003,7 +1003,7 @@ Añadidas el 2026-11-26. Todas las pruebas citadas son **automáticas**; **ningu
 - **Mitigación:** la petición `ui/download-file` va **solo** a `window.parent`; solo se aceptan respuestas de `window.parent` con el identificador esperado; el archivo se pide solo tras pulsar «Descargar» y no queda en pantalla ni en el DOM; la CSP del widget no permite dominios externos.
 - **Parte:** 13 (H8).
 - **Prueba de abuso:** `test/views/informe-mensual/download-file.test.ts` («envía ui/download-file al host…», «ignora los mensajes de otro origen y los de otra petición», «lanza si el host no contesta a tiempo»); `test/views/informe-mensual/view.test.tsx` («no deja el archivo en pantalla ni en el DOM tras la descarga»).
-- **Riesgo residual:** el `targetOrigin` es `"*"` porque el widget no conoce el origen del host (mcp-use 2.12.3 no expone la `App`); no hay una prueba que compruebe qué recibe un padre inesperado. **No comprobado** en un cliente real, y que el cliente acepte la petición del adaptador tampoco.
+- **Riesgo residual:** el `targetOrigin` ya no es `"*"` (lo bloqueó Semgrep en la CI): es el origen del padre inmediato, y sin origen utilizable se rechaza antes de enviar. Lo que queda: si Claude Desktop no ofrece `ancestorOrigins` ni `referrer`, la descarga fallará (cierre seguro). **No comprobado** en un cliente real, ni que el cliente acepte la petición del adaptador.
 
 ### AM-53. Nombre completo, subject o identificadores en el archivo (Divulgación)
 
