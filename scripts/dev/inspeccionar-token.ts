@@ -9,16 +9,35 @@
 // Qué NO hace: no imprime ni guarda el token, el código, el `sub`, el correo ni el nombre; no lee `.env.keycloak`
 // ni ningún secreto; no cambia nada en Keycloak; no llama al servidor MCP.
 //
-// Uso (en Windows, con el servidor Keycloak de desarrollo encendido y el puerto 3335 libre):
+// Uso (en Windows, con el Keycloak del entorno encendido y el puerto 3335 libre):
 //   node scripts/dev/inspeccionar-token.ts --esperado administracion
-// `--esperado` es opcional: si el rol deducido no coincide, termina con código 1.
+//   $env:NODE_EXTRA_CA_CERTS="C:mcp-app-produccioncaddy-root.crt"; node scripts/dev/inspeccionar-token.ts --entorno produccion --esperado tecnico
+// `--entorno` es desarrollo (por defecto) o produccion. `--esperado` es opcional: si el rol deducido no coincide,
+// termina con código 1.
 import { createHash, createPublicKey, randomBytes, verify } from "node:crypto";
 import { createServer } from "node:http";
 import { decodeJwt, summarizeAccessToken } from "../../src/auth/token-inspection.ts";
 
-const ISSUER = "http://localhost:8180/realms/mcp-app-dev";
-const CLIENT_ID = "mcp-app-dev-cliente";
-const RESOURCE = "http://localhost:3000/mcp";
+// Entornos que se pueden comprobar. La producción local usa HTTPS con la autoridad local de Caddy: hay que arrancar
+// node con NODE_EXTRA_CA_CERTS apuntando a su certificado raíz (ver el uso más abajo); este script no desactiva la
+// comprobación del certificado.
+const ENTORNOS = {
+  desarrollo: {
+    issuer: "http://localhost:8180/realms/mcp-app-dev",
+    clientId: "mcp-app-dev-cliente",
+    resource: "http://localhost:3000/mcp",
+  },
+  produccion: {
+    issuer: "https://localhost/auth/realms/mcp-app",
+    clientId: "mcp-app-cliente",
+    resource: "https://localhost/mcp",
+  },
+} as const;
+const entornoElegido = argumento("--entorno") ?? "desarrollo";
+if (entornoElegido !== "desarrollo" && entornoElegido !== "produccion") {
+  fail("--entorno debe ser desarrollo o produccion.");
+}
+const { issuer: ISSUER, clientId: CLIENT_ID, resource: RESOURCE } = ENTORNOS[entornoElegido];
 const REDIRECT_HOST = "127.0.0.1";
 const REDIRECT_PORT = 3335;
 const REDIRECT_URI = `http://${REDIRECT_HOST}:${String(REDIRECT_PORT)}/oauth/callback`;
@@ -30,13 +49,15 @@ function fail(message: string): never {
   process.exit(1);
 }
 
-function expectedRole(): string | undefined {
-  const index = process.argv.indexOf("--esperado");
+function argumento(nombre: string): string | undefined {
+  const index = process.argv.indexOf(nombre);
   if (index === -1) return undefined;
   const value = process.argv[index + 1];
-  if (value === undefined) fail("--esperado necesita un rol.");
+  if (value === undefined) fail(`${nombre} necesita un valor.`);
   return value;
 }
+
+const expectedRole = (): string | undefined => argumento("--esperado");
 
 async function getJson(url: string): Promise<Record<string, unknown>> {
   const response = await fetch(url);
