@@ -21,6 +21,7 @@
   /* Botones de colores. Texto blanco sobre cada color: contraste de al menos 4,5 en los dos temas
      (test/views/lista-tareas/styles.test.ts). Los widgets también usan esta paleta («Nueva tarea», «Empezar»). */
   --nt-sobre-color: #ffffff;
+  --nt-sobre-verde: #ffffff;
   --nt-rojo: #b3261e;
   --nt-verde: #2e7d32;
   --nt-verde-oscuro: #1b5e20;
@@ -42,9 +43,10 @@
   /* Botones de colores. Texto blanco sobre cada color: contraste de al menos 4,5 en los dos temas
      (test/views/lista-tareas/styles.test.ts). Los widgets también usan esta paleta («Nueva tarea», «Empezar»). */
   --nt-sobre-color: #ffffff;
+  --nt-sobre-verde: #0b1f0c;
   --nt-rojo: #b3261e;
-  --nt-verde: #2e7d32;
-  --nt-verde-oscuro: #1b5e20;
+  --nt-verde: #81c784;
+  --nt-verde-oscuro: #4caf50;
   --nt-azul: #1d4ed8;
 }
 
@@ -204,14 +206,14 @@
 
 .nt-boton-crear {
   font-weight: var(--font-weight-semibold, 600);
-  color: var(--nt-sobre-color);
+  color: var(--nt-sobre-verde);
   background: var(--nt-verde);
   border-color: var(--nt-verde);
 }
 
 .nt-boton-empezar {
   font-weight: var(--font-weight-semibold, 600);
-  color: var(--nt-sobre-color);
+  color: var(--nt-sobre-verde);
   background: var(--nt-verde-oscuro);
   border-color: var(--nt-verde-oscuro);
 }

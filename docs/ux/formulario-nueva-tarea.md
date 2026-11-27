@@ -37,4 +37,4 @@ Pedido de la persona responsable del proyecto, para que el formulario se disting
 | **+ Nueva tarea** (en las dos vistas) | Verde |
 | **Empezar** (en «Mi trabajo») | Azul |
 
-El texto es blanco sobre cada color, y la prueba `test/views/lista-tareas/styles.test.ts` exige un contraste de al menos 4,5 en el tema claro y en el oscuro. La paleta (`--nt-rojo`, `--nt-verde`, `--nt-verde-oscuro`, `--nt-azul`) vive en `new-task-form.css`, y los dos widgets la reutilizan para sus propios botones.
+En el tema claro el texto es blanco sobre cada color. En el **tema oscuro los dos verdes son más claros** (verde 81c784 y 4caf50) con texto oscuro encima, porque un verde claro con texto blanco no llega al contraste necesario; rojo y azul no cambian. La prueba `test/views/lista-tareas/styles.test.ts` exige un contraste de al menos 4,5 en el tema claro y en el oscuro. La paleta (`--nt-rojo`, `--nt-verde`, `--nt-verde-oscuro`, `--nt-azul`) vive en `new-task-form.css`, y los dos widgets la reutilizan para sus propios botones.

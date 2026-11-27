@@ -160,7 +160,7 @@
 /* Colores de los botones (paleta en new-task-form.css): «Nueva tarea» verde y «Empezar» azul. */
 .mt-boton-nueva {
   font-weight: var(--font-weight-semibold, 600);
-  color: var(--nt-sobre-color);
+  color: var(--nt-sobre-verde);
   background: var(--nt-verde);
   border-color: var(--nt-verde);
 }

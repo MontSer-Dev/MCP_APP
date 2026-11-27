@@ -183,18 +183,20 @@ describe("estilos del formulario «Nueva tarea»", () => {
 // Botones de colores (pedido de la persona responsable): Cancelar rojo, Crear verde, Crear y empezar otro verde,
 // «Nueva tarea» verde y Empezar azul. El texto es blanco sobre cada color: contraste mínimo 4,5 en los dos temas.
 describe("botones de colores", () => {
+  // [clase, variable del fondo, variable del texto]: sobre los verdes el texto cambia con el tema (en el oscuro,
+  // verdes claros con texto oscuro; un verde claro con texto blanco no llega a contraste 4,5).
   const COLORES = {
-    cancelar: ["nt-boton-cancelar", "--nt-rojo"],
-    crear: ["nt-boton-crear", "--nt-verde"],
-    "crear y empezar": ["nt-boton-empezar", "--nt-verde-oscuro"],
+    cancelar: ["nt-boton-cancelar", "--nt-rojo", "--nt-sobre-color"],
+    crear: ["nt-boton-crear", "--nt-verde", "--nt-sobre-verde"],
+    "crear y empezar": ["nt-boton-empezar", "--nt-verde-oscuro", "--nt-sobre-verde"],
   } as const;
 
   it.each(Object.entries(COLORES))(
     "%s usa su color y texto blanco, ambos de variables",
-    (_nombre, [clase, variable]) => {
+    (_nombre, [clase, variable, texto]) => {
       const regla = reglaDelFormulario(`.${clase}`);
       expect(regla).toContain(`background: var(${variable})`);
-      expect(regla).toContain("color: var(--nt-sobre-color)");
+      expect(regla).toContain(`color: var(${texto})`);
     },
   );
 
@@ -205,16 +207,26 @@ describe("botones de colores", () => {
     expect(new Set(hojas).size).toBe(4);
   });
 
-  it.each(["--nt-rojo", "--nt-verde", "--nt-verde-oscuro", "--nt-azul"])(
-    "%s tiene contraste suficiente con el texto blanco en los dos temas",
-    (variable) => {
-      for (const tema of ["claro", "oscuro"] as const) {
-        const fondo = valorDeTema(variable, tema, FORM_CSS);
-        const texto = valorDeTema("--nt-sobre-color", tema, FORM_CSS);
-        expect(contraste(texto, fondo), `${variable} ${tema}`).toBeGreaterThanOrEqual(4.5);
-      }
-    },
-  );
+  it("en el tema oscuro los dos verdes son más claros que en el claro", () => {
+    for (const verde of ["--nt-verde", "--nt-verde-oscuro"]) {
+      const claro = luminancia(valorDeTema(verde, "claro", FORM_CSS));
+      const oscuro = luminancia(valorDeTema(verde, "oscuro", FORM_CSS));
+      expect(oscuro, verde).toBeGreaterThan(claro);
+    }
+  });
+
+  it.each([
+    ["--nt-rojo", "--nt-sobre-color"],
+    ["--nt-azul", "--nt-sobre-color"],
+    ["--nt-verde", "--nt-sobre-verde"],
+    ["--nt-verde-oscuro", "--nt-sobre-verde"],
+  ])("%s tiene contraste suficiente con su texto en los dos temas", (variable, variableTexto) => {
+    for (const tema of ["claro", "oscuro"] as const) {
+      const fondo = valorDeTema(variable, tema, FORM_CSS);
+      const texto = valorDeTema(variableTexto, tema, FORM_CSS);
+      expect(contraste(texto, fondo), `${variable} ${tema}`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
 
   it("«Nueva tarea» es verde y Empezar es azul en los dos widgets", () => {
     const mt = readFileSync(
