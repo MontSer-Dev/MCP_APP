@@ -32,7 +32,12 @@ describe("crear_tarea con vínculos", () => {
   it("crea con los cinco vínculos y los devuelve", async () => {
     const server = montar(await nuevoServicioConCatalogo(), [registerCreateTask]);
 
-    const r = await llamar(server, "crear_tarea", { titulo: "Informe", ...VINCULOS });
+    const r = await llamar(server, "crear_tarea", {
+      titulo: "Informe",
+      ...VINCULOS,
+      prioridad: "media",
+      fecha_limite: "2030-01-15",
+    });
 
     expect(r.isError).toBeUndefined();
     expect(crearTareaSalida.parse(r.structuredContent).tarea).toMatchObject(VINCULOS);
@@ -44,6 +49,8 @@ describe("crear_tarea con vínculos", () => {
 
     const r = await llamar(server, "crear_tarea", {
       titulo: "Informe",
+      prioridad: "media",
+      fecha_limite: "2030-01-15",
       cliente_id: CAT.clienteA,
       presupuesto_id: CAT.presupuestoB,
     });
@@ -57,8 +64,18 @@ describe("crear_tarea con vínculos", () => {
   it("rechaza un campo desconocido y un id que no es uuid", async () => {
     const server = montar(await nuevoServicioConCatalogo(), [registerCreateTask]);
 
-    const desconocido = await llamar(server, "crear_tarea", { titulo: "x", tecnico_id: ANA });
-    const malo = await llamar(server, "crear_tarea", { titulo: "x", cliente_id: "no-es-uuid" });
+    const desconocido = await llamar(server, "crear_tarea", {
+      titulo: "x",
+      tecnico_id: ANA,
+      prioridad: "media",
+      fecha_limite: "2030-01-15",
+    });
+    const malo = await llamar(server, "crear_tarea", {
+      titulo: "x",
+      cliente_id: "no-es-uuid",
+      prioridad: "media",
+      fecha_limite: "2030-01-15",
+    });
 
     expect(desconocido.isError).toBe(true);
     expect(malo.isError).toBe(true);
@@ -67,7 +84,11 @@ describe("crear_tarea con vínculos", () => {
   it("sin vínculos sigue igual que antes: la tarea no lleva ningún campo de vínculo", async () => {
     const server = montar(nuevoServicio(), [registerCreateTask]);
 
-    const r = await llamar(server, "crear_tarea", { titulo: "Comprar pan" });
+    const r = await llamar(server, "crear_tarea", {
+      titulo: "Comprar pan",
+      prioridad: "media",
+      fecha_limite: "2030-01-15",
+    });
 
     const { tarea } = crearTareaSalida.parse(r.structuredContent);
     expect(Object.keys(tarea).sort()).toEqual(
@@ -87,7 +108,12 @@ describe("crear_tarea con vínculos", () => {
   it("la salida nunca incluye nombres de técnico ni tecnico_id", async () => {
     const server = montar(await nuevoServicioConCatalogo(), [registerCreateTask]);
 
-    const r = await llamar(server, "crear_tarea", { titulo: "Informe", ...VINCULOS });
+    const r = await llamar(server, "crear_tarea", {
+      titulo: "Informe",
+      ...VINCULOS,
+      prioridad: "media",
+      fecha_limite: "2030-01-15",
+    });
 
     const salida = JSON.stringify(r);
     expect(salida).not.toContain("tecnico_id");
@@ -101,7 +127,13 @@ describe("editar_tarea con vínculos", () => {
     const service = await nuevoServicioConCatalogo();
     const server = montar(service, [registerCreateTask, registerEditTask]);
     const creada = crearTareaSalida.parse(
-      (await llamar(server, "crear_tarea", { titulo: "Base" })).structuredContent,
+      (
+        await llamar(server, "crear_tarea", {
+          titulo: "Base",
+          prioridad: "media",
+          fecha_limite: "2030-01-15",
+        })
+      ).structuredContent,
     ).tarea;
 
     const a = await llamar(server, "editar_tarea", {
@@ -124,8 +156,14 @@ describe("editar_tarea con vínculos", () => {
     const service = await nuevoServicioConCatalogo();
     const server = montar(service, [registerCreateTask, registerEditTask]);
     const creada = crearTareaSalida.parse(
-      (await llamar(server, "crear_tarea", { titulo: "Base", cliente_id: CAT.clienteA }))
-        .structuredContent,
+      (
+        await llamar(server, "crear_tarea", {
+          titulo: "Base",
+          prioridad: "media",
+          fecha_limite: "2030-01-15",
+          cliente_id: CAT.clienteA,
+        })
+      ).structuredContent,
     ).tarea;
 
     const r = await llamar(server, "editar_tarea", {
@@ -151,11 +189,17 @@ describe("listar_tareas con vínculos", () => {
     const service = await nuevoServicioConCatalogo();
     const server = montar(service, [registerCreateTask]);
     await llamar(server, "crear_tarea", {
+      prioridad: "media",
+      fecha_limite: "2030-01-15",
       titulo: "Con",
       cliente_id: CAT.clienteA,
       proyecto_id: CAT.proyecto,
     });
-    await llamar(server, "crear_tarea", { titulo: "Sin" });
+    await llamar(server, "crear_tarea", {
+      titulo: "Sin",
+      prioridad: "media",
+      fecha_limite: "2030-01-15",
+    });
     const lista = servidorProtegido();
     registerListTasks(lista, {
       taskService: service,

@@ -18,13 +18,19 @@ function pintar(props: { error?: string; enviando?: boolean } = {}) {
       onCancel={onCancel}
       error={props.error}
       enviando={props.enviando ?? false}
+      buscarClientes={() => Promise.resolve([])}
+      listarPresupuestos={() => Promise.resolve([])}
+      permitirEmpezar={false}
+      dosEnMarcha={false}
     />,
   );
   return { onSubmit, onCancel };
 }
 
 const titulo = () => screen.getByLabelText<HTMLInputElement>(/^Título/);
-const crear = () => screen.getByRole<HTMLButtonElement>("button", { name: "Crear tarea" });
+const FECHA = "2026-12-05";
+const fecha = () => screen.getByLabelText<HTMLInputElement>(/^Fecha límite/);
+const crear = () => screen.getByRole<HTMLButtonElement>("button", { name: "Crear" });
 
 describe("C7: formulario «Nueva tarea»", () => {
   it("muestra los campos del boceto, con Media marcada por defecto", () => {
@@ -34,7 +40,7 @@ describe("C7: formulario «Nueva tarea»", () => {
     expect(screen.getByRole<HTMLInputElement>("radio", { name: "Media" }).checked).toBe(true);
     expect(screen.getByRole("radio", { name: "Baja" })).toBeDefined();
     expect(screen.getByRole("radio", { name: "Alta" })).toBeDefined();
-    expect(screen.getByLabelText<HTMLInputElement>("Fecha límite").type).toBe("date");
+    expect(fecha().type).toBe("date");
     expect(screen.getByLabelText<HTMLTextAreaElement>(/^Descripción/).maxLength).toBe(1000);
   });
 
@@ -56,6 +62,7 @@ describe("C7: formulario «Nueva tarea»", () => {
 
   it("con el título vacío o solo con espacios, el botón está desactivado", () => {
     pintar();
+    fireEvent.change(fecha(), { target: { value: FECHA } });
     expect(crear().disabled).toBe(true);
 
     fireEvent.change(titulo(), { target: { value: "   " } });
@@ -63,6 +70,24 @@ describe("C7: formulario «Nueva tarea»", () => {
 
     fireEvent.change(titulo(), { target: { value: "Comprar pan" } });
     expect(crear().disabled).toBe(false);
+  });
+
+  it("sin fecha límite el botón está desactivado, aunque haya título (es obligatoria)", () => {
+    pintar();
+
+    fireEvent.change(titulo(), { target: { value: "Comprar pan" } });
+    expect(crear().disabled).toBe(true);
+
+    fireEvent.change(fecha(), { target: { value: FECHA } });
+    expect(crear().disabled).toBe(false);
+  });
+
+  it("marca con asterisco título, prioridad y fecha límite, y no ofrece Crear y empezar", () => {
+    pintar();
+
+    expect(screen.getByRole("group", { name: "Prioridad *" })).toBeDefined();
+    expect(screen.getByLabelText("Fecha límite *")).toBeDefined();
+    expect(screen.queryByRole("button", { name: "Crear y empezar" })).toBeNull();
   });
 
   it("si se borra el título después de escribirlo, dice qué falta junto al campo", () => {
@@ -79,28 +104,27 @@ describe("C7: formulario «Nueva tarea»", () => {
 
     fireEvent.change(titulo(), { target: { value: "  Comprar pan  " } });
     fireEvent.click(screen.getByRole("radio", { name: "Alta" }));
-    fireEvent.change(screen.getByLabelText("Fecha límite"), { target: { value: "2026-12-05" } });
+    fireEvent.change(fecha(), { target: { value: FECHA } });
     fireEvent.click(crear());
 
-    expect(onSubmit).toHaveBeenCalledWith({
-      titulo: "Comprar pan",
-      prioridad: "alta",
-      fecha_limite: "2026-12-05",
-    });
+    expect(onSubmit).toHaveBeenCalledWith(
+      { titulo: "Comprar pan", prioridad: "alta", fecha_limite: FECHA },
+      false,
+    );
   });
 
   it("incluye la descripción cuando se escribe", () => {
     const { onSubmit } = pintar();
 
     fireEvent.change(titulo(), { target: { value: "Comprar pan" } });
+    fireEvent.change(fecha(), { target: { value: FECHA } });
     fireEvent.change(screen.getByLabelText(/^Descripción/), { target: { value: "Integral" } });
     fireEvent.click(crear());
 
-    expect(onSubmit).toHaveBeenCalledWith({
-      titulo: "Comprar pan",
-      prioridad: "media",
-      descripcion: "Integral",
-    });
+    expect(onSubmit).toHaveBeenCalledWith(
+      { titulo: "Comprar pan", prioridad: "media", fecha_limite: FECHA, descripcion: "Integral" },
+      false,
+    );
   });
 
   it("muestra el error del servidor como aviso", () => {
@@ -112,6 +136,7 @@ describe("C7: formulario «Nueva tarea»", () => {
   it("mientras se envía, el botón está desactivado", () => {
     pintar({ enviando: true });
     fireEvent.change(titulo(), { target: { value: "Comprar pan" } });
+    fireEvent.change(fecha(), { target: { value: FECHA } });
 
     expect(crear().disabled).toBe(true);
   });

@@ -37,7 +37,7 @@ async function escenario() {
 }
 
 const ESCRITURAS = [
-  ["crear_tarea", () => ({ titulo: "Nueva" })],
+  ["crear_tarea", () => ({ titulo: "Nueva", prioridad: "media", fecha_limite: "2030-01-15" })],
   ["completar_tarea", (id: string) => ({ id, estado: "completada" })],
   ["editar_tarea", (id: string) => ({ id, titulo: "Cambiada" })],
   ["borrar_tarea", (id: string) => ({ id })],
@@ -100,7 +100,10 @@ describe("C4: scopes por herramienta", () => {
     await callModern(
       server,
       "tools/call",
-      { name: "crear_tarea", arguments: { titulo: "Nueva" } },
+      {
+        name: "crear_tarea",
+        arguments: { titulo: "Nueva", prioridad: "media", fecha_limite: "2030-01-15" },
+      },
       "crear_tarea",
       conToken("tareas:escribir"),
     );

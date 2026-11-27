@@ -68,7 +68,11 @@ const llamar = (name: string, args: Record<string, unknown>, sub: string) =>
 
 describe("A3: el servidor con PostgreSQL", () => {
   it("guarda la tarea, la identidad y la auditoría en la base, y otra persona no la ve", async () => {
-    const creada = await llamar("crear_tarea", { titulo: "Tarea sintetica PG" }, PEPE);
+    const creada = await llamar(
+      "crear_tarea",
+      { titulo: "Tarea sintetica PG", prioridad: "media", fecha_limite: "2030-01-15" },
+      PEPE,
+    );
     const { id } = (creada.message as { result: { structuredContent: { tarea: { id: string } } } })
       .result.structuredContent.tarea;
 

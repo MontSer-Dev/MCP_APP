@@ -156,26 +156,3 @@
   outline: 2px solid var(--mt-foco);
   outline-offset: 2px;
 }
-
-.mt-formulario {
-  margin: 8px 0;
-  padding: 8px 12px;
-  border: 1px solid var(--mt-borde);
-  border-radius: var(--border-radius-md, 8px);
-}
-
-.mt-recordatorio {
-  margin: 8px 0;
-  color: var(--mt-texto-suave);
-}
-
-.mt-error-campo {
-  margin: 4px 0;
-  color: var(--mt-peligro);
-}
-
-.mt-acciones {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}

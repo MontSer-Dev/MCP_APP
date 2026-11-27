@@ -165,6 +165,7 @@ export default function MiTrabajoView() {
       listarPresupuestos={presupuestosDelCliente}
       error={errorAlCrear}
       enviando={creando}
+      permitirEmpezar
       dosEnMarcha={dosEnMarcha}
     />
   ) : (

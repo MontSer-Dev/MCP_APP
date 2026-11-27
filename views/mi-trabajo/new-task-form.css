@@ -1,0 +1,194 @@
+/*
+ * Estilos del formulario «Nueva tarea» (único para «Mis tareas» y «Mi trabajo»). Este fichero y
+ * new-task-form.tsx existen con el mismo contenido en las dos carpetas de views/ porque cada widget solo puede
+ * importar de la suya (test/views/views-self-contained.test.ts); test/views/new-task-form-parity.test.ts vigila
+ * que no se separen. Mismos criterios que el resto de widgets (C8): los colores, la letra y los radios salen de
+ * las variables de estilo de MCP Apps que escribe ThemeProvider, con un respaldo para cada tema. Sin recursos
+ * externos (CSP vacía).
+ */
+:root {
+  --nt-texto: var(--color-text-primary, #1f1f1e);
+  --nt-texto-suave: var(--color-text-secondary, #5e5d59);
+  --nt-borde: var(--color-border-tertiary, #e4e2da);
+  --nt-fondo: var(--color-background-secondary, #f5f4ef);
+  --nt-fondo-campo: var(--color-background-primary, #ffffff);
+  --nt-borde-campo: var(--color-border-primary, #85837b);
+  --nt-foco: var(--color-ring-primary, #2c5cc5);
+  --nt-peligro: var(--color-text-danger, #b3261e);
+  --nt-aviso: var(--color-text-warning, #9a5b00);
+  --nt-primario: var(--color-ring-primary, #2c5cc5);
+  --nt-primario-texto: var(--color-text-inverse, #ffffff);
+}
+
+[data-theme="dark"] {
+  --nt-texto: var(--color-text-primary, #f2f1ec);
+  --nt-texto-suave: var(--color-text-secondary, #b5b3ab);
+  --nt-borde: var(--color-border-tertiary, #3d3c38);
+  --nt-fondo: var(--color-background-secondary, #2a2a27);
+  --nt-fondo-campo: var(--color-background-primary, #1f1f1e);
+  --nt-borde-campo: var(--color-border-primary, #77756e);
+  --nt-foco: var(--color-ring-primary, #8fb0ff);
+  --nt-peligro: var(--color-text-danger, #ff8a80);
+  --nt-aviso: var(--color-text-warning, #f2b84b);
+  --nt-primario: var(--color-ring-primary, #8fb0ff);
+  --nt-primario-texto: var(--color-text-inverse, #1f1f1e);
+}
+
+.nt-formulario {
+  display: grid;
+  gap: 12px;
+  margin: 4px 0 12px;
+  padding: 14px 16px;
+  color: var(--nt-texto);
+  background: var(--nt-fondo);
+  border: 1px solid var(--nt-borde);
+  border-radius: var(--border-radius-lg, 12px);
+}
+
+.nt-campo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "etiqueta contador"
+    "campo campo";
+  gap: 4px 8px;
+  margin: 0;
+  padding: 0;
+  border-width: 0;
+}
+
+.nt-campo > span:first-child {
+  grid-area: etiqueta;
+  font-weight: var(--font-weight-medium, 500);
+}
+
+.nt-campo > input,
+.nt-campo > select,
+.nt-campo > textarea {
+  grid-area: campo;
+}
+
+.nt-contador {
+  grid-area: contador;
+  justify-self: end;
+  color: var(--nt-texto-suave);
+  font-size: var(--font-text-xs-size, 12px);
+}
+
+.nt-formulario input,
+.nt-formulario select,
+.nt-formulario textarea {
+  font: inherit;
+  color: var(--nt-texto);
+  background: var(--nt-fondo-campo);
+  border: 1px solid var(--nt-borde-campo);
+  border-radius: var(--border-radius-md, 8px);
+  padding: 6px 10px;
+  min-width: 0;
+}
+
+.nt-formulario textarea {
+  min-height: 4.5em;
+  resize: vertical;
+}
+
+.nt-formulario input:focus-visible,
+.nt-formulario select:focus-visible,
+.nt-formulario textarea:focus-visible,
+.nt-formulario button:focus-visible {
+  outline: 2px solid var(--nt-foco);
+  outline-offset: 2px;
+}
+
+/* Prioridad: los tres valores en fila. */
+.nt-formulario fieldset.nt-campo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.nt-formulario fieldset.nt-campo legend {
+  float: left;
+  margin-right: 8px;
+  font-weight: var(--font-weight-medium, 500);
+}
+
+.nt-formulario fieldset.nt-campo label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.nt-formulario input[type="radio"] {
+  padding: 0;
+  accent-color: var(--nt-primario);
+}
+
+.nt-opcionales {
+  margin: 0;
+  color: var(--nt-texto-suave);
+  font-size: var(--font-text-sm-size, 13px);
+}
+
+.nt-recordatorio {
+  margin: 0;
+  color: var(--nt-texto-suave);
+  font-size: var(--font-text-sm-size, 13px);
+}
+
+.nt-recordatorio::before {
+  content: "ⓘ ";
+}
+
+.nt-vacio {
+  margin: 0;
+  color: var(--nt-texto-suave);
+}
+
+.nt-aviso-limite {
+  margin: 0;
+  color: var(--nt-aviso);
+  font-weight: var(--font-weight-semibold, 600);
+}
+
+.nt-error-campo {
+  margin: -6px 0 0;
+  color: var(--nt-peligro);
+  font-size: var(--font-text-sm-size, 13px);
+}
+
+.nt-aviso {
+  margin: 0;
+  color: var(--nt-peligro);
+}
+
+.nt-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.nt-boton {
+  font: inherit;
+  color: var(--nt-texto);
+  background: var(--nt-fondo-campo);
+  border: 1px solid var(--nt-borde-campo);
+  border-radius: var(--border-radius-md, 8px);
+  padding: 6px 14px;
+  cursor: pointer;
+}
+
+.nt-boton-primario {
+  font-weight: var(--font-weight-semibold, 600);
+  color: var(--nt-primario-texto);
+  background: var(--nt-primario);
+  border-color: var(--nt-primario);
+}
+
+.nt-boton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

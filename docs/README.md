@@ -28,6 +28,7 @@
 | `ux/prueba-manual-parte-05.md` | Prueba manual de inyección en Claude Desktop, herramientas que ve el modelo y uso del widget solo con teclado | Parte 5 |
 | `ux/prueba-manual-parte-06.md` | Controles HTTP desde Windows (Origin, Host, cabeceras) y comprobación de que Claude Desktop sigue funcionando con el servidor endurecido | Parte 6 |
 | `ux/bocetos-widgets.md` | Bocetos de los widgets (lista de tareas y los de la Etapa 4) con su comportamiento y accesibilidad | Parte 2; base de las Partes 4, 5 y 12 |
+| `ux/formulario-nueva-tarea.md` | El formulario único «Nueva tarea» de «Mis tareas» y «Mi trabajo»: campos obligatorios, botones y por qué hay dos copias vigiladas | Cierre de la Parte 13 |
 | `identidad/arquitectura-alias.md` | Alias de técnicos (TEC-0001) e identidad por emisor y `subject` | Parte 2 y Parte 10 |
 
 Plan V5, Parte 0: «se crean la estructura de carpetas docs/ y las plantillas vacías de los documentos V3 y V4. Su contenido se elabora en la Parte 2 (diseño) y se completa en la Parte 10, antes de usar datos reales: en las Etapas 1 a 3 los datos son ficticios».

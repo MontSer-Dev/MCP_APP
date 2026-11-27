@@ -56,7 +56,10 @@ const crear = (s: TaskServer, n: number, sub = "sintetico-1") =>
   callModern(
     s,
     "tools/call",
-    { name: "crear_tarea", arguments: { titulo: `Tarea ${String(n)}`, prioridad: "media" } },
+    {
+      name: "crear_tarea",
+      arguments: { titulo: `Tarea ${String(n)}`, prioridad: "media", fecha_limite: "2030-01-15" },
+    },
     "crear_tarea",
     conToken(undefined, sub),
   );

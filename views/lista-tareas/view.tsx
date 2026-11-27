@@ -65,6 +65,8 @@ export default function ListaTareasView() {
   const contexto = useToolContext<"listar_tareas">();
   const actualizar = useCallTool("listar_tareas");
   const crear = useCallTool("crear_tarea");
+  const clientes = useCallTool("buscar_clientes");
+  const presupuestos = useCallTool("listar_presupuestos");
   const completar = useCallTool("completar_tarea");
   const editar = useCallTool("editar_tarea");
   const borrar = useCallTool("borrar_tarea");
@@ -133,6 +135,19 @@ export default function ListaTareasView() {
   // Tras una escritura, la lista se vuelve a pedir con los filtros que se ven (el fallo, en actualizar.error).
   const refrescar = () => {
     actualizar.callTool(filtros).catch(() => undefined);
+  };
+
+  // Catálogo para el formulario único: cliente buscable y presupuestos de ese cliente (solo los activos).
+  const buscarClientes = async (consulta: string) => {
+    const resultado = (await clientes.callTool({ consulta })).structuredContent;
+    if (resultado.status === "ninguna") return [];
+    if (resultado.status === "una") return [resultado.cliente];
+    return resultado.clientes;
+  };
+
+  const presupuestosDelCliente = async (clienteId: string) => {
+    const resultado = await presupuestos.callTool({ cliente_id: clienteId });
+    return resultado.structuredContent.presupuestos.filter((presupuesto) => presupuesto.activo);
   };
 
   const crearTarea = (datos: NuevaTarea) => {
@@ -292,8 +307,12 @@ export default function ListaTareasView() {
         setErrorAlCrear(undefined);
         setCreando(false);
       }}
+      buscarClientes={buscarClientes}
+      listarPresupuestos={presupuestosDelCliente}
       error={errorAlCrear}
       enviando={creando}
+      permitirEmpezar={false}
+      dosEnMarcha={false}
     />
   ) : (
     <button

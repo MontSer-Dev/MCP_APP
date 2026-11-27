@@ -55,8 +55,16 @@ function abrirFormulario() {
   fireEvent.click(screen.getByRole("button", { name: "Nueva tarea" }));
 }
 
+const FECHA = "2026-12-01";
+
 function escribirTitulo(titulo: string) {
-  fireEvent.change(screen.getByLabelText("Título *"), { target: { value: titulo } });
+  fireEvent.change(screen.getByLabelText(/^Título */), { target: { value: titulo } });
+}
+
+// Los tres campos obligatorios (título, prioridad y fecha límite): la prioridad viene marcada en «Media».
+function rellenar(titulo: string) {
+  escribirTitulo(titulo);
+  fireEvent.change(screen.getByLabelText("Fecha límite *"), { target: { value: FECHA } });
 }
 
 beforeEach(() => {
@@ -94,16 +102,59 @@ describe("formulario Nueva tarea", () => {
     ).toBe(true);
   });
 
+  it("sin fecha límite no se puede crear ni crear y empezar, aunque haya título", () => {
+    render(<MiTrabajoView />);
+    abrirFormulario();
+    escribirTitulo("Instalar impresora");
+
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Crear" }).disabled).toBe(true);
+    expect(
+      screen.getByRole<HTMLButtonElement>("button", { name: "Crear y empezar" }).disabled,
+    ).toBe(true);
+  });
+
+  it("marca como obligatorios el título, la prioridad y la fecha límite; el resto no", () => {
+    render(<MiTrabajoView />);
+    abrirFormulario();
+
+    expect(screen.getByLabelText(/^Título */)).toBeDefined();
+    expect(screen.getByRole("group", { name: "Prioridad *" })).toBeDefined();
+    expect(screen.getByLabelText("Fecha límite *")).toBeDefined();
+    expect(screen.getByLabelText(/^Descripción/)).toBeDefined();
+    expect(screen.getByLabelText("Cliente")).toBeDefined();
+  });
+
+  it("envía la prioridad elegida y la descripción cuando se rellenan", async () => {
+    render(<MiTrabajoView />);
+    abrirFormulario();
+    rellenar("Instalar impresora");
+    fireEvent.click(screen.getByRole("radio", { name: "Alta" }));
+    fireEvent.change(screen.getByLabelText(/^Descripción/), { target: { value: "Planta 2" } });
+
+    fireEvent.click(screen.getByRole("button", { name: "Crear" }));
+    await vaciar();
+
+    const creada = herramienta("crear_tarea").mock.calls[0]?.[0] as unknown;
+    expect(crearTareaEntrada.parse(creada)).toEqual({
+      titulo: "Instalar impresora",
+      prioridad: "alta",
+      fecha_limite: FECHA,
+      descripcion: "Planta 2",
+    });
+  });
+
   it("Crear solo llama a crear_tarea y vuelve a pedir mi_trabajo", async () => {
     render(<MiTrabajoView />);
     abrirFormulario();
-    escribirTitulo("  Instalar impresora  ");
+    rellenar("  Instalar impresora  ");
 
     fireEvent.click(screen.getByRole("button", { name: "Crear" }));
     await vaciar();
 
     expect(herramienta("crear_tarea")).toHaveBeenCalledExactlyOnceWith({
       titulo: "Instalar impresora",
+      prioridad: "media",
+      fecha_limite: FECHA,
     });
     expect(herramienta("iniciar_tarea")).not.toHaveBeenCalled();
     expect(herramienta("mi_trabajo")).toHaveBeenCalledWith({});
@@ -112,13 +163,15 @@ describe("formulario Nueva tarea", () => {
   it("Crear y empezar crea la tarea y empieza la que acaba de crear, con un solo clic", async () => {
     render(<MiTrabajoView />);
     abrirFormulario();
-    escribirTitulo("Instalar impresora");
+    rellenar("Instalar impresora");
 
     fireEvent.click(screen.getByRole("button", { name: "Crear y empezar" }));
     await vaciar();
 
     expect(herramienta("crear_tarea")).toHaveBeenCalledExactlyOnceWith({
       titulo: "Instalar impresora",
+      prioridad: "media",
+      fecha_limite: FECHA,
     });
     expect(herramienta("iniciar_tarea")).toHaveBeenCalledExactlyOnceWith({ tarea_id: ID_NUEVA });
     expect(herramienta("mi_trabajo")).toHaveBeenCalledWith({});
@@ -138,7 +191,7 @@ describe("formulario Nueva tarea", () => {
     );
     render(<MiTrabajoView />);
     abrirFormulario();
-    escribirTitulo("Otra");
+    rellenar("Otra");
 
     expect(
       screen.getByRole<HTMLButtonElement>("button", { name: "Crear y empezar" }).disabled,
@@ -150,7 +203,7 @@ describe("formulario Nueva tarea", () => {
     herramienta("crear_tarea").mockRejectedValue(new Error("boom interno"));
     render(<MiTrabajoView />);
     abrirFormulario();
-    escribirTitulo("Instalar impresora");
+    rellenar("Instalar impresora");
 
     fireEvent.click(screen.getByRole("button", { name: "Crear y empezar" }));
     await vaciar();
@@ -165,7 +218,7 @@ describe("formulario Nueva tarea", () => {
     herramienta("iniciar_tarea").mockRejectedValue(new Error("boom interno"));
     render(<MiTrabajoView />);
     abrirFormulario();
-    escribirTitulo("Instalar impresora");
+    rellenar("Instalar impresora");
 
     fireEvent.click(screen.getByRole("button", { name: "Crear y empezar" }));
     await vaciar();
@@ -225,7 +278,7 @@ describe("vínculos con el catálogo", () => {
     conClienteElegido();
     render(<MiTrabajoView />);
     abrirFormulario();
-    escribirTitulo("Revisión de red");
+    rellenar("Revisión de red");
     fireEvent.change(screen.getByLabelText("Cliente"), { target: { value: "ac" } });
     fireEvent.click(screen.getByRole("button", { name: "Buscar cliente" }));
     await vaciar();
@@ -244,6 +297,8 @@ describe("vínculos con el catálogo", () => {
     const creada = herramienta("crear_tarea").mock.calls[0]?.[0] as unknown;
     expect(crearTareaEntrada.parse(creada)).toEqual({
       titulo: "Revisión de red",
+      prioridad: "media",
+      fecha_limite: FECHA,
       cliente_id: ID_CLIENTE,
       presupuesto_id: ID_PRESUPUESTO,
       proyecto_id: ID_PROYECTO,
@@ -255,7 +310,7 @@ describe("vínculos con el catálogo", () => {
   it("admite subcliente, proyecto y bloque por identificador y los envía", async () => {
     render(<MiTrabajoView />);
     abrirFormulario();
-    escribirTitulo("Soporte");
+    rellenar("Soporte");
     const sub = "cc2b8c1e-abcd-4abc-8abc-abcdefabcd01";
     const bloque = "dd2b8c1e-abcd-4abc-8abc-abcdefabcd01";
     fireEvent.change(screen.getByLabelText("Subcliente (identificador)"), {
@@ -271,6 +326,8 @@ describe("vínculos con el catálogo", () => {
     const creada = herramienta("crear_tarea").mock.calls[0]?.[0] as unknown;
     expect(crearTareaEntrada.parse(creada)).toEqual({
       titulo: "Soporte",
+      prioridad: "media",
+      fecha_limite: FECHA,
       subcliente_id: sub,
       bloque_id: bloque,
     });
@@ -279,7 +336,7 @@ describe("vínculos con el catálogo", () => {
   it("un identificador mal escrito se avisa al momento y no se llama a ninguna herramienta", () => {
     render(<MiTrabajoView />);
     abrirFormulario();
-    escribirTitulo("Soporte");
+    rellenar("Soporte");
     fireEvent.change(screen.getByLabelText("Subcliente (identificador)"), {
       target: { value: "no-es-un-id" },
     });
