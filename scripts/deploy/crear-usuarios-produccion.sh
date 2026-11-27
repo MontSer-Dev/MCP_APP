@@ -2,8 +2,9 @@
 # Alinea el Keycloak de la PRODUCCIÓN LOCAL con el realm versionado y crea los usuarios con rol que faltan.
 # El realm de producción se creó ANTES de añadir los cuatro roles (commit a3643b1) y Keycloak solo importa el realm
 # la primera vez, así que le faltaban los roles, su permiso para el cliente (el cliente usa fullScopeAllowed=false) y
-# el rol tecnico de pepe y luis. Este script lo corrige (idempotente) y después crea: marivi (administracion), elias
-# (direccion) y montse (responsable). pepe y luis (tecnico) ya los trae el realm versionado.
+# el rol tecnico de pepe y luis y el mapper `roles-de-realm` del scope `basic` (sin él el token no lleva
+# realm_access.roles y la aplicación deniega todo). Este script lo corrige (idempotente) y después crea:
+# marivi (administracion), elias (direccion) y montse (responsable).
 # - Usa el administrador de arranque del propio contenedor (bloque kcadm de docs/runbooks/README.md): la contraseña
 #   del administrador no sale de él ni se escribe en ningún sitio.
 # - Genera una contraseña aleatoria por usuario DENTRO del contenedor y la entrega solo por la salida estándar,
@@ -48,6 +49,26 @@ rol_con_permiso() {
 
 cliente=$("$kc" get clients --config "$cfg" -r mcp-app -q clientId=mcp-app-cliente --fields id --format csv --noquotes)
 [ -n "$cliente" ] || { echo "ERROR: no existe el cliente mcp-app-cliente." >&2; exit 1; }
+basic=$("$kc" get client-scopes --config "$cfg" -r mcp-app --fields id,name --format csv --noquotes | grep ',basic$' | cut -d, -f1)
+[ -n "$basic" ] || { echo "ERROR: no existe el scope basic." >&2; exit 1; }
+if ! "$kc" get "client-scopes/$basic/protocol-mappers/models" --config "$cfg" -r mcp-app --fields name --format csv --noquotes | grep -qx roles-de-realm; then
+  # Igual que el mapper del realm versionado (deploy/keycloak/realm-mcp-app.json).
+  "$kc" create "client-scopes/$basic/protocol-mappers/models" --config "$cfg" -r mcp-app -b '{
+    "name": "roles-de-realm",
+    "protocol": "openid-connect",
+    "protocolMapper": "oidc-usermodel-realm-role-mapper",
+    "config": {
+      "claim.name": "realm_access.roles",
+      "jsonType.label": "String",
+      "multivalued": "true",
+      "access.token.claim": "true",
+      "id.token.claim": "false",
+      "introspection.token.claim": "true",
+      "userinfo.token.claim": "false"
+    }
+  }' >/dev/null
+  echo "scope basic: mapper roles-de-realm creado." >&2
+fi
 rol_con_permiso tecnico "Ve y gestiona solo sus tareas y horas"
 rol_con_permiso responsable "Solo lectura de lo suyo y de su equipo en las fechas a su cargo"
 rol_con_permiso administracion "Solo lectura de todo; presupuestos, usuarios, roles y cierre de mes"
