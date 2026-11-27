@@ -1,14 +1,16 @@
 // @vitest-environment jsdom
 // Parte 13, T7 (S1, S5, S6.8): widget «Informe mensual». Generar llama a generar_informe con argumentos
 // válidos según informeEntrada y muestra los totales; Descargar solo se habilita tras generar con los mismos
-// filtros, llama a descargar_informe y pasa el archivo al host (downloadFile). Solo usa esas dos herramientas.
+// filtros, llama a descargar_informe y muestra un enlace de un solo uso con cuenta atrás (no descarga nada). Solo usa esas dos herramientas.
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { XLSX_MIME, informeEntrada } from "../../../src/mcp/report-contracts.ts";
+import { informeEntrada } from "../../../src/mcp/report-contracts.ts";
 import InformeMensualView from "../../../views/informe-mensual/view.tsx";
 import {
-  ARCHIVO_BASE64,
+  ENLACE,
+  ENLACE_2,
   ID_BLOQUE,
+  TOKEN,
   ID_CLIENTE,
   herramienta,
   herramientasLlamadas,
@@ -26,14 +28,18 @@ vi.mock("mcp-use/react", async () => {
     ThemeProvider: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   };
 });
-vi.mock("../../../views/informe-mensual/download-file.ts", async () => {
-  const { hooks: simulados } = await import("./harness.tsx");
-  return { descargarArchivo: simulados.descargarArchivo };
-});
 
 async function pulsar(nombre: string) {
   fireEvent.click(screen.getByRole("button", { name: nombre }));
   await act(async () => {
+    await Promise.resolve();
+  });
+}
+
+// Avanza los temporizadores falsos dentro de act para que React pinte la cuenta atrás.
+async function avanzar(ms: number) {
+  await act(async () => {
+    vi.advanceTimersByTime(ms);
     await Promise.resolve();
   });
 }
@@ -55,12 +61,11 @@ function botonGenerar(): HTMLButtonElement {
 }
 
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
   vi.setSystemTime(new Date("2026-11-26T10:00:00Z"));
   prepararLlamadas();
   herramienta("generar_informe").mockResolvedValue(respuestaGenerar());
   herramienta("descargar_informe").mockResolvedValue(respuestaDescargar());
-  hooks.descargarArchivo.mockResolvedValue({});
 });
 
 afterEach(() => {
@@ -291,52 +296,7 @@ describe("descargar", () => {
     expect(informeEntrada.safeParse(enviado).success).toBe(true);
   });
 
-  it("pasa el archivo al host con el nombre y el tipo del servidor", async () => {
-    render(<InformeMensualView />);
-    await pulsar("Generar informe");
-
-    await pulsar("Descargar Excel");
-
-    expect(hooks.descargarArchivo).toHaveBeenCalledExactlyOnceWith({
-      contents: [
-        {
-          type: "resource",
-          resource: {
-            uri: "file:///informe-2026-10.xlsx",
-            mimeType: XLSX_MIME,
-            blob: ARCHIVO_BASE64,
-          },
-        },
-      ],
-    });
-    expect(screen.getByRole("status").textContent).toContain("El cliente aceptó la descarga");
-  });
-
-  it("si el host devuelve isError y el navegador tampoco puede guardar, avisa de que el cliente no permitió la descarga y no se rompe", async () => {
-    Reflect.deleteProperty(URL, "createObjectURL");
-    hooks.descargarArchivo.mockResolvedValue({ isError: true });
-    render(<InformeMensualView />);
-    await pulsar("Generar informe");
-
-    await pulsar("Descargar Excel");
-
-    expect(screen.getByRole("alert").textContent).toBe("El cliente no permitió la descarga.");
-    expect(botonDescargar().disabled).toBe(false);
-  });
-
-  it("si la descarga al host lanza y el navegador tampoco puede guardar, avisa igual y no se rompe", async () => {
-    Reflect.deleteProperty(URL, "createObjectURL");
-    hooks.descargarArchivo.mockRejectedValue(new Error("detalle interno del host"));
-    render(<InformeMensualView />);
-    await pulsar("Generar informe");
-
-    await pulsar("Descargar Excel");
-
-    expect(screen.getByRole("alert").textContent).toBe("El cliente no permitió la descarga.");
-    expect(document.body.textContent).not.toContain("detalle interno");
-  });
-
-  it("un error de descargar_informe se muestra genérico y no llama al host", async () => {
+  it("un error de descargar_informe se muestra genérico y no muestra enlace", async () => {
     herramienta("descargar_informe").mockRejectedValue(new Error("detalle interno"));
     render(<InformeMensualView />);
     await pulsar("Generar informe");
@@ -346,92 +306,11 @@ describe("descargar", () => {
     expect(screen.getByRole("alert").textContent).toBe(
       "No se pudo descargar el informe. Inténtalo de nuevo.",
     );
-    expect(hooks.descargarArchivo).not.toHaveBeenCalled();
+    expect(screen.queryByRole("link")).toBeNull();
+    expect(document.body.textContent).not.toContain("detalle interno");
   });
 
-  it("sin archivo en _meta no llama al host y avisa", async () => {
-    herramienta("descargar_informe").mockResolvedValue({ ...respuestaDescargar(), _meta: {} });
-    render(<InformeMensualView />);
-    await pulsar("Generar informe");
-
-    await pulsar("Descargar Excel");
-
-    expect(hooks.descargarArchivo).not.toHaveBeenCalled();
-    expect(screen.getByRole("alert").textContent).toBe(
-      "No se pudo descargar el informe. Inténtalo de nuevo.",
-    );
-  });
-
-  it("si el nombre que manda el servidor no tiene la forma esperada, no se usa", async () => {
-    herramienta("descargar_informe").mockResolvedValue({
-      structuredContent: {
-        nombre_archivo: "../../etc/passwd",
-        tipo_mime: XLSX_MIME,
-        tamano_bytes: 10,
-      },
-      _meta: { archivo_base64: ARCHIVO_BASE64 },
-    });
-    render(<InformeMensualView />);
-    await pulsar("Generar informe");
-
-    await pulsar("Descargar Excel");
-
-    expect(hooks.descargarArchivo).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    [
-      "el mes",
-      () => {
-        escribir("Mes", "2026-09");
-      },
-    ],
-    [
-      "el ámbito",
-      () => {
-        escribir("Ámbito", "equipo");
-      },
-    ],
-    [
-      "el técnico",
-      () => {
-        escribir("Técnico (alias)", "TEC-0009");
-      },
-    ],
-    [
-      "el cliente",
-      () => {
-        escribir("Cliente (identificador)", ID_CLIENTE);
-      },
-    ],
-    [
-      "el bloque",
-      () => {
-        escribir("Bloque (identificador)", ID_BLOQUE);
-      },
-    ],
-    [
-      "el motivo",
-      () => {
-        escribir("Motivo (solo Dirección)", "Auditoría");
-      },
-    ],
-  ])(
-    "si cambia %s, Descargar queda deshabilitado hasta volver a generar",
-    async (_nombre, cambiar) => {
-      render(<InformeMensualView />);
-      await pulsar("Generar informe");
-      expect(botonDescargar().disabled).toBe(false);
-
-      cambiar();
-
-      expect(botonDescargar().disabled).toBe(true);
-      await pulsar("Generar informe");
-      expect(botonDescargar().disabled).toBe(false);
-    },
-  );
-
-  it("mientras descarga, los botones se deshabilitan y un segundo clic no repite la descarga", async () => {
+  it("mientras pide el enlace, los botones se deshabilitan y un segundo clic no repite la petición", async () => {
     let resolver: (valor: unknown) => void = () => undefined;
     herramienta("descargar_informe").mockReturnValue(
       new Promise((resolve) => {
@@ -455,26 +334,185 @@ describe("descargar", () => {
       resolver(respuestaDescargar());
       await Promise.resolve();
     });
-    expect(hooks.descargarArchivo).toHaveBeenCalledTimes(1);
+    expect(botonDescargar().disabled).toBe(false);
   });
+});
 
-  it("no deja el archivo en pantalla ni en el DOM tras la descarga", async () => {
+describe("enlace de descarga", () => {
+  async function conEnlace(respuesta: unknown = respuestaDescargar()) {
+    herramienta("descargar_informe").mockResolvedValue(respuesta);
     render(<InformeMensualView />);
     await pulsar("Generar informe");
-
     await pulsar("Descargar Excel");
+  }
 
-    expect(document.body.innerHTML).not.toContain(ARCHIVO_BASE64);
+  it("muestra un enlace con el href exacto, target _blank y rel noopener noreferrer", async () => {
+    await conEnlace();
+
+    const enlace = screen.getByRole("link", { name: "informe-2026-10.xlsx" });
+    expect(enlace.getAttribute("href")).toBe(ENLACE);
+    expect(enlace.getAttribute("target")).toBe("_blank");
+    expect(enlace.getAttribute("rel")).toBe("noopener noreferrer");
   });
 
-  it("muestra el aviso fijo de que la descarga depende de la aplicación del usuario", () => {
-    render(<InformeMensualView />);
+  it("muestra la dirección en un elemento seleccionable <code> y la frase de copiar", async () => {
+    await conEnlace();
+
+    expect(screen.getByText("Si no se abre, copia esta dirección en tu navegador:")).toBeDefined();
+    const codigo = document.querySelector("code");
+    expect(codigo?.textContent).toBe(ENLACE);
+  });
+
+  it("muestra la frase fija de uso único y de inicio de sesión", async () => {
+    await conEnlace();
 
     expect(
       screen.getByText(
-        "La descarga depende de tu aplicación: si no se guarda, díselo a Administración.",
+        "El enlace solo funciona una vez y solo para quien lo pidió: se te pedirá iniciar sesión en el navegador.",
       ),
     ).toBeDefined();
+  });
+
+  it("no descarga nada por su cuenta: ni petición al host ni Blob ni enlace con download", async () => {
+    const crear = vi.fn();
+    vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: crear }));
+    const blob = vi.fn();
+    vi.stubGlobal("Blob", blob);
+    const peticiones = vi.spyOn(window.parent, "postMessage");
+
+    await conEnlace();
+
+    expect(crear).not.toHaveBeenCalled();
+    expect(blob).not.toHaveBeenCalled();
+    expect(
+      peticiones.mock.calls.some((llamada) => JSON.stringify(llamada[0]).includes("download-file")),
+    ).toBe(false);
+    expect(document.querySelector("a[download]")).toBeNull();
+    vi.unstubAllGlobals();
+    peticiones.mockRestore();
+  });
+
+  it("no deja ningún base64 en el DOM", async () => {
+    await conEnlace();
+
+    expect(document.body.innerHTML).not.toContain("archivo_base64");
+  });
+
+  it("muestra la cuenta atrás desde caduca_en_s y baja cada segundo", async () => {
+    await conEnlace();
+    expect(screen.getByText(/Caduca en 60 s/)).toBeDefined();
+
+    await avanzar(1000);
+    expect(screen.getByText(/Caduca en 59 s/)).toBeDefined();
+
+    await avanzar(9000);
+    expect(screen.getByText(/Caduca en 50 s/)).toBeDefined();
+  });
+
+  it("al llegar a cero muestra que caducó y el enlace deja de mostrarse", async () => {
+    await conEnlace();
+
+    await avanzar(60_000);
+
+    expect(
+      screen.getByText("El enlace ha caducado. Vuelve a pulsar Descargar Excel."),
+    ).toBeDefined();
+    expect(screen.queryByRole("link")).toBeNull();
+    expect(document.querySelector("code")).toBeNull();
+  });
+
+  it("limpia el temporizador al desmontar", async () => {
+    await conEnlace();
+    expect(vi.getTimerCount()).toBe(1);
+
+    cleanup();
+
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("un nuevo clic sustituye el enlace anterior y reinicia la cuenta atrás", async () => {
+    await conEnlace();
+    await avanzar(20_000);
+    herramienta("descargar_informe").mockResolvedValue(
+      respuestaDescargar({ enlace: ENLACE_2, caduca_en_s: 30 }),
+    );
+
+    await pulsar("Descargar Excel");
+
+    const enlaces = screen.getAllByRole("link");
+    expect(enlaces).toHaveLength(1);
+    expect(enlaces[0]?.getAttribute("href")).toBe(ENLACE_2);
+    expect(screen.getByText(/Caduca en 30 s/)).toBeDefined();
+    expect(vi.getTimerCount()).toBe(1);
+  });
+
+  it("acepta http solo para localhost y 127.0.0.1", async () => {
+    await conEnlace(respuestaDescargar({ enlace: "http://localhost:3000/descargas/" + TOKEN }));
+    expect(screen.getByRole("link").getAttribute("href")).toBe(
+      "http://localhost:3000/descargas/" + TOKEN,
+    );
+    cleanup();
+    await conEnlace(respuestaDescargar({ enlace: "http://127.0.0.1/descargas/" + TOKEN }));
+    expect(screen.getByRole("link").getAttribute("href")).toBe(
+      "http://127.0.0.1/descargas/" + TOKEN,
+    );
+  });
+
+  it.each([
+    ["javascript:", "javascript:alert(1)"],
+    ["data:", "data:text/html,<script>alert(1)</script>"],
+    ["http a un host externo", "http://externo.example/descargas/" + TOKEN],
+    ["usuario y clave", "https://usuario:clave@localhost/descargas/" + TOKEN],
+    ["solo usuario", "https://usuario@localhost/descargas/" + TOKEN],
+    ["ruta que no empieza por /descargas/", "https://localhost/otra/" + TOKEN],
+    ["ruta que solo se parece", "https://localhost/descargas-x/" + TOKEN],
+    ["enlace relativo", "/descargas/" + TOKEN],
+    ["texto que no es una URL", "esto no es una url"],
+    ["cadena vacía", ""],
+  ])("un enlace inválido (%s) no pone href y avisa de forma genérica", async (_caso, enlace) => {
+    await conEnlace(respuestaDescargar({ enlace }));
+
+    expect(screen.queryByRole("link")).toBeNull();
+    expect(document.querySelector("[href]")).toBeNull();
+    expect(document.querySelector("code")).toBeNull();
+    expect(screen.getByRole("alert").textContent).toBe(
+      "No se pudo preparar la descarga. Inténtalo de nuevo.",
+    );
+  });
+
+  it.each(["informe-2026-1.xlsx", "../informe-2026-10.xlsx", "informe-2026-10.xlsx\n", "<b>x</b>"])(
+    "un nombre inválido (%j) no se muestra y avisa de forma genérica",
+    async (nombre) => {
+      await conEnlace(respuestaDescargar({ nombre }));
+
+      expect(screen.queryByRole("link")).toBeNull();
+      expect(screen.getByRole("alert").textContent).toBe(
+        "No se pudo preparar la descarga. Inténtalo de nuevo.",
+      );
+    },
+  );
+
+  it.each([
+    ["sin enlace", { structuredContent: { nombre: "informe-2026-10.xlsx", caduca_en_s: 60 } }],
+    ["caducidad no numérica", respuestaDescargar({ caduca_en_s: "60" })],
+    ["caducidad fuera de 1..300", respuestaDescargar({ caduca_en_s: 301 })],
+    ["caducidad cero", respuestaDescargar({ caduca_en_s: 0 })],
+    ["caducidad no entera", respuestaDescargar({ caduca_en_s: 1.5 })],
+    ["sin structuredContent", {}],
+  ])("una respuesta con la forma equivocada (%s) avisa de forma genérica", async (_caso, r) => {
+    await conEnlace(r);
+
+    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.getByRole("alert").textContent).toBe(
+      "No se pudo preparar la descarga. Inténtalo de nuevo.",
+    );
+  });
+
+  it("un nombre con HTML no crea elementos: se muestra como texto o no se muestra", async () => {
+    await conEnlace(respuestaDescargar({ nombre: "<img src=x onerror=alert(1)>" }));
+
+    expect(document.querySelector("img")).toBeNull();
+    expect(document.querySelector("main script")).toBeNull();
   });
 });
 
@@ -525,111 +563,5 @@ describe("solo las dos herramientas del informe", () => {
     expect(new Set(herramientasLlamadas())).toEqual(
       new Set(["generar_informe", "descargar_informe"]),
     );
-  });
-});
-
-// Claude Desktop no admite la petición ui/download-file (comprobado a mano: responde «denegado» sin ningún cuadro de
-// diálogo). Si el host la rechaza, el widget prueba a guardar el archivo con el propio navegador (un enlace con el
-// atributo download sobre un Blob). No se puede saber si el navegador lo guardó: el aviso lo dice con franqueza.
-describe("descarga con el navegador cuando el host la rechaza", () => {
-  let crearUrl: ReturnType<typeof vi.fn>;
-  let revocarUrl: ReturnType<typeof vi.fn>;
-  let clics: HTMLAnchorElement[];
-
-  beforeEach(() => {
-    crearUrl = vi.fn(() => "blob:http://localhost/prueba");
-    revocarUrl = vi.fn();
-    Object.assign(URL, { createObjectURL: crearUrl, revokeObjectURL: revocarUrl });
-    clics = [];
-    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
-      this: HTMLAnchorElement,
-    ) {
-      clics.push(this);
-    });
-  });
-
-  afterEach(() => {
-    Reflect.deleteProperty(URL, "createObjectURL");
-    Reflect.deleteProperty(URL, "revokeObjectURL");
-    vi.restoreAllMocks();
-  });
-
-  it("si el host devuelve isError, guarda con un enlace de descarga con el nombre y el contenido del servidor", async () => {
-    hooks.descargarArchivo.mockResolvedValue({ isError: true });
-    render(<InformeMensualView />);
-    await pulsar("Generar informe");
-
-    await pulsar("Descargar Excel");
-
-    expect(clics).toHaveLength(1);
-    expect(clics[0]?.download).toBe("informe-2026-10.xlsx");
-    expect(clics[0]?.href).toBe("blob:http://localhost/prueba");
-    const blob = (crearUrl.mock.calls as unknown as [Blob][])[0]?.[0];
-    if (blob === undefined) throw new Error("no se creó el Blob");
-    expect(blob.type).toBe(XLSX_MIME);
-    expect(Buffer.from(await blob.arrayBuffer()).toString("base64")).toBe(ARCHIVO_BASE64);
-  });
-
-  it("avisa con franqueza: lo intentó con el navegador y no puede confirmar que se guardó", async () => {
-    hooks.descargarArchivo.mockResolvedValue({ isError: true });
-    render(<InformeMensualView />);
-    await pulsar("Generar informe");
-
-    await pulsar("Descargar Excel");
-
-    const aviso = screen.getByRole("status").textContent;
-    expect(aviso).toContain("navegador");
-    expect(aviso).toContain("Si no aparece el archivo");
-    expect(screen.queryByRole("alert")).toBeNull();
-  });
-
-  it("si el host lanza, también prueba con el navegador y no filtra el detalle del fallo", async () => {
-    hooks.descargarArchivo.mockRejectedValue(new Error("detalle interno del host"));
-    render(<InformeMensualView />);
-    await pulsar("Generar informe");
-
-    await pulsar("Descargar Excel");
-
-    expect(clics).toHaveLength(1);
-    expect(document.body.textContent).not.toContain("detalle interno");
-  });
-
-  it("si el host acepta, no usa el navegador", async () => {
-    render(<InformeMensualView />);
-    await pulsar("Generar informe");
-
-    await pulsar("Descargar Excel");
-
-    expect(clics).toHaveLength(0);
-    expect(crearUrl).not.toHaveBeenCalled();
-  });
-
-  it("el enlace temporal se libera y no queda en la página", async () => {
-    hooks.descargarArchivo.mockResolvedValue({ isError: true });
-    render(<InformeMensualView />);
-    await pulsar("Generar informe");
-
-    await pulsar("Descargar Excel");
-
-    await vi.waitFor(
-      () => {
-        expect(revocarUrl).toHaveBeenCalledWith("blob:http://localhost/prueba");
-      },
-      {
-        timeout: 3000,
-      },
-    );
-    expect(document.querySelector("a[download]")).toBeNull();
-  });
-
-  it("si el navegador tampoco puede (sin createObjectURL), mantiene el aviso de que el cliente no permitió la descarga", async () => {
-    Reflect.deleteProperty(URL, "createObjectURL");
-    hooks.descargarArchivo.mockResolvedValue({ isError: true });
-    render(<InformeMensualView />);
-    await pulsar("Generar informe");
-
-    await pulsar("Descargar Excel");
-
-    expect(screen.getByRole("alert").textContent).toBe("El cliente no permitió la descarga.");
   });
 });

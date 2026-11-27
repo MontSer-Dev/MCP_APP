@@ -12,6 +12,7 @@
   --im-foco: var(--color-ring-primary, #2c5cc5);
   --im-peligro: var(--color-text-danger, #b3261e);
   --im-aviso: var(--color-text-warning, #9a5b00);
+  --im-enlace-texto: var(--color-text-info, #1d4fb3);
 }
 
 [data-theme="dark"] {
@@ -23,6 +24,7 @@
   --im-foco: var(--color-ring-primary, #8fb0ff);
   --im-peligro: var(--color-text-danger, #ff8a80);
   --im-aviso: var(--color-text-warning, #f2b84b);
+  --im-enlace-texto: var(--color-text-info, #8fb0ff);
 }
 
 .im {
@@ -113,4 +115,35 @@
 .im-error {
   margin: 4px 0;
   color: var(--im-peligro);
+}
+
+.im-enlace {
+  margin: 12px 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--im-borde);
+}
+
+.im-enlace a {
+  color: var(--im-enlace-texto);
+  font-weight: var(--font-weight-semibold, 600);
+  overflow-wrap: anywhere;
+}
+
+.im-enlace a:focus-visible {
+  outline: 2px solid var(--im-foco);
+  outline-offset: 2px;
+}
+
+.im-enlace code {
+  display: block;
+  margin: 4px 0;
+  padding: 4px 8px;
+  color: var(--im-texto);
+  background: var(--im-fondo-control);
+  border: 1px solid var(--im-borde);
+  border-radius: var(--border-radius-sm, 6px);
+  font-family: var(--font-mono, ui-monospace, "SFMono-Regular", Consolas, monospace);
+  font-size: var(--font-text-xs-size, 12px);
+  overflow-wrap: anywhere;
+  user-select: all;
 }
