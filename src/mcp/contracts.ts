@@ -56,12 +56,13 @@ export const listarTareasSalida = z.strictObject({
 });
 
 // El servidor pone el id, el estado inicial (pendiente), las fechas y el propietario: la entrada no
-// los admite. Sin prioridad, el dominio usará la prioridad por defecto (Parte 3).
+// los admite. Título, prioridad y fecha límite son obligatorios (formulario único: también se exigen al modelo);
+// descripción y vínculos de catálogo son opcionales.
 export const crearTareaEntrada = z.strictObject({
   titulo,
   descripcion: descripcion.optional(),
-  prioridad: prioridad.optional(),
-  fecha_limite: fechaLimite.optional(),
+  prioridad,
+  fecha_limite: fechaLimite,
   ...vinculosDeTarea,
 });
 

@@ -83,9 +83,17 @@ describe("C7: los tokens no salen del servidor", () => {
 
     const llamadas: [string, Record<string, unknown>, string][] = [
       ["listar_tareas", {}, completo],
-      ["crear_tarea", { titulo: "Tarea sintetica" }, completo],
+      [
+        "crear_tarea",
+        { titulo: "Tarea sintetica", prioridad: "media", fecha_limite: "2030-01-15" },
+        completo,
+      ],
       ["completar_tarea", { id: randomUUID(), estado: "completada" }, completo],
-      ["crear_tarea", { titulo: "Sin permiso" }, soloLectura],
+      [
+        "crear_tarea",
+        { titulo: "Sin permiso", prioridad: "media", fecha_limite: "2030-01-15" },
+        soloLectura,
+      ],
       ["listar_tareas", {}, falso],
     ];
     for (const [nombre, args, token] of llamadas) {

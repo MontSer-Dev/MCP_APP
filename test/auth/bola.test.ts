@@ -57,7 +57,12 @@ const texto = (resultado: Resultado) => resultado.result?.content[0]?.text ?? ""
 
 // Luis crea una tarea; se devuelve su identificador.
 async function tareaDeLuis(servidor: TaskServer): Promise<string> {
-  const creada = await llamar(servidor, "crear_tarea", { titulo: TITULO_DE_LUIS }, LUIS);
+  const creada = await llamar(
+    servidor,
+    "crear_tarea",
+    { titulo: TITULO_DE_LUIS, prioridad: "media", fecha_limite: "2030-01-15" },
+    LUIS,
+  );
   const tarea = creada.result?.structuredContent?.tarea as { id: string };
   return tarea.id;
 }

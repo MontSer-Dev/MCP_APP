@@ -49,7 +49,12 @@ const llamar = async (
 async function tareaConPermiso(
   servidor: TaskServer,
 ): Promise<{ id: string; confirmacion: string }> {
-  const creada = await llamar(servidor, "crear_tarea", { titulo: "Sintetica" }, enSesion(SESION));
+  const creada = await llamar(
+    servidor,
+    "crear_tarea",
+    { titulo: "Sintetica", prioridad: "media", fecha_limite: "2030-01-15" },
+    enSesion(SESION),
+  );
   const { id } = creada.message.result?.structuredContent?.tarea as { id: string };
   const paso1 = await llamar(servidor, "borrar_tarea", { id }, enSesion(SESION));
   return { id, confirmacion: paso1.message.result?.structuredContent?.confirmacion as string };

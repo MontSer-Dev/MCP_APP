@@ -165,12 +165,13 @@ export default function MiTrabajoView() {
       listarPresupuestos={presupuestosDelCliente}
       error={errorAlCrear}
       enviando={creando}
+      permitirEmpezar
       dosEnMarcha={dosEnMarcha}
     />
   ) : (
     <button
       type="button"
-      className="mt-boton"
+      className="mt-boton mt-boton-nueva"
       onClick={() => {
         setFormularioAbierto(true);
       }}

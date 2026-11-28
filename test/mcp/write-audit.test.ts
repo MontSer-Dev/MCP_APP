@@ -36,6 +36,8 @@ describe("C9: auditoría de las escrituras", () => {
     const resultado = await llamar(server, "crear_tarea", {
       titulo: TITULO,
       descripcion: DESCRIPCION,
+      prioridad: "media",
+      fecha_limite: "2030-01-15",
     });
 
     const id = (resultado.structuredContent as { tarea: { id: string } }).tarea.id;
@@ -111,7 +113,11 @@ describe("C9: auditoría de las escrituras", () => {
       throw new Error("sin identidad");
     });
 
-    const resultado = await llamar(server, "crear_tarea", { titulo: TITULO });
+    const resultado = await llamar(server, "crear_tarea", {
+      titulo: TITULO,
+      prioridad: "media",
+      fecha_limite: "2030-01-15",
+    });
 
     const referencia = /Referencia: ([0-9a-f-]{36})\./.exec(
       (resultado.structuredContent as { mensaje: string }).mensaje,
@@ -140,7 +146,12 @@ describe("C9: auditoría de las escrituras", () => {
     const { service, audit, server } = escenario([registerCreateTask, registerEditTask]);
     const propia = await crearComo(service, ANA);
 
-    await llamar(server, "crear_tarea", { titulo: TITULO, descripcion: DESCRIPCION });
+    await llamar(server, "crear_tarea", {
+      titulo: TITULO,
+      descripcion: DESCRIPCION,
+      prioridad: "media",
+      fecha_limite: "2030-01-15",
+    });
     await llamar(server, "editar_tarea", { id: propia.id, descripcion: DESCRIPCION });
 
     expect(JSON.stringify(audit.events())).not.toMatch(/privad/i);
@@ -156,7 +167,11 @@ describe("C9: auditoría de las escrituras", () => {
       registros.push(e),
     );
 
-    const resultado = await llamar(server, "crear_tarea", { titulo: TITULO });
+    const resultado = await llamar(server, "crear_tarea", {
+      titulo: TITULO,
+      prioridad: "media",
+      fecha_limite: "2030-01-15",
+    });
 
     expect(resultado.isError).toBeUndefined();
     expect(registros).toMatchObject([
@@ -173,7 +188,11 @@ describe("C9: auditoría de las escrituras", () => {
       registros.push(e),
     );
 
-    await llamar(server, "crear_tarea", { titulo: TITULO });
+    await llamar(server, "crear_tarea", {
+      titulo: TITULO,
+      prioridad: "media",
+      fecha_limite: "2030-01-15",
+    });
 
     expect(registros).toHaveLength(1);
     expect(registros[0]).not.toHaveProperty("subject");

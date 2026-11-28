@@ -59,7 +59,12 @@ describe("C5: la identidad sale del sub del token", () => {
 
   it("lo que crea una persona lo ve ella en otra llamada, y no otra persona", async () => {
     const servidor = await arrancar();
-    await llamar(servidor, "crear_tarea", { titulo: "Revisar ejemplo" }, "sintetico-pepe");
+    await llamar(
+      servidor,
+      "crear_tarea",
+      { titulo: "Revisar ejemplo", prioridad: "media", fecha_limite: "2030-01-15" },
+      "sintetico-pepe",
+    );
 
     expect(primeraLinea(await listar(servidor, "sintetico-pepe"))).toBe("Tienes 1 tarea.");
     expect(primeraLinea(await listar(servidor, "sintetico-luis"))).toBe("Tienes 0 tareas.");
@@ -184,7 +189,7 @@ describe("Parte 10: el rol del token decide, y solo el técnico escribe", () => 
       const resultado = await llamar(
         servidor,
         "crear_tarea",
-        { titulo: "Intrusa" },
+        { titulo: "Intrusa", prioridad: "media", fecha_limite: "2030-01-15" },
         "sintetico-ana",
         [rol],
       );
@@ -205,7 +210,7 @@ describe("Parte 10: el rol del token decide, y solo el técnico escribe", () => 
     const crear = await llamar(
       servidor,
       "crear_tarea",
-      { titulo: "Intrusa" },
+      { titulo: "Intrusa", prioridad: "media", fecha_limite: "2030-01-15" },
       "sintetico-ana",
       roles,
     );
@@ -234,7 +239,13 @@ describe("Parte 10: el rol del token decide, y solo el técnico escribe", () => 
   it("el técnico con el mes abierto sí crea y lo ve", async () => {
     const servidor = await arrancar();
 
-    await llamar(servidor, "crear_tarea", { titulo: "Propia" }, "sintetico-ana", ["tecnico"]);
+    await llamar(
+      servidor,
+      "crear_tarea",
+      { titulo: "Propia", prioridad: "media", fecha_limite: "2030-01-15" },
+      "sintetico-ana",
+      ["tecnico"],
+    );
 
     expect(primeraLinea(await listar(servidor, "sintetico-ana"))).toBe("Tienes 1 tarea.");
   });

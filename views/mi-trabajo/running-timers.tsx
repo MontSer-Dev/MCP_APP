@@ -21,7 +21,7 @@ export function RunningTimers({ cronometros, ahora, onParar, ocupadas }: Running
       ) : (
         <ul className="mt-lista" aria-label="Cronómetros en marcha">
           {cronometros.map((cronometro) => (
-            <li key={cronometro.sesion_id} className="mt-fila">
+            <li key={cronometro.sesion_id} className="mt-fila mt-fila-en-marcha">
               <span className="mt-tiempo">{tiempoTranscurrido(cronometro.inicio, ahora)}</span>
               <span className="mt-titulo">
                 <bdi>{cronometro.titulo}</bdi>

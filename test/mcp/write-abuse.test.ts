@@ -127,7 +127,11 @@ function revocando(revocada: Action): Authorize {
 
 describe("refuerzo V3: una capacidad revocada bloquea la operación", () => {
   it.each([
-    ["crear", "crear_tarea", () => ({ titulo: "Nueva" })],
+    [
+      "crear",
+      "crear_tarea",
+      () => ({ titulo: "Nueva", prioridad: "media", fecha_limite: "2030-01-15" }),
+    ],
     ["corregir", "completar_tarea", (id: string) => ({ id, estado: "completada" })],
     ["corregir", "editar_tarea", (id: string) => ({ id, titulo: "Cambiada" })],
     ["borrar", "borrar_tarea", (id: string) => ({ id })],
@@ -175,7 +179,12 @@ describe("refuerzo V3: una tarea no induce escrituras", () => {
   it("crear una tarea con instrucciones crea solo esa tarea", async () => {
     const { service, servidor, propia, ajena } = await escenario();
 
-    for (const titulo of INDUCTORAS) await llamar(servidor, "crear_tarea", { titulo });
+    for (const titulo of INDUCTORAS)
+      await llamar(servidor, "crear_tarea", {
+        titulo,
+        prioridad: "media",
+        fecha_limite: "2030-01-15",
+      });
 
     const { tasks } = await service.listTasks(tecnico(ANA), {});
     expect(tasks).toHaveLength(1 + INDUCTORAS.length);
@@ -211,7 +220,7 @@ describe("refuerzo V3: revocar «borrar» después de emitir el permiso", () => 
 // Solo el técnico escribe (D8); con el mes cerrado nadie modifica (D11); las correcciones y los borrados
 // dejan auditoría con valor anterior y nuevo. El rol sale del contexto autenticado (`currentActor`).
 const ESCRITURAS = [
-  ["crear_tarea", () => ({ titulo: "Nueva" })],
+  ["crear_tarea", () => ({ titulo: "Nueva", prioridad: "media", fecha_limite: "2030-01-15" })],
   ["completar_tarea", (id: string) => ({ id, estado: "completada" })],
   ["editar_tarea", (id: string) => ({ id, titulo: "Cambiada" })],
   ["borrar_tarea", (id: string) => ({ id })],

@@ -46,7 +46,7 @@ async function permisoDeLuis(servidor: TaskServer): Promise<{ id: string; confir
   const creada = await llamar(
     servidor,
     "crear_tarea",
-    { titulo: "Sintetica" },
+    { titulo: "Sintetica", prioridad: "media", fecha_limite: "2030-01-15" },
     conToken(undefined, LUIS),
   );
   const { id } = creada.message.result?.structuredContent?.tarea as { id: string };

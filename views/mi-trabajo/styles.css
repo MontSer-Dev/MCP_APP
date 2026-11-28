@@ -15,6 +15,8 @@
   --mt-aviso: var(--color-text-warning, #9a5b00);
   --mt-primario: var(--color-ring-primary, #2c5cc5);
   --mt-primario-texto: var(--color-text-inverse, #ffffff);
+  --mt-naranja-fondo: #fff1e0;
+  --mt-naranja-borde: #e8883a;
 }
 
 [data-theme="dark"] {
@@ -29,6 +31,8 @@
   --mt-aviso: var(--color-text-warning, #f2b84b);
   --mt-primario: var(--color-ring-primary, #8fb0ff);
   --mt-primario-texto: var(--color-text-inverse, #1f1f1e);
+  --mt-naranja-fondo: #3d2a14;
+  --mt-naranja-borde: #e8883a;
 }
 
 .mt {
@@ -157,25 +161,25 @@
   outline-offset: 2px;
 }
 
-.mt-formulario {
-  margin: 8px 0;
-  padding: 8px 12px;
-  border: 1px solid var(--mt-borde);
+/* Colores de los botones (paleta en new-task-form.css): «Nueva tarea» verde y «Empezar» azul. */
+.mt-boton-nueva {
+  font-weight: var(--font-weight-semibold, 600);
+  color: var(--nt-sobre-verde);
+  background: var(--nt-verde);
+  border-color: var(--nt-verde);
+}
+
+.mt-boton-empezar {
+  color: var(--nt-sobre-color);
+  background: var(--nt-azul);
+  border-color: var(--nt-azul);
+}
+
+/* Tarea en marcha: recuadrada y en naranja claro, para distinguirla de las abiertas. */
+.mt-fila-en-marcha {
+  padding: 8px 10px;
+  margin: 6px 0;
+  background: var(--mt-naranja-fondo);
+  border: 1px solid var(--mt-naranja-borde);
   border-radius: var(--border-radius-md, 8px);
-}
-
-.mt-recordatorio {
-  margin: 8px 0;
-  color: var(--mt-texto-suave);
-}
-
-.mt-error-campo {
-  margin: 4px 0;
-  color: var(--mt-peligro);
-}
-
-.mt-acciones {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
 }

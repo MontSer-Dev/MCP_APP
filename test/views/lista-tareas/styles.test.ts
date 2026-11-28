@@ -130,52 +130,120 @@ describe("C8: etiquetas de color en el tema claro", () => {
 // Petición del usuario tras la prueba manual (L9): «la parte de Crear tarea, se ve muy mal. Puedes ajustarlo
 // para que la UX, salga más amigable y atrativo». Boceto «Nueva tarea»: tarjeta, etiqueta encima del campo con
 // el contador a la derecha, prioridad en fila, recordatorio con ⓘ y «Crear tarea» como acción principal.
-function regla(selector: string): string {
-  const inicio = CSS.indexOf(`${selector} {`);
+// El formulario «Nueva tarea» es el mismo en «Mis tareas» y «Mi trabajo» y lleva su propia hoja (nt-*), con la
+// misma copia en las dos carpetas (new-task-form-parity.test.ts).
+const FORM_CSS = readFileSync(
+  new URL("../../../views/lista-tareas/new-task-form.css", import.meta.url),
+  "utf8",
+);
+
+function reglaDelFormulario(selector: string): string {
+  const inicio = FORM_CSS.indexOf(`${selector} {`);
   expect(inicio, selector).toBeGreaterThanOrEqual(0);
-  return CSS.slice(inicio, CSS.indexOf("}", inicio));
+  return FORM_CSS.slice(inicio, FORM_CSS.indexOf("}", inicio));
 }
 
 describe("estilos del formulario «Nueva tarea»", () => {
   it("el formulario es una tarjeta con borde y fondo de las variables", () => {
-    const tarjeta = regla(".lt-formulario");
-    expect(tarjeta).toContain("border: 1px solid var(--lt-borde)");
-    expect(tarjeta).toContain("background: var(--lt-fondo-control)");
+    const tarjeta = reglaDelFormulario(".nt-formulario");
+    expect(tarjeta).toContain("border: 1px solid var(--nt-borde)");
+    expect(tarjeta).toContain("background: var(--nt-fondo)");
   });
 
   it("cada campo pone la etiqueta encima y el contador a la derecha", () => {
-    expect(regla(".lt-campo")).toContain("grid-template-areas:");
-    expect(regla(".lt-contador")).toContain("grid-area: contador");
+    expect(reglaDelFormulario(".nt-campo")).toContain("grid-template-areas:");
+    expect(reglaDelFormulario(".nt-contador")).toContain("grid-area: contador");
   });
 
   it("los campos de texto tienen fondo, borde y foco visible", () => {
-    const campos = regla(".lt-formulario input,\n.lt-formulario textarea");
-    expect(campos).toContain("background: var(--lt-fondo-campo)");
-    expect(campos).toContain("border: 1px solid var(--lt-borde-campo)");
-    expect(CSS).toContain(".lt-formulario input:focus-visible");
+    const campos = reglaDelFormulario(
+      ".nt-formulario input,\n.nt-formulario select,\n.nt-formulario textarea",
+    );
+    expect(campos).toContain("background: var(--nt-fondo-campo)");
+    expect(campos).toContain("border: 1px solid var(--nt-borde-campo)");
+    expect(FORM_CSS).toContain(".nt-formulario input:focus-visible");
   });
 
-  it("«Crear tarea» es la acción principal, con colores de variables y contraste suficiente", () => {
-    const principal = regla('.lt-formulario button[type="submit"]');
-    expect(principal).toContain("background: var(--lt-primario)");
-    expect(principal).toContain("color: var(--lt-primario-texto)");
+  it("la acción principal usa colores de variables y contraste suficiente", () => {
+    const principal = reglaDelFormulario(".nt-boton-primario");
+    expect(principal).toContain("background: var(--nt-primario)");
+    expect(principal).toContain("color: var(--nt-primario-texto)");
     for (const tema of ["claro", "oscuro"] as const) {
-      const fondo = valorDeTema(`--lt-primario`, tema);
-      const texto = valorDeTema(`--lt-primario-texto`, tema);
+      const fondo = valorDeTema("--nt-primario", tema, FORM_CSS);
+      const texto = valorDeTema("--nt-primario-texto", tema, FORM_CSS);
       expect(contraste(texto, fondo), tema).toBeGreaterThanOrEqual(4.5);
     }
   });
 
   it("el recordatorio de datos de terceros lleva el icono ⓘ", () => {
-    expect(regla(".lt-recordatorio::before")).toContain('content: "ⓘ "');
+    expect(reglaDelFormulario(".nt-recordatorio::before")).toContain('content: "ⓘ "');
+  });
+});
+
+// Botones de colores (pedido de la persona responsable): Cancelar rojo, Crear verde, Crear y empezar otro verde,
+// «Nueva tarea» verde y Empezar azul. El texto es blanco sobre cada color: contraste mínimo 4,5 en los dos temas.
+describe("botones de colores", () => {
+  // [clase, variable del fondo, variable del texto]: sobre los verdes el texto cambia con el tema (en el oscuro,
+  // verdes claros con texto oscuro; un verde claro con texto blanco no llega a contraste 4,5).
+  const COLORES = {
+    cancelar: ["nt-boton-cancelar", "--nt-rojo", "--nt-sobre-color"],
+    crear: ["nt-boton-crear", "--nt-verde", "--nt-sobre-verde"],
+    "crear y empezar": ["nt-boton-empezar", "--nt-verde-oscuro", "--nt-sobre-verde"],
+  } as const;
+
+  it.each(Object.entries(COLORES))(
+    "%s usa su color y texto blanco, ambos de variables",
+    (_nombre, [clase, variable, texto]) => {
+      const regla = reglaDelFormulario(`.${clase}`);
+      expect(regla).toContain(`background: var(${variable})`);
+      expect(regla).toContain(`color: var(${texto})`);
+    },
+  );
+
+  it("los tres colores del formulario son distintos entre sí", () => {
+    const hojas = ["--nt-rojo", "--nt-verde", "--nt-verde-oscuro", "--nt-azul"].map((v) =>
+      valorDeTema(v, "claro", FORM_CSS),
+    );
+    expect(new Set(hojas).size).toBe(4);
+  });
+
+  it("en el tema oscuro los dos verdes son más claros que en el claro", () => {
+    for (const verde of ["--nt-verde", "--nt-verde-oscuro"]) {
+      const claro = luminancia(valorDeTema(verde, "claro", FORM_CSS));
+      const oscuro = luminancia(valorDeTema(verde, "oscuro", FORM_CSS));
+      expect(oscuro, verde).toBeGreaterThan(claro);
+    }
+  });
+
+  it.each([
+    ["--nt-rojo", "--nt-sobre-color"],
+    ["--nt-azul", "--nt-sobre-color"],
+    ["--nt-verde", "--nt-sobre-verde"],
+    ["--nt-verde-oscuro", "--nt-sobre-verde"],
+  ])("%s tiene contraste suficiente con su texto en los dos temas", (variable, variableTexto) => {
+    for (const tema of ["claro", "oscuro"] as const) {
+      const fondo = valorDeTema(variable, tema, FORM_CSS);
+      const texto = valorDeTema(variableTexto, tema, FORM_CSS);
+      expect(contraste(texto, fondo), `${variable} ${tema}`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it("«Nueva tarea» es verde y Empezar es azul en los dos widgets", () => {
+    const mt = readFileSync(
+      new URL("../../../views/mi-trabajo/styles.css", import.meta.url),
+      "utf8",
+    );
+    expect(CSS).toMatch(/\.lt-boton-nueva\s*\{[^}]*background: var\(--nt-verde\)/);
+    expect(mt).toMatch(/\.mt-boton-nueva\s*\{[^}]*background: var\(--nt-verde\)/);
+    expect(mt).toMatch(/\.mt-boton-empezar\s*\{[^}]*background: var\(--nt-azul\)/);
   });
 });
 
 // Respaldo de una variable en el bloque :root (claro) o [data-theme="dark"] (oscuro).
-function valorDeTema(variable: string, tema: "claro" | "oscuro"): string {
+function valorDeTema(variable: string, tema: "claro" | "oscuro", hoja: string = CSS): string {
   const bloque = tema === "claro" ? ":root {" : '[data-theme="dark"] {';
-  const inicio = CSS.indexOf(bloque);
-  const cuerpo = CSS.slice(inicio, CSS.indexOf("}", inicio));
+  const inicio = hoja.indexOf(bloque);
+  const cuerpo = hoja.slice(inicio, hoja.indexOf("}", inicio));
   const linea = cuerpo
     .split(String.fromCharCode(10))
     .find((l) => l.trim().startsWith(`${variable}:`));

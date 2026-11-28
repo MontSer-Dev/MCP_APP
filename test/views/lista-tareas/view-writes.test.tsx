@@ -86,7 +86,8 @@ function abrirFormulario() {
 
 function rellenarYCrear(titulo: string) {
   fireEvent.change(screen.getByLabelText(/^Título/), { target: { value: titulo } });
-  fireEvent.click(screen.getByRole("button", { name: "Crear tarea" }));
+  fireEvent.change(screen.getByLabelText(/^Fecha límite/), { target: { value: "2026-12-05" } });
+  fireEvent.click(screen.getByRole("button", { name: "Crear" }));
 }
 
 describe("C7: crear una tarea desde el widget", () => {
@@ -107,6 +108,7 @@ describe("C7: crear una tarea desde el widget", () => {
     expect(herramientas.crear_tarea).toHaveBeenCalledWith({
       titulo: "Comprar leche",
       prioridad: "media",
+      fecha_limite: "2026-12-05",
     });
     expect(screen.queryByRole("form", { name: "Nueva tarea" })).toBeNull();
   });

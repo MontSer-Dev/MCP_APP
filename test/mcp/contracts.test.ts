@@ -75,8 +75,28 @@ describe("listar_tareas: salida", () => {
 });
 
 describe("crear_tarea: entrada", () => {
-  it("acepta solo el título", () => {
-    expect(crearTareaEntrada.safeParse({ titulo: "Comprar pan" }).success).toBe(true);
+  // Título, prioridad y fecha límite son obligatorios (formulario único; el servidor lo exige también al modelo).
+  const obligatorios = { titulo: "Comprar pan", prioridad: "media", fecha_limite: "2026-12-01" };
+
+  it("acepta título, prioridad y fecha límite, sin nada más", () => {
+    expect(crearTareaEntrada.safeParse(obligatorios).success).toBe(true);
+  });
+
+  it.each(["titulo", "prioridad", "fecha_limite"] as const)(
+    "rechaza la entrada sin %s",
+    (campo) => {
+      const resto = Object.fromEntries(
+        Object.entries(obligatorios).filter(([nombre]) => nombre !== campo),
+      );
+
+      expect(crearTareaEntrada.safeParse(resto).success).toBe(false);
+    },
+  );
+
+  it("sigue aceptando los vínculos de catálogo y la descripción como opcionales", () => {
+    expect(crearTareaEntrada.safeParse({ ...obligatorios, descripcion: "Integral" }).success).toBe(
+      true,
+    );
   });
 
   it("acepta descripción, prioridad y fecha límite opcionales", () => {
@@ -95,24 +115,28 @@ describe("crear_tarea: entrada", () => {
     ["solo con espacios", "   "],
     ["de más de 120 caracteres", "a".repeat(121)],
   ])("rechaza un título %s", (_caso, titulo) => {
-    expect(crearTareaEntrada.safeParse({ titulo }).success).toBe(false);
+    expect(crearTareaEntrada.safeParse({ ...obligatorios, titulo }).success).toBe(false);
   });
 
   it("acepta un título de exactamente 120 caracteres", () => {
-    expect(crearTareaEntrada.safeParse({ titulo: "a".repeat(120) }).success).toBe(true);
+    expect(crearTareaEntrada.safeParse({ ...obligatorios, titulo: "a".repeat(120) }).success).toBe(
+      true,
+    );
   });
 
   it("rechaza una descripción de más de 1000 caracteres", () => {
-    const larga = { titulo: "x", descripcion: "a".repeat(1001) };
+    const larga = { ...obligatorios, descripcion: "a".repeat(1001) };
 
     expect(crearTareaEntrada.safeParse(larga).success).toBe(false);
   });
 
   it("rechaza una prioridad fuera de la lista o una fecha que no es AAAA-MM-DD", () => {
-    expect(crearTareaEntrada.safeParse({ titulo: "x", prioridad: "urgente" }).success).toBe(false);
-    expect(crearTareaEntrada.safeParse({ titulo: "x", fecha_limite: "01/12/2026" }).success).toBe(
+    expect(crearTareaEntrada.safeParse({ ...obligatorios, prioridad: "urgente" }).success).toBe(
       false,
     );
+    expect(
+      crearTareaEntrada.safeParse({ ...obligatorios, fecha_limite: "01/12/2026" }).success,
+    ).toBe(false);
   });
 
   it.each(["id", "estado", "creada_en", "actualizada_en", "propietario", "usuario_id"])(
