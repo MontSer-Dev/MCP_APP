@@ -378,6 +378,41 @@ describe("botón para pedir el informe mensual", () => {
     expect(document.body.textContent).not.toContain("detalle interno");
   });
 
+  const AVISO_INTRO = "He escrito la petición en el chat. Si no se ha enviado sola, pulsa Intro.";
+
+  it("no muestra el aviso de Intro antes de pulsar el botón", () => {
+    render(<MiEquipoView />);
+
+    expect(screen.queryByText(AVISO_INTRO)).toBeNull();
+  });
+
+  it("tras pedirlo con éxito, avisa de que hay que pulsar Intro si no se ha enviado sola", async () => {
+    render(<MiEquipoView />);
+
+    fireEvent.click(botonInforme());
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    const aviso = screen.getByText(AVISO_INTRO);
+    expect(aviso.getAttribute("role")).toBe("status");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("si el cliente rechaza el mensaje, no muestra el aviso de Intro", async () => {
+    hooks.pedirAlModelo.mockRejectedValue(new Error("rechazado"));
+    render(<MiEquipoView />);
+
+    fireEvent.click(botonInforme());
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(screen.queryByText(AVISO_INTRO)).toBeNull();
+  });
+
   it("mientras se envía, el botón está desactivado para no pedirlo dos veces", () => {
     hooks.pedirAlModelo.mockReturnValue(new Promise(() => undefined));
     render(<MiEquipoView />);
