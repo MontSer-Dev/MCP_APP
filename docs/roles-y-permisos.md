@@ -202,7 +202,7 @@ Notas, con la evidencia (todas pruebas automáticas):
 
 - Lo decide **solo** `authorize` (acción `resumen_tareas`); el servicio (`src/domain/task-summary.ts`) no comprueba roles por su cuenta. Pruebas: `test/security/permission-matrix.test.ts`, `test/domain/task-summary.test.ts` y `test/mcp/task-summary.test.ts`.
 - El recuento lo hace una consulta de solo lectura que no devuelve propietarios ni títulos (`summarizeActive`, en memoria y en PostgreSQL con la misma batería de contrato).
-- Cada fila de cliente con identificador tiene un botón «Ver horas» que **escribe** en el chat una petición de horas; el modelo la atiende con `consultar_horas`, que aplica su propia política (Dirección, solo resúmenes). Amenaza: AM-57 en `docs/amenazas.md`.
+- Al pulsar el nombre de un cliente, el widget enseña **dentro de él** las horas del mes (`consultar_horas`) y los presupuestos del cliente (`listar_presupuestos`), y al pulsar un presupuesto, sus horas. Son dos lecturas ya existentes y visibles para la App; cada una aplica su propia política (Dirección, solo resúmenes sin técnicos). El widget no escribe nada en el chat. Amenaza: AM-57 en `docs/amenazas.md`.
 
 ## Qué pasa al quitar un rol
 
