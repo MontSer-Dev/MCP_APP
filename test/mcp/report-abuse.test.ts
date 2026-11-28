@@ -49,21 +49,43 @@ describe("entrada estricta", () => {
 
 describe("autorización vigente en cada llamada (equivalente de la prueba 7, opción A)", () => {
   it("otra identidad solo obtiene lo suyo: no se reutiliza nada de la llamada anterior", async () => {
+    // Los técnicos no piden informes (cierre de la Parte 13): las dos identidades son responsables de equipos distintos.
     const m = mundoDeInforme();
     const ana = m.tecnico("TEC-0001");
     const luis = m.tecnico("TEC-0002");
     await m.sesion(await m.tarea(ana.id), en(6, 9, 7), en(6, 9, 10));
     await m.sesion(await m.tarea(luis.id), en(6, 9, 7), en(6, 9, 8));
-    let actual: Quien = ana;
+    const jefeDeAna = m.actor("responsable");
+    const jefeDeLuis = m.actor("responsable");
+    for (const [technicianId, managerId] of [
+      [ana.id, jefeDeAna.id],
+      [luis.id, jefeDeLuis.id],
+    ] as const) {
+      await m.team.assign({
+        id: crypto.randomUUID(),
+        technicianId,
+        managerId,
+        validFrom: "2026-01-01",
+        createdBy: crypto.randomUUID(),
+      });
+    }
+    let actual: Quien = jefeDeAna;
     const { server } = servidorDeInforme(m, () => actual);
 
-    const deAna = await llamarInforme(server, "descargar_informe", { mes: "2026-06" });
-    actual = luis;
-    const deLuis = await llamarInforme(server, "descargar_informe", { mes: "2026-06" });
+    const deAna = await llamarInforme(server, "descargar_informe", {
+      mes: "2026-06",
+      ambito: "equipo",
+    });
+    actual = jefeDeLuis;
+    const deLuis = await llamarInforme(server, "descargar_informe", {
+      mes: "2026-06",
+      ambito: "equipo",
+    });
 
     expect(archivoDe(deAna).equals(archivoDe(deLuis))).toBe(false);
     const luisPide = await llamarInforme(server, "descargar_informe", {
       mes: "2026-06",
+      ambito: "equipo",
       tecnico: "TEC-0001",
     });
     expect(codigoDe(luisPide)).toBe("no_autorizado");
@@ -120,7 +142,7 @@ describe("autorización vigente en cada llamada (equivalente de la prueba 7, opc
     const m = mundoDeInforme();
     const tec = m.tecnico("TEC-0001");
     await m.sesion(await m.tarea(tec.id), en(6, 9, 7), en(6, 9, 9));
-    const { server } = servidorDeInforme(m, tec);
+    const { server } = servidorDeInforme(m, m.actor("administracion"));
     const primera = await llamarInforme(server, "descargar_informe", { mes: "2026-06" });
     const segunda = await llamarInforme(server, "descargar_informe", { mes: "2026-06" });
     // Cada llamada audita por separado: no hay caché del archivo entre llamadas.

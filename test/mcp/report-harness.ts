@@ -70,7 +70,7 @@ export function mundoDeInforme() {
     }),
     now: () => AHORA,
   });
-  const reportService = createReportService({ hoursService, catalog, displayNames });
+  const reportService = createReportService({ authorize, hoursService, catalog, displayNames });
 
   const evento: ChangeEvent = {
     occurredAt: AHORA,

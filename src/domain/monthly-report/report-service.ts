@@ -1,6 +1,8 @@
 // Servicio del informe mensual (Parte 13; S2, S3, S6). No importa nada de mcp-use, de PostgreSQL, de Zod ni de
-// src/security/. TODO permiso lo decide la función de autorización a través del servicio de horas (la misma
-// política y el mismo reparto que `consultar_horas`): aquí no se comprueba ningún rol. Los totales salen de las
+// src/security/. El alcance (propio, equipo, todos, resumen) lo decide la función de autorización a través del servicio
+// de horas (la misma política y el mismo reparto que `consultar_horas`). Además, antes de nada se pregunta a la función
+// de autorización con la acción «informe»: los técnicos no pueden pedir el informe (decisión de la persona responsable,
+// cierre de la Parte 13, que sustituye a «pedir su informe» del plan V5). Aquí no se comprueba ningún rol por su cuenta. Los totales salen de las
 // mismas filas por sesión, así que coinciden con los de `consultar_horas` para el mismo alcance.
 //
 // Limitaciones conocidas:
@@ -10,6 +12,7 @@
 //   si después se renombran, un informe de un mes cerrado cambia el TEXTO (no las horas).
 // - El historial de equipos no se reescribe, así que lo que ve un responsable de un mes cerrado no cambia.
 import type { CatalogRepository } from "../catalog/catalog-repository.ts";
+import type { Authorize } from "../authorization.ts";
 import { DomainError } from "../errors.ts";
 import type { HoursActor, SessionHoursEntry } from "../hours/hours-types.ts";
 import type { HoursService } from "../hours/hours-service.ts";
@@ -33,6 +36,8 @@ import {
 import type { DisplayNameDirectory } from "./report-ports.ts";
 
 export interface ReportServiceDeps {
+  // La función de autorización (la misma de todo el servidor): decide si el rol puede pedir el informe.
+  readonly authorize: Authorize;
   // Solo se usa `sessionRows`: la política y el reparto son los del servicio de horas.
   readonly hoursService: Pick<HoursService, "sessionRows">;
   readonly catalog: Pick<CatalogRepository, "find" | "findBudget">;
@@ -119,6 +124,11 @@ export function createReportService(deps: ReportServiceDeps) {
 
   return {
     async buildMonthlyReport(actor: HoursActor, request: ReportRequest): Promise<ReportModel> {
+      // «propio» es la relación más baja: solo se deniega a quien no puede pedir ningún informe (el técnico). El alcance
+      // real (equipo, global, resumen) lo sigue decidiendo el servicio de horas.
+      if (!deps.authorize({ role: actor.role, action: "informe", relation: "propio" }).allowed) {
+        throw new DomainError("no_autorizado", "No tienes permiso para esta operación.");
+      }
       const { to, yearFrom, year } = monthRange(request.month);
       const result = await deps.hoursService.sessionRows(actor, {
         from: yearFrom,

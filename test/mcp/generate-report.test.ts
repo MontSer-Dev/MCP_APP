@@ -28,14 +28,14 @@ describe("generar_informe: lo que recibe el modelo", () => {
       en(6, 9, 7),
       en(6, 9, 9),
     );
-    const { server } = servidorDeInforme(m, tec);
+    const { server } = servidorDeInforme(m, m.actor("administracion"));
 
     const r = await llamarInforme(server, "generar_informe", { mes: "2026-06" });
 
     expect(r.isError).not.toBe(true);
     expect(salida(r)).toEqual({
       mes: "2026-06",
-      ambito: "propio",
+      ambito: "global",
       detalle: true,
       sesiones: 1,
       total_horas_imputadas: 2,
@@ -95,7 +95,7 @@ describe("generar_informe: lo que recibe el modelo", () => {
       en(6, 9, 9, 20),
     );
     await m.sesion(await m.tarea(tec.id, { clientId: cliente }), en(6, 10, 7), en(6, 10, 8, 40));
-    const { server } = servidorDeInforme(m, tec);
+    const { server } = servidorDeInforme(m, m.actor("administracion"));
 
     const generada = salida(await llamarInforme(server, "generar_informe", { mes: "2026-06" }));
     const hojas = await hojasDe(
@@ -116,7 +116,7 @@ describe("generar_informe: lo que recibe el modelo", () => {
     // Dos sesiones simultáneas de 2 h: 4 h reales, 2 h imputadas (el tiempo se reparte).
     await m.sesion(await m.tarea(tec.id), en(6, 9, 7), en(6, 9, 9));
     await m.sesion(await m.tarea(tec.id), en(6, 9, 7), en(6, 9, 9));
-    const { server } = servidorDeInforme(m, tec);
+    const { server } = servidorDeInforme(m, m.actor("administracion"));
 
     const r = salida(await llamarInforme(server, "generar_informe", { mes: "2026-06" }));
 
@@ -154,15 +154,17 @@ describe("generar_informe: alcance por rol a través de la herramienta (prueba 4
     expect(ajeno.content).toEqual(inventado.content);
   });
 
-  it("un técnico solo cuenta lo suyo aunque otros tengan horas ese mes", async () => {
+  it("un técnico no obtiene ni lo suyo aunque tenga horas ese mes (los técnicos no piden el informe)", async () => {
     const m = mundoDeInforme();
     const tec = m.tecnico("TEC-0001");
     const otro = m.tecnico("TEC-0002");
     await m.sesion(await m.tarea(tec.id), en(6, 9, 7), en(6, 9, 8));
     await m.sesion(await m.tarea(otro.id), en(6, 9, 7), en(6, 9, 10));
     const { server } = servidorDeInforme(m, tec);
-    const r = salida(await llamarInforme(server, "generar_informe", { mes: "2026-06" }));
-    expect(r.total_horas_imputadas).toBe(1);
+    const r = await llamarInforme(server, "generar_informe", { mes: "2026-06" });
+    expect(r.isError).toBe(true);
+    expect(codigoDe(r)).toBe("no_autorizado");
+    expect(JSON.stringify(r)).not.toContain("total_horas");
   });
 
   it("un responsable con ámbito equipo solo cuenta a su equipo desde la fecha a su cargo", async () => {
@@ -322,14 +324,15 @@ describe("generar_informe: auditoría de cada generación (prueba 8)", () => {
       en(6, 9, 7),
       en(6, 9, 9),
     );
-    const { server } = servidorDeInforme(m, tec);
+    const admin = m.actor("administracion");
+    const { server } = servidorDeInforme(m, admin);
 
     await llamarInforme(server, "generar_informe", { mes: "2026-06" });
 
     const entradas = m.auditChanges.events().filter((e) => e.resourceType === "consulta");
     expect(entradas).toHaveLength(1);
     expect(entradas[0]).toMatchObject({
-      actor: tec.id,
+      actor: admin.id,
       action: "consultar_detalle",
       resourceType: "consulta",
       resource: "informe:2026-06",
@@ -338,7 +341,7 @@ describe("generar_informe: auditoría de cada generación (prueba 8)", () => {
       after: {
         operacion: "generar",
         mes: "2026-06",
-        ambito: "propio",
+        ambito: "global",
         detalle: true,
         filtro_tecnico: null,
         filtro_cliente: null,
@@ -359,7 +362,7 @@ describe("generar_informe: auditoría de cada generación (prueba 8)", () => {
     await m.sesion(await m.tarea(tec.id), en(6, 9, 7), en(6, 9, 9));
     const fallida = { record: () => Promise.reject(new Error("fallo con detalle interno")) };
     const registros: Record<string, unknown>[] = [];
-    const { server } = servidorDeInforme(m, tec, {
+    const { server } = servidorDeInforme(m, m.actor("administracion"), {
       auditChanges: fallida,
       internalLog: (entrada) => registros.push(entrada),
     });
@@ -379,4 +382,40 @@ describe("generar_informe: auditoría de cada generación (prueba 8)", () => {
     await llamarInforme(server, "generar_informe", { mes: "2026-06", ambito: "equipo" });
     expect(m.auditChanges.events().filter((e) => e.resourceType === "consulta")).toEqual([]);
   });
+});
+
+// Decisión de la persona responsable (cierre de la Parte 13, sustituye a «pedir su informe» del técnico del plan V5):
+// los técnicos no pueden pedir el informe en absoluto, ni generarlo ni descargarlo. Lo decide la función de
+// autorización (acción «informe») desde el servicio de informes, no la interfaz.
+describe("el técnico no puede pedir el informe", () => {
+  it.each([
+    ["generar_informe", { mes: "2026-06" }],
+    ["generar_informe", { mes: "2026-06", ambito: "propio" }],
+    ["descargar_informe", { mes: "2026-06" }],
+  ] as const)("%s %j responde no autorizado y no deja rastro", async (herramienta, args) => {
+    const m = mundoDeInforme();
+    const tec = m.tecnico("TEC-0001");
+    await m.sesion(await m.tarea(tec.id), en(6, 9, 7), en(6, 9, 9));
+    const { server, audit } = servidorDeInforme(m, tec);
+
+    const r = await llamarInforme(server, herramienta, args);
+
+    expect(r.isError).toBe(true);
+    expect(codigoDe(r)).toBe("no_autorizado");
+    expect(JSON.stringify(r)).not.toContain("archivo_base64");
+    expect(m.auditChanges.events().filter((e) => e.resourceType === "consulta")).toEqual([]);
+    expect(audit.events()).toEqual([]);
+  });
+
+  it.each(["responsable", "administracion", "direccion"] as const)(
+    "control positivo: %s sí puede generar su informe",
+    async (rol) => {
+      const m = mundoDeInforme();
+      const { server } = servidorDeInforme(m, m.actor(rol));
+
+      const r = await llamarInforme(server, "generar_informe", { mes: "2026-06" });
+
+      expect(r.isError).not.toBe(true);
+    },
+  );
 });

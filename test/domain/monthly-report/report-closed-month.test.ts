@@ -24,6 +24,12 @@ import { InMemorySessionRepository } from "../../../src/persistence/in-memory-se
 import { InMemoryTaskRepository } from "../../../src/persistence/in-memory-task-repository.ts";
 import { InMemoryTeamRepository } from "../../../src/persistence/in-memory-team-repository.ts";
 import { authorize } from "../../../src/security/authorization.ts";
+import type { Authorize } from "../../../src/domain/authorization.ts";
+
+// Estas pruebas son del CONTENIDO del informe (reparto, totales, nombres), no de quién puede pedirlo: la puerta de la
+// acción «informe» (los técnicos no pueden pedir el informe) se prueba con la función de autorización real en
+// report-authorization.test.ts y en test/mcp/generate-report.test.ts. Aquí se deja pasar a cualquier rol.
+const PERMITIR_INFORME: Authorize = () => ({ allowed: true, scope: "sin_propietario" });
 
 // Viernes 2026-07-03, 09:00 UTC. Junio de 2026: Madrid en UTC+2.
 const NOW = new Date(Date.UTC(2026, 6, 3, 9, 0));
@@ -49,7 +55,12 @@ function mundoDeInforme() {
     detailAccess: createDetailAccess({ authorizer: authorize, auditLog: audit, now: () => NOW }),
     now: () => NOW,
   });
-  const reports = createReportService({ hoursService, catalog, displayNames });
+  const reports = createReportService({
+    authorize: PERMITIR_INFORME,
+    hoursService,
+    catalog,
+    displayNames,
+  });
 
   const evento: ChangeEvent = {
     occurredAt: NOW,

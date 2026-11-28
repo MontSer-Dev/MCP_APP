@@ -12,7 +12,15 @@
   --me-foco: var(--color-ring-primary, #2c5cc5);
   --me-peligro: var(--color-text-danger, #b3261e);
   --me-aviso: var(--color-text-warning, #9a5b00);
-  --me-barra: var(--color-ring-primary, #2c5cc5);
+  --me-fondo: var(--color-background-primary, #ffffff);
+  --me-barra: #93c5fd;
+  /* Contorno de la barra: azul oscuro, para que la barra clara se distinga del fondo (contraste de al menos 3). */
+  --me-barra-borde: #1d4ed8;
+  /* Botones de semana: azul y verde con texto blanco (contraste de al menos 4,5, probado). */
+  --me-azul: #1d4ed8;
+  --me-sobre-azul: #ffffff;
+  --me-verde: #2e7d32;
+  --me-sobre-verde: #ffffff;
 }
 
 [data-theme="dark"] {
@@ -24,7 +32,14 @@
   --me-foco: var(--color-ring-primary, #8fb0ff);
   --me-peligro: var(--color-text-danger, #ff8a80);
   --me-aviso: var(--color-text-warning, #f2b84b);
-  --me-barra: var(--color-ring-primary, #8fb0ff);
+  --me-fondo: var(--color-background-primary, #1f1f1e);
+  --me-barra: #60a5fa;
+  --me-barra-borde: #bfdbfe;
+  --me-azul: #1d4ed8;
+  --me-sobre-azul: #ffffff;
+  /* En el tema oscuro el verde es más claro y lleva texto oscuro: un verde claro con texto blanco no llega a 4,5. */
+  --me-verde: #81c784;
+  --me-sobre-verde: #0b1f0c;
 }
 
 .me {
@@ -63,6 +78,20 @@
   border-radius: var(--border-radius-sm, 6px);
   padding: 4px 12px;
   cursor: pointer;
+}
+
+.me-boton-anterior {
+  font-weight: var(--font-weight-semibold, 600);
+  color: var(--me-sobre-azul);
+  background: var(--me-azul);
+  border-color: var(--me-azul);
+}
+
+.me-boton-siguiente {
+  font-weight: var(--font-weight-semibold, 600);
+  color: var(--me-sobre-verde);
+  background: var(--me-verde);
+  border-color: var(--me-verde);
 }
 
 .me-boton:focus-visible {
@@ -107,8 +136,11 @@
 /* La barra acompaña a la cifra, no la sustituye. */
 .me-barra {
   flex: 1 1 8ch;
-  height: 8px;
-  border-radius: 4px;
+  box-sizing: border-box;
+  height: 10px;
+  overflow: hidden;
+  border: 1px solid var(--me-barra-borde);
+  border-radius: 5px;
   background: var(--me-fondo-control);
 }
 

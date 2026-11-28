@@ -35,7 +35,7 @@ describe("descargar_informe: solo App y archivo solo en _meta", () => {
     const m = mundoDeInforme();
     const tec = m.tecnico("TEC-0001");
     await m.sesion(await m.tarea(tec.id), en(6, 9, 7), en(6, 9, 9));
-    const { server } = servidorDeInforme(m, tec);
+    const { server } = servidorDeInforme(m, m.actor("administracion"));
 
     const r = await llamarInforme(server, "descargar_informe", { mes: "2026-06" });
 
@@ -66,7 +66,7 @@ describe("descargar_informe: hojas, columnas y contenido (pruebas 1, 3 y 9)", ()
       en(6, 9, 9),
     );
     await m.sesion(await m.tarea(tec.id, { clientId: cliente }), en(6, 10, 7), en(6, 10, 8));
-    const { server } = servidorDeInforme(m, tec);
+    const { server } = servidorDeInforme(m, m.actor("administracion"));
 
     const hojas = await hojasDe(
       archivoDe(await llamarInforme(server, "descargar_informe", { mes: "2026-06" })),
@@ -101,7 +101,7 @@ describe("descargar_informe: hojas, columnas y contenido (pruebas 1, 3 y 9)", ()
     const tec = m.tecnico("TEC-0001");
     await m.sesion(await m.tarea(tec.id), en(6, 9, 7), en(6, 9, 9));
     await m.sesion(await m.tarea(tec.id), en(6, 9, 7), en(6, 9, 9));
-    const { server } = servidorDeInforme(m, tec);
+    const { server } = servidorDeInforme(m, m.actor("administracion"));
 
     const hojas = await hojasDe(
       archivoDe(await llamarInforme(server, "descargar_informe", { mes: "2026-06" })),
@@ -118,7 +118,7 @@ describe("descargar_informe: hojas, columnas y contenido (pruebas 1, 3 y 9)", ()
     const m = mundoDeInforme();
     const tec = m.tecnico("TEC-0001", "Ana P.");
     await m.sesion(await m.tarea(tec.id), en(6, 9, 7), en(6, 9, 9));
-    const { server } = servidorDeInforme(m, tec);
+    const { server } = servidorDeInforme(m, m.actor("administracion"));
 
     const bytes = archivoDe(await llamarInforme(server, "descargar_informe", { mes: "2026-06" }));
 
@@ -169,7 +169,7 @@ describe("descargar_informe: inyección de fórmulas (prueba 5)", () => {
       en(6, 9, 7),
       en(6, 9, 9),
     );
-    const { server } = servidorDeInforme(m, tec);
+    const { server } = servidorDeInforme(m, m.actor("administracion"));
 
     const bytes = archivoDe(await llamarInforme(server, "descargar_informe", { mes: "2026-06" }));
 
@@ -188,8 +188,10 @@ describe("descargar_informe: inyección de fórmulas (prueba 5)", () => {
 describe("descargar_informe: límites", () => {
   it("un modelo con más filas de las que admite el libro se rechaza con un mensaje claro y sin archivo", async () => {
     const m = mundoDeInforme();
-    const tec = m.tecnico("TEC-0001");
-    const base = await m.reportService.buildMonthlyReport(tec, { month: "2026-06" });
+    m.tecnico("TEC-0001");
+    const base = await m.reportService.buildMonthlyReport(m.actor("administracion"), {
+      month: "2026-06",
+    });
     const enorme = {
       ...base,
       record: Array.from({ length: 50_001 }, () => ({
@@ -211,7 +213,7 @@ describe("descargar_informe: límites", () => {
         imputedHours: 1,
       })),
     };
-    const { server } = servidorDeInforme(m, tec, {
+    const { server } = servidorDeInforme(m, m.actor("administracion"), {
       reportService: { buildMonthlyReport: () => Promise.resolve(enorme) },
     });
 
@@ -234,7 +236,8 @@ describe("descargar_informe: auditoría de cada descarga (prueba 8)", () => {
       en(6, 9, 7),
       en(6, 9, 9),
     );
-    const { server } = servidorDeInforme(m, tec);
+    const admin = m.actor("administracion");
+    const { server } = servidorDeInforme(m, admin);
 
     await llamarInforme(server, "generar_informe", { mes: "2026-06" });
     await llamarInforme(server, "descargar_informe", { mes: "2026-06" });
@@ -247,10 +250,10 @@ describe("descargar_informe: auditoría de cada descarga (prueba 8)", () => {
       "descargar",
     ]);
     expect(entradas[1]).toMatchObject({
-      actor: tec.id,
+      actor: admin.id,
       action: "consultar_detalle",
       reason: "Informe mensual: descargar",
-      after: { mes: "2026-06", ambito: "propio", sesiones: 1, horas_imputadas: 2 },
+      after: { mes: "2026-06", ambito: "global", sesiones: 1, horas_imputadas: 2 },
     });
     const crudo = JSON.stringify(entradas);
     for (const prohibido of ["Ana P.", "Título confidencial", "TEC-0001"]) {
@@ -262,7 +265,7 @@ describe("descargar_informe: auditoría de cada descarga (prueba 8)", () => {
     const m = mundoDeInforme();
     const tec = m.tecnico("TEC-0001");
     await m.sesion(await m.tarea(tec.id), en(6, 9, 7), en(6, 9, 9));
-    const { server } = servidorDeInforme(m, tec, {
+    const { server } = servidorDeInforme(m, m.actor("administracion"), {
       auditChanges: { record: () => Promise.reject(new Error("fallo interno")) },
       internalLog: () => undefined,
     });
