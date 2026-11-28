@@ -36,7 +36,10 @@ import type {
 
 export interface HoursServiceDeps {
   readonly authorize: Authorize;
-  readonly sessions: Pick<SessionRepository, "findByOwnerBetween" | "findOpenByOwner">;
+  readonly sessions: Pick<
+    SessionRepository,
+    "findByOwnerBetween" | "findOpenByOwner" | "taskIdsWithSessions"
+  >;
   readonly tasks: Pick<TaskRepository, "findByIds">;
   readonly team: Pick<TeamRepository, "listByManager">;
   readonly directory: TechnicianDirectory;
@@ -229,6 +232,15 @@ export function createHoursService(deps: HoursServiceDeps) {
   }
 
   return {
+    // De esas tareas (siempre del propio solicitante), cuáles se han empezado alguna vez. Mismo ámbito que «mi día».
+    async startedTasks(
+      actor: HoursActor,
+      taskIds: readonly string[],
+    ): Promise<ReadonlySet<string>> {
+      decide(actor, ["propio"]);
+      return deps.sessions.taskIdsWithSessions(actor.id, taskIds);
+    },
+
     // «Mi trabajo»: las sesiones del propio técnico en un día de Madrid.
     async myDay(actor: HoursActor, day: string): Promise<MyDay> {
       parseDay(day, "El día");

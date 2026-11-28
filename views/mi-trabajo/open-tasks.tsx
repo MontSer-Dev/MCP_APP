@@ -1,4 +1,5 @@
-// Tareas abiertas del técnico (D13): búsqueda por título, las recientes primero y un botón Empezar por tarea.
+// Tareas abiertas del técnico (D13): búsqueda por título, las recientes primero y, por tarea, un botón Empezar y
+// un botón Completar. Completar solo se activa si la tarea se ha empezado alguna vez (el servidor lo exige también).
 // El servidor las envía de la más antigua a la más reciente; aquí se invierte el orden. Con dos tareas en
 // marcha (D7) Empezar queda desactivado y se explica por qué. El título es dato no fiable: solo JSX.
 import { useState } from "react";
@@ -8,6 +9,8 @@ import type { MiTrabajoTarea } from "./types.ts";
 export const AVISO_DOS_EN_MARCHA =
   "Ya tienes dos tareas en marcha. Para una antes de empezar otra.";
 
+export const AVISO_SIN_EMPEZAR = "Empieza la tarea antes de completarla.";
+
 export interface OpenTasksProps {
   readonly tareas: readonly MiTrabajoTarea[];
   readonly total: number;
@@ -15,6 +18,7 @@ export interface OpenTasksProps {
   readonly enMarcha: ReadonlySet<string>;
   readonly dosEnMarcha: boolean;
   readonly onEmpezar: (tarea: MiTrabajoTarea) => void;
+  readonly onCompletar: (tarea: MiTrabajoTarea) => void;
   readonly ocupadas: ReadonlySet<string>;
 }
 
@@ -24,6 +28,7 @@ export function OpenTasks({
   enMarcha,
   dosEnMarcha,
   onEmpezar,
+  onCompletar,
   ocupadas,
 }: OpenTasksProps) {
   const [busqueda, setBusqueda] = useState("");
@@ -63,6 +68,18 @@ export function OpenTasks({
                 }}
               >
                 ▶ Empezar
+              </button>
+              <button
+                type="button"
+                className="mt-boton mt-boton-completar"
+                aria-label={`Completar ${tarea.titulo}`}
+                title={tarea.empezada ? undefined : AVISO_SIN_EMPEZAR}
+                disabled={!tarea.empezada || ocupadas.has(tarea.id)}
+                onClick={() => {
+                  onCompletar(tarea);
+                }}
+              >
+                ✔ Completar
               </button>
               <span className="mt-titulo">
                 <bdi>{tarea.titulo}</bdi>

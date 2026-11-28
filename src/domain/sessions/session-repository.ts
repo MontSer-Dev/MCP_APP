@@ -21,6 +21,9 @@ export interface SessionRepository {
   findActiveById(id: string, ownerId: string): Promise<WorkSession | null>;
   // La sesión abierta de esa tarea si es del propietario; si no, null.
   findOpenByTask(taskId: string, ownerId: string): Promise<WorkSession | null>;
+  // De esas tareas, las que el propietario ha empezado alguna vez: tienen al menos una sesión no anulada, abierta o
+  // cerrada (Parte 13, cierre: una tarea sin empezar no se puede completar). Las anuladas no cuentan.
+  taskIdsWithSessions(ownerId: string, taskIds: readonly string[]): Promise<ReadonlySet<string>>;
   // Sesiones abiertas del propietario, de la más antigua a la más reciente.
   findOpenByOwner(ownerId: string): Promise<readonly WorkSession[]>;
   // Sesiones del propietario no anuladas que coinciden en algún instante con [from, to): empiezan antes de

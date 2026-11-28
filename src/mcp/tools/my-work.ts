@@ -75,11 +75,16 @@ export function registerMyWork(server: TaskServer, deps: HoursToolDeps) {
             if (!(error instanceof DomainError && error.code === "no_encontrada")) throw error;
           }
         }
+        const startedTaskIds = await deps.hoursService.startedTasks(
+          actor,
+          page.tasks.map((t) => t.id),
+        );
         const salida = toMyWorkOutput({
           day,
           openTasks: page.tasks,
           openTotal: page.total,
           runningTitles,
+          startedTaskIds,
           now: current,
         });
         return {

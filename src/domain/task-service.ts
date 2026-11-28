@@ -23,6 +23,7 @@ import {
   type TaskLinks,
   type TaskPage,
 } from "./task.ts";
+import { type SessionRepository } from "./sessions/session-repository.ts";
 import { type TaskRepository } from "./task-repository.ts";
 import {
   assertBudgetBelongsToClient,
@@ -49,6 +50,10 @@ export interface TaskServiceDeps {
   // Parte 12 (S5): puerto del catálogo con el que se comprueban cliente, subcliente, presupuesto, proyecto y
   // bloque. Sin él, una tarea con cualquier vínculo se rechaza: nunca se acepta un vínculo sin comprobarlo.
   readonly catalog?: CatalogRepository;
+  // Cierre de la Parte 13: puerto de las sesiones de trabajo, con el que se exige haber empezado la tarea (y no
+  // tenerla en marcha) antes de completarla. Sin él, la regla no se aplica (pruebas del dominio); el servidor real
+  // siempre lo pasa (test/server-composition.test.ts lo comprueba).
+  readonly sessions?: Pick<SessionRepository, "taskIdsWithSessions" | "findOpenByTask">;
   // Reloj y generador de identificadores inyectables, para pruebas deterministas.
   readonly now?: () => Date;
   readonly newId?: () => string;
@@ -103,6 +108,17 @@ export function createTaskService(deps: TaskServiceDeps) {
 
   function deny(): never {
     throw new DomainError("no_autorizado", "No tienes permiso para esta operación.");
+  }
+
+  // Una tarea se completa solo si se ha empezado alguna vez y su cronómetro no está en marcha. Mensajes en español
+  // llanos: el widget los muestra tal cual al usuario.
+  async function assertCanComplete(task: Task): Promise<void> {
+    if (deps.sessions === undefined) return;
+    if ((await deps.sessions.findOpenByTask(task.id, task.ownerId)) !== null) {
+      throw invalid("Para el cronómetro antes de completar la tarea.");
+    }
+    const started = await deps.sessions.taskIdsWithSessions(task.ownerId, [task.id]);
+    if (!started.has(task.id)) throw invalid("Empieza la tarea antes de completarla.");
   }
 
   // Lecturas: la función decide antes de consultar; el ámbito es siempre el propio actor.
@@ -256,9 +272,11 @@ export function createTaskService(deps: TaskServiceDeps) {
 
     async setStatus(actor: TaskActor, id: string, status: Status): Promise<Task> {
       const task = await findOwnedForWrite(actor, "completar", id);
+      const next = validStatus(status);
+      if (next === "completada" && task.status !== "completada") await assertCanComplete(task);
       return saveCorrection(actor, task, {
         ...task,
-        status: validStatus(status),
+        status: next,
         updatedAt: now(),
       });
     },

@@ -325,7 +325,7 @@
   },
   {
     "name": "completar_tarea",
-    "description": "Marca una tarea del usuario como completada o la devuelve a pendiente.",
+    "description": "Marca una tarea del usuario como completada o la devuelve a pendiente. Solo se puede completar una tarea que ya se ha empezado y que no tiene el cronómetro en marcha.",
     "inputSchema": {
       "type": "object",
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1452,9 +1452,12 @@
                     "type": "null"
                   }
                 ]
+              },
+              "empezada": {
+                "type": "boolean"
               }
             },
-            "required": ["id", "titulo", "cliente_id"],
+            "required": ["id", "titulo", "cliente_id", "empezada"],
             "additionalProperties": false
           }
         },

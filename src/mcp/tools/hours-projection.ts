@@ -83,6 +83,8 @@ export interface MyWorkInput {
   readonly openTotal: number;
   // Título de cada tarea en marcha, por id de tarea.
   readonly runningTitles: ReadonlyMap<string, string>;
+  // Ids de las tareas abiertas que ya se han empezado alguna vez.
+  readonly startedTaskIds: ReadonlySet<string>;
   readonly now: Date;
 }
 
@@ -104,7 +106,12 @@ export function toMyWorkOutput(input: MyWorkInput): MiTrabajoSalida {
         revisar: needsReview({ start: inicio, end: null }, now),
       };
     }),
-    tareas: recientes.map((t) => ({ id: t.id, titulo: t.title, cliente_id: t.clientId ?? null })),
+    tareas: recientes.map((t) => ({
+      id: t.id,
+      titulo: t.title,
+      cliente_id: t.clientId ?? null,
+      empezada: input.startedTaskIds.has(t.id),
+    })),
     tareas_total: input.openTotal,
     total_imputado_hoy: day.totalImputedHours,
   });

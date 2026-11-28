@@ -103,6 +103,9 @@ const tareaAbierta = z.strictObject({
   id: z.uuidv4(),
   titulo: z.string(),
   cliente_id: z.uuidv4().nullable(),
+  // Si ya se ha empezado alguna vez (sesión cerrada o en marcha, no anulada): una tarea sin empezar no se puede
+  // completar (cierre de la Parte 13).
+  empezada: z.boolean(),
 });
 
 export const miTrabajoSalida = z.strictObject({

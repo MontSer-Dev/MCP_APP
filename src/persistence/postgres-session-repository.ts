@@ -115,6 +115,19 @@ export class PostgresSessionRepository implements SessionRepository {
     return rows[0] === undefined ? null : toSession(rows[0]);
   }
 
+  async taskIdsWithSessions(
+    ownerId: string,
+    taskIds: readonly string[],
+  ): Promise<ReadonlySet<string>> {
+    if (taskIds.length === 0) return new Set();
+    const { rows } = await this.pool.query<{ task_id: string }>(
+      `SELECT DISTINCT task_id FROM app.work_sessions
+        WHERE owner_id = $1 AND deleted_at IS NULL AND task_id = ANY($2::uuid[])`,
+      [ownerId, taskIds],
+    );
+    return new Set(rows.map((row) => row.task_id));
+  }
+
   async findOpenByOwner(ownerId: string): Promise<readonly WorkSession[]> {
     const { rows } = await this.pool.query<SessionRow>(
       `SELECT id, task_id, owner_id, started_at, ended_at, created_at, updated_at, deleted_at FROM app.work_sessions

@@ -45,6 +45,23 @@ describe("mi_trabajo: lo que necesita el widget en una llamada", () => {
     expect(salida(r).total_imputado_hoy).toBe(3);
   });
 
+  it("dice de cada tarea abierta si ya se ha empezado alguna vez (con sesión cerrada o en marcha)", async () => {
+    const m = mundoDeHoras();
+    await m.tarea(1, TECNICO_ID, { title: "Sin empezar" });
+    const conSesionCerrada = await m.tarea(2, TECNICO_ID, { title: "Con sesión cerrada" });
+    const enMarcha = await m.tarea(3, TECNICO_ID, { title: "En marcha" });
+    await m.sesion(conSesionCerrada, en(11, 7), en(11, 8));
+    await m.sesion(enMarcha, en(11, 10), null);
+
+    const r = await llamar(servidorDeHoras(m, "tecnico"), "mi_trabajo", {});
+
+    expect(Object.fromEntries(salida(r).tareas.map((t) => [t.titulo, t.empezada]))).toEqual({
+      "Sin empezar": false,
+      "Con sesión cerrada": true,
+      "En marcha": true,
+    });
+  });
+
   it("marca para revisión un cronómetro abierto más de 10 horas", async () => {
     const m = mundoDeHoras();
     const a = await m.tarea(1);
