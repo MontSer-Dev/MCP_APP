@@ -15,11 +15,13 @@ const hooks = vi.hoisted(() => ({
   useToolContext: vi.fn(),
   useCallTool: vi.fn(),
   callTool: vi.fn(),
+  pedirAlModelo: vi.fn(),
 }));
 
 vi.mock("mcp-use/react", () => ({
   useToolContext: hooks.useToolContext,
   useCallTool: hooks.useCallTool,
+  useSendFollowUp: () => hooks.pedirAlModelo,
   ThemeProvider: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
 
@@ -59,6 +61,7 @@ function contextoListo(datos: MiEquipoSalida) {
 }
 
 beforeEach(() => {
+  hooks.pedirAlModelo.mockResolvedValue(undefined);
   hooks.callTool.mockResolvedValue({ structuredContent: salida() });
   hooks.useCallTool.mockImplementation(() => ({
     callTool: hooks.callTool,
@@ -280,11 +283,16 @@ describe("cambiar de semana", () => {
 });
 
 describe("solo lectura (D14, prueba 11)", () => {
-  it("los únicos controles son los de cambiar de semana", () => {
+  // Los controles son los de cambiar de semana y, por petición de la persona responsable, «Generar informe mensual»,
+  // que NO llama a ninguna herramienta (solo envía un mensaje al chat). Ninguno es de escritura.
+  it("los únicos controles son los de cambiar de semana y el de pedir el informe mensual", () => {
     const { container } = render(<MiEquipoView />);
 
     const botones = screen.getAllByRole("button").map((boton) => boton.textContent);
-    expect(botones).toEqual(["Semana anterior", "Semana siguiente"]);
+    expect(botones).toEqual(["Semana anterior", "Semana siguiente", "Generar informe mensual"]);
+    expect(botones.join(" ")).not.toMatch(
+      /crear|editar|borrar|eliminar|guardar|completar|empezar|parar/i,
+    );
     expect(container.querySelector("form, input, textarea, select")).toBeNull();
   });
 
@@ -294,5 +302,88 @@ describe("solo lectura (D14, prueba 11)", () => {
     const nombres = hooks.useCallTool.mock.calls.map((llamada) => String(llamada[0]));
     expect(nombres.length).toBeGreaterThan(0);
     expect(new Set(nombres)).toEqual(new Set(["mi_equipo"]));
+  });
+});
+
+// Pedido de la persona responsable: tras el resumen del equipo, un botón para pedir el informe mensual. «Mi equipo»
+// sigue siendo de solo lectura: el botón NO llama a ninguna herramienta, envía un mensaje al chat como si lo
+// escribiera la persona («Genera el informe mensual de noviembre de 2026.») y el modelo abre «Informe mensual».
+describe("botón para pedir el informe mensual", () => {
+  const botonInforme = () =>
+    screen.getByRole<HTMLButtonElement>("button", { name: "Generar informe mensual" });
+
+  it("aparece después del resumen, de los avisos y del recordatorio de solo lectura", () => {
+    render(<MiEquipoView />);
+
+    const boton = botonInforme();
+    const aviso = screen.getByText(/Solo lectura. Si ves un error/);
+    expect(aviso.compareDocumentPosition(boton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      screen.getByRole("list", { name: "Horas por cliente" }).compareDocumentPosition(boton) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("pide al chat el informe del mes de la semana que se ve, con un texto fijo", async () => {
+    render(<MiEquipoView />);
+
+    fireEvent.click(botonInforme());
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(hooks.pedirAlModelo).toHaveBeenCalledExactlyOnceWith({
+      prompt: "Genera el informe mensual de noviembre de 2026.",
+    });
+  });
+
+  it("usa el mes del lunes de la semana mostrada", async () => {
+    contextoListo(salida({ desde: "2026-12-07", hasta: "2026-12-13" }));
+    render(<MiEquipoView />);
+
+    fireEvent.click(botonInforme());
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(hooks.pedirAlModelo).toHaveBeenCalledWith({
+      prompt: "Genera el informe mensual de diciembre de 2026.",
+    });
+  });
+
+  it("no llama a ninguna herramienta: sigue siendo de solo lectura", async () => {
+    render(<MiEquipoView />);
+
+    fireEvent.click(botonInforme());
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(hooks.callTool).not.toHaveBeenCalled();
+  });
+
+  it("si el cliente rechaza el mensaje, dice cómo pedirlo escribiéndolo", async () => {
+    hooks.pedirAlModelo.mockRejectedValue(new Error("detalle interno del host"));
+    render(<MiEquipoView />);
+
+    fireEvent.click(botonInforme());
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(screen.getByRole("alert").textContent).toBe(
+      "No se pudo pedir el informe. Escribe en el chat: «Genera el informe mensual de noviembre de 2026.»",
+    );
+    expect(document.body.textContent).not.toContain("detalle interno");
+  });
+
+  it("mientras se envía, el botón está desactivado para no pedirlo dos veces", () => {
+    hooks.pedirAlModelo.mockReturnValue(new Promise(() => undefined));
+    render(<MiEquipoView />);
+
+    fireEvent.click(botonInforme());
+
+    expect(botonInforme().disabled).toBe(true);
   });
 });

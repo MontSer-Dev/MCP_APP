@@ -10,6 +10,7 @@
 import { ThemeProvider, useCallTool } from "mcp-use/react";
 import { useId, useRef, useState, type ReactNode } from "react";
 import { descargarArchivo } from "./download-file.ts";
+import { guardarEnElNavegador } from "./save-file.ts";
 import { esMesValido, formatoHoras, mesActualMadrid, mesAnterior } from "./months.ts";
 import "./styles.css";
 import { errorMessage } from "./tool-error-message.ts";
@@ -28,6 +29,8 @@ const ERROR_DESCARGAR = "No se pudo descargar el informe. Inténtalo de nuevo.";
 const ERROR_FILTROS =
   "Revisa los filtros: el alias es del tipo TEC-0001 y los identificadores, UUID.";
 const DESCARGA_DENEGADA = "El cliente no permitió la descarga.";
+const DESCARGA_CON_NAVEGADOR =
+  "El cliente no admite la descarga directa; se ha intentado guardar con el navegador. Si no aparece el archivo, díselo a Administración.";
 const DESCARGA_ACEPTADA =
   "El cliente aceptó la descarga. Si no se guardó el archivo, díselo a Administración.";
 const AVISO_DESCARGA =
@@ -247,11 +250,19 @@ export default function InformeMensualView() {
       } catch {
         aceptada = false;
       }
-      setAviso(
-        aceptada
-          ? { tipo: "ok", texto: DESCARGA_ACEPTADA }
-          : { tipo: "error", texto: DESCARGA_DENEGADA },
-      );
+      if (aceptada) {
+        setAviso({ tipo: "ok", texto: DESCARGA_ACEPTADA });
+      } else if (
+        guardarEnElNavegador({
+          nombre: archivo.nombre,
+          tipoMime: archivo.tipoMime,
+          base64: archivo.base64,
+        })
+      ) {
+        setAviso({ tipo: "ok", texto: DESCARGA_CON_NAVEGADOR });
+      } else {
+        setAviso({ tipo: "error", texto: DESCARGA_DENEGADA });
+      }
     } catch (error) {
       setAviso({ tipo: "error", texto: errorMessage(error, ERROR_DESCARGAR) });
     } finally {

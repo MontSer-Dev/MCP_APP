@@ -4,10 +4,10 @@
 // mi_equipo, que es de lectura, y los únicos controles son los de cambiar de semana. Si el responsable ve un
 // error en las horas, se lo indica al técnico. Todo texto se muestra con JSX, que React escapa. Los
 // identificadores de cliente se muestran tal cual: resolver nombres exigiría otra herramienta.
-import { ThemeProvider, useCallTool, useToolContext } from "mcp-use/react";
+import { ThemeProvider, useCallTool, useSendFollowUp, useToolContext } from "mcp-use/react";
 import { useState, type ReactNode } from "react";
 import "./styles.css";
-import { formatoHoras, lunesAnterior, lunesSiguiente } from "./weeks.ts";
+import { formatoHoras, lunesAnterior, lunesSiguiente, mesYAnio } from "./weeks.ts";
 
 function ConTemaDelHost({ children }: { readonly children: ReactNode }) {
   return <ThemeProvider colorScheme>{children}</ThemeProvider>;
@@ -16,7 +16,10 @@ function ConTemaDelHost({ children }: { readonly children: ReactNode }) {
 export default function MiEquipoView() {
   const contexto = useToolContext<"mi_equipo">();
   const semana = useCallTool("mi_equipo");
+  const pedirAlModelo = useSendFollowUp();
   const [errorAlCambiar, setErrorAlCambiar] = useState(false);
+  const [pidiendoInforme, setPidiendoInforme] = useState(false);
+  const [errorAlPedirInforme, setErrorAlPedirInforme] = useState(false);
 
   if (contexto.status === "pending") {
     return (
@@ -42,6 +45,22 @@ export default function MiEquipoView() {
     semana.callTool({ lunes }).catch(() => {
       setErrorAlCambiar(true);
     });
+  };
+
+  // El informe mensual no se pide desde aquí (este widget es de solo lectura y no llama a ninguna otra herramienta):
+  // se envía al chat, como si lo escribiera la persona, un mensaje con un texto fijo (solo el mes y el año de la
+  // semana mostrada) y el modelo abre «Informe mensual». El cliente puede rechazarlo; entonces se dice cómo pedirlo.
+  const frase = `Genera el informe mensual de ${mesYAnio(datos.desde)}.`;
+  const pedirInforme = () => {
+    setErrorAlPedirInforme(false);
+    setPidiendoInforme(true);
+    pedirAlModelo({ prompt: frase })
+      .catch(() => {
+        setErrorAlPedirInforme(true);
+      })
+      .finally(() => {
+        setPidiendoInforme(false);
+      });
   };
 
   return (
@@ -130,6 +149,21 @@ export default function MiEquipoView() {
           Solo lectura. Si ves un error en las horas, díselo al técnico: él es quien puede
           corregirlas.
         </p>
+        <p>
+          <button
+            type="button"
+            className="me-boton me-boton-informe"
+            disabled={pidiendoInforme}
+            onClick={pedirInforme}
+          >
+            Generar informe mensual
+          </button>
+        </p>
+        {errorAlPedirInforme ? (
+          <p role="alert" className="me-aviso">
+            No se pudo pedir el informe. Escribe en el chat: «{frase}»
+          </p>
+        ) : null}
         {errorAlCambiar ? (
           <p role="alert" className="me-aviso">
             No se pudo cambiar de semana. Inténtalo de nuevo.

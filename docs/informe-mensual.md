@@ -258,3 +258,11 @@ Ninguna de estas cosas se ha ejecutado de verdad:
 ## Catálogo de herramientas (MCP-004)
 
 Las dos herramientas nuevas cambian la lista de herramientas, y CLAUDE.md exige revisión humana de los cambios en esquemas de herramientas. **Catálogo propuesto en `src/security/tool-catalog.new.json`, pendiente de aprobación.** Hasta que el responsable lo apruebe, no se da por actualizado.
+
+## Descarga en Claude Desktop (2026-11-27)
+
+**Comprobado a mano:** al pulsar «Descargar Excel», Claude Desktop **rechaza la petición `ui/download-file` sin mostrar ningún cuadro de diálogo** (el widget recibe «denegado»). Por eso la opción A elegida para H8 no basta en ese cliente.
+
+**Qué hace ahora el widget** (`views/informe-mensual/save-file.ts`): si el host rechaza o falla la petición, prueba a guardar el archivo con el propio navegador, con un enlace con el atributo `download` sobre un Blob temporal (la dirección se libera al cabo de un segundo y el archivo no se guarda en ningún otro sitio). **No puede saber si el navegador lo guardó**: el aviso lo dice así («se ha intentado guardar con el navegador. Si no aparece el archivo, díselo a Administración»). Si ni eso es posible, sale «El cliente no permitió la descarga.».
+
+**SIN COMPROBAR** en Claude Desktop si este recurso guarda el archivo (depende de los permisos del iframe del host). Si no funciona, la alternativa sería un enlace de descarga de un solo uso y corta caducidad servido por el propio servidor, que es una superficie nueva (otra ruta fuera del protocolo MCP) y pide su propio análisis de amenazas y tu aprobación.
