@@ -192,6 +192,18 @@ Notas, con la evidencia (todas pruebas automáticas):
 - **«Solo App» (`descargar_informe`) es una promesa del host, no un control.**
 - **No comprobado:** con tokens reales de un Keycloak, ni con los widgets en un cliente real.
 
+## Resumen de tareas (cierre de la Parte 13)
+
+`resumen_tareas` abre el widget «Resumen de tareas», de solo lectura: cuántas tareas hay pendientes y completadas, cuántas pendientes vencidas (fecha límite anterior a hoy, hora de Madrid) y el recuento por cliente, con las tareas sin cliente en su propia fila. **No lleva técnicos** (decisión D2): ni alias, ni `tecnico_id`, ni títulos.
+
+| Acción | Técnico | Responsable | Administración | Dirección | Rol nulo |
+| ------ | ------- | ----------- | -------------- | --------- | -------- |
+| `resumen_tareas` | Deniega | Deniega | Sí, ámbito `resumen` | Sí, ámbito `resumen` | Deniega |
+
+- Lo decide **solo** `authorize` (acción `resumen_tareas`); el servicio (`src/domain/task-summary.ts`) no comprueba roles por su cuenta. Pruebas: `test/security/permission-matrix.test.ts`, `test/domain/task-summary.test.ts` y `test/mcp/task-summary.test.ts`.
+- El recuento lo hace una consulta de solo lectura que no devuelve propietarios ni títulos (`summarizeActive`, en memoria y en PostgreSQL con la misma batería de contrato).
+- Al pulsar el nombre de un cliente, el widget enseña **dentro de él** las horas del mes (`consultar_horas`) y los presupuestos del cliente (`listar_presupuestos`), y al pulsar un presupuesto, sus horas. Son dos lecturas ya existentes y visibles para la App; cada una aplica su propia política (Dirección, solo resúmenes sin técnicos). El widget no escribe nada en el chat. Amenaza: AM-57 en `docs/amenazas.md`.
+
 ## Qué pasa al quitar un rol
 
 El rol viaja en el token de acceso, y el servidor no consulta a Keycloak en cada petición. Por eso:
