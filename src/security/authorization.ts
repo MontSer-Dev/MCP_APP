@@ -74,6 +74,10 @@ function scopeFor(role: Role, action: Action, relation: Relation): Scope | null 
       // Decisión de la persona responsable (cierre de la Parte 13, sustituye a «pedir su informe» del técnico del
       // plan V5): los técnicos no pueden pedir el informe en absoluto. Su ámbito sigue siendo el de las demás lecturas.
       return role === "tecnico" ? null : readScope(role, relation);
+    case "resumen_tareas":
+      // Recuento de tareas por estado y por cliente, sin técnicos (D2): solo Dirección y Administración, y siempre
+      // como resumen, aunque Administración pueda ver más en otras acciones.
+      return role === "direccion" || role === "administracion" ? "resumen" : null;
     case "ver_detalle":
       return role === "direccion" ? "detalle_con_motivo" : null;
     case "catalogo":
