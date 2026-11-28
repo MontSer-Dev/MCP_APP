@@ -45,27 +45,37 @@ function regla(selector: string): string {
 
 const TEMAS = ["claro", "oscuro"] as const;
 
-describe("Resumen de tareas: botón «Ver horas»", () => {
-  it("lleva la clase azul y usa variables", () => {
-    expect(VISTA).toMatch(/className="rt-boton rt-boton-horas"/);
-    expect(regla(".rt-boton-horas")).toContain("background: var(--rt-azul)");
-    expect(regla(".rt-boton-horas")).toContain("color: var(--rt-sobre-azul)");
+describe("Resumen de tareas: botones-enlace", () => {
+  it("el nombre del cliente y el número del presupuesto son botones con la clase de enlace", () => {
+    expect(VISTA).toMatch(/className="rt-enlace"/);
+    expect(regla(".rt-enlace")).toContain("color: var(--rt-enlace)");
+    expect(regla(".rt-enlace")).toContain("background: none");
   });
 
-  it("es azul #1d4ed8 con texto blanco en los dos temas", () => {
+  it("el enlace es azul y se lee (4,5) sobre el fondo del widget y de la tarjeta en los dos temas", () => {
     for (const tema of TEMAS) {
-      expect(respaldo("--rt-azul", tema).toLowerCase()).toBe("#1d4ed8");
-      expect(respaldo("--rt-sobre-azul", tema).toLowerCase()).toBe("#ffffff");
+      for (const fondo of ["--rt-fondo", "--rt-fondo-tarjeta"]) {
+        expect(
+          contraste(respaldo("--rt-enlace", tema), respaldo(fondo, tema)),
+          `${fondo} ${tema}`,
+        ).toBeGreaterThanOrEqual(4.5);
+      }
     }
   });
 
-  it("tiene contraste suficiente (4,5) con su texto en los dos temas", () => {
-    for (const tema of TEMAS) {
-      expect(
-        contraste(respaldo("--rt-sobre-azul", tema), respaldo("--rt-azul", tema)),
-        tema,
-      ).toBeGreaterThanOrEqual(4.5);
-    }
+  it("el panel de detalle usa el fondo y el borde de las tarjetas", () => {
+    expect(VISTA).toContain('aria-label="Detalle del cliente"');
+    expect(regla(".rt-panel")).toContain("background: var(--rt-fondo-tarjeta)");
+    expect(regla(".rt-panel")).toContain("border: 1px solid var(--rt-borde)");
+  });
+});
+
+describe("Resumen de tareas: solo lectura", () => {
+  it("ya no hay botón «Ver horas» ni se escribe en el chat; solo useCallTool de lectura", () => {
+    expect(VISTA).not.toContain("Ver horas");
+    expect(VISTA).not.toContain("useSendFollowUp");
+    expect(VISTA).toContain('useCallTool("consultar_horas")');
+    expect(VISTA).toContain('useCallTool("listar_presupuestos")');
   });
 });
 
@@ -114,12 +124,5 @@ describe("Resumen de tareas: tarjetas", () => {
       expect(regla(selector)).toMatch(/var\(--rt-acento-/);
       expect(regla(selector)).not.toMatch(/#[0-9a-f]{3,8}\b/i);
     }
-  });
-});
-
-describe("Resumen de tareas: solo lectura", () => {
-  it("la vista no usa useCallTool: no llama a ninguna herramienta", () => {
-    expect(VISTA).not.toContain("useCallTool");
-    expect(VISTA).toContain("useSendFollowUp");
   });
 });

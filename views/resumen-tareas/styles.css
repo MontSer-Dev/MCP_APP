@@ -11,9 +11,9 @@
   --rt-borde-campo: var(--color-border-primary, #85837b);
   --rt-foco: var(--color-ring-primary, #2c5cc5);
   --rt-aviso: var(--color-text-warning, #9a5b00);
-  /* Botón «Ver horas»: azul con texto blanco. */
-  --rt-azul: #1d4ed8;
-  --rt-sobre-azul: #ffffff;
+  --rt-fondo: var(--color-background-primary, #ffffff);
+  /* Botones-enlace (cliente y presupuesto): azul legible sobre el fondo del widget. */
+  --rt-enlace: var(--color-text-info, #1d4ed8);
   /* Acentos de las tarjetas de totales. */
   --rt-acento-azul: #1d4ed8;
   --rt-acento-verde: #2e7d32;
@@ -28,8 +28,8 @@
   --rt-borde-campo: var(--color-border-primary, #77756e);
   --rt-foco: var(--color-ring-primary, #8fb0ff);
   --rt-aviso: var(--color-text-warning, #f2b84b);
-  --rt-azul: #1d4ed8;
-  --rt-sobre-azul: #ffffff;
+  --rt-fondo: var(--color-background-primary, #1f1f1e);
+  --rt-enlace: var(--color-text-info, #8fb0ff);
   --rt-acento-azul: #8fb0ff;
   --rt-acento-verde: #81c784;
   --rt-acento-ambar: #f2b84b;
@@ -112,32 +112,65 @@
   font-weight: var(--font-weight-semibold, 600);
 }
 
-.rt-boton {
+.rt-enlace {
   font: inherit;
-  color: var(--rt-texto);
-  background: var(--rt-fondo-tarjeta);
-  border: 1px solid var(--rt-borde-campo);
-  border-radius: var(--border-radius-sm, 6px);
-  padding: 4px 12px;
-  font-weight: var(--font-weight-semibold, 600);
+  color: var(--rt-enlace);
+  background: none;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  text-decoration: underline;
   cursor: pointer;
-  margin-left: auto;
 }
 
-.rt-boton-horas {
-  background: var(--rt-azul);
-  color: var(--rt-sobre-azul);
-  border-color: var(--rt-azul);
+.rt-enlace[aria-pressed="true"] {
+  font-weight: var(--font-weight-semibold, 600);
+  text-decoration-thickness: 2px;
 }
 
-.rt-boton:focus-visible {
+.rt-enlace:focus-visible {
   outline: 2px solid var(--rt-foco);
   outline-offset: 2px;
 }
 
-.rt-boton:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+.rt-panel {
+  margin: 16px 0 0;
+  padding: 8px 12px;
+  background: var(--rt-fondo-tarjeta);
+  border: 1px solid var(--rt-borde);
+  border-radius: var(--border-radius-md, 8px);
+}
+
+.rt-panel h3,
+.rt-panel h4 {
+  margin: 0 0 8px;
+}
+
+.rt-campo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 8px 0;
+}
+
+.rt-campo input {
+  font: inherit;
+  color: var(--rt-texto);
+  background: var(--rt-fondo);
+  border: 1px solid var(--rt-borde-campo);
+  border-radius: var(--border-radius-sm, 6px);
+  padding: 4px 8px;
+}
+
+.rt-campo input:focus-visible {
+  outline: 2px solid var(--rt-foco);
+  outline-offset: 2px;
+}
+
+.rt-presupuestos {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
 }
 
 .rt-dato,
