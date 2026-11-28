@@ -1,0 +1,152 @@
+/*
+ * Estilos del widget «Resumen de tareas» (cierre de la Parte 13). Mismos criterios que «Informe mensual»: los
+ * colores, la letra y los radios salen de las variables de estilo de MCP Apps que escribe ThemeProvider, con un
+ * respaldo para cada tema. Ningún recurso externo (CSP vacía).
+ */
+:root {
+  --rt-texto: var(--color-text-primary, #1f1f1e);
+  --rt-texto-suave: var(--color-text-secondary, #5e5d59);
+  --rt-borde: var(--color-border-tertiary, #e4e2da);
+  --rt-fondo-tarjeta: var(--color-background-secondary, #f5f4ef);
+  --rt-borde-campo: var(--color-border-primary, #85837b);
+  --rt-foco: var(--color-ring-primary, #2c5cc5);
+  --rt-aviso: var(--color-text-warning, #9a5b00);
+  /* Botón «Ver horas»: azul con texto blanco. */
+  --rt-azul: #1d4ed8;
+  --rt-sobre-azul: #ffffff;
+  /* Acentos de las tarjetas de totales. */
+  --rt-acento-azul: #1d4ed8;
+  --rt-acento-verde: #2e7d32;
+  --rt-acento-ambar: #b45309;
+}
+
+[data-theme="dark"] {
+  --rt-texto: var(--color-text-primary, #f2f1ec);
+  --rt-texto-suave: var(--color-text-secondary, #b5b3ab);
+  --rt-borde: var(--color-border-tertiary, #3d3c38);
+  --rt-fondo-tarjeta: var(--color-background-secondary, #2a2a27);
+  --rt-borde-campo: var(--color-border-primary, #77756e);
+  --rt-foco: var(--color-ring-primary, #8fb0ff);
+  --rt-aviso: var(--color-text-warning, #f2b84b);
+  --rt-azul: #1d4ed8;
+  --rt-sobre-azul: #ffffff;
+  --rt-acento-azul: #8fb0ff;
+  --rt-acento-verde: #81c784;
+  --rt-acento-ambar: #f2b84b;
+}
+
+.rt {
+  color: var(--rt-texto);
+  font-family: var(--font-sans, system-ui, -apple-system, "Segoe UI", sans-serif);
+  font-size: var(--font-text-sm-size, 14px);
+  line-height: 1.4;
+  padding: 8px 4px;
+}
+
+.rt h2,
+.rt h3 {
+  margin: 0 0 8px;
+  font-size: var(--font-heading-sm-size, 16px);
+  font-weight: var(--font-weight-semibold, 600);
+}
+
+.rt-lista {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 8px;
+  list-style: none;
+  margin: 8px 0 16px;
+  padding: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.rt-tarjeta {
+  padding: 8px 12px;
+  background: var(--rt-fondo-tarjeta);
+  border: 1px solid var(--rt-borde);
+  border-left: 4px solid var(--rt-borde-campo);
+  border-radius: var(--border-radius-md, 8px);
+  font-weight: var(--font-weight-medium, 500);
+  white-space: nowrap;
+}
+
+.rt-tarjeta-pendientes {
+  border-left-color: var(--rt-acento-azul);
+}
+
+.rt-tarjeta-completadas {
+  border-left-color: var(--rt-acento-verde);
+}
+
+.rt-tarjeta-vencidas {
+  border-left-color: var(--rt-acento-ambar);
+}
+
+.rt-clientes {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+}
+
+.rt-fila {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--rt-borde);
+}
+
+.rt-nombre {
+  font-weight: var(--font-weight-semibold, 600);
+  overflow-wrap: anywhere;
+}
+
+.rt-cuentas {
+  color: var(--rt-texto-suave);
+  font-variant-numeric: tabular-nums;
+}
+
+.rt-sospechoso {
+  color: var(--rt-aviso);
+  font-weight: var(--font-weight-semibold, 600);
+}
+
+.rt-boton {
+  font: inherit;
+  color: var(--rt-texto);
+  background: var(--rt-fondo-tarjeta);
+  border: 1px solid var(--rt-borde-campo);
+  border-radius: var(--border-radius-sm, 6px);
+  padding: 4px 12px;
+  font-weight: var(--font-weight-semibold, 600);
+  cursor: pointer;
+  margin-left: auto;
+}
+
+.rt-boton-horas {
+  background: var(--rt-azul);
+  color: var(--rt-sobre-azul);
+  border-color: var(--rt-azul);
+}
+
+.rt-boton:focus-visible {
+  outline: 2px solid var(--rt-foco);
+  outline-offset: 2px;
+}
+
+.rt-boton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.rt-dato,
+.rt-vacio {
+  margin: 4px 0;
+  color: var(--rt-texto-suave);
+}
+
+.rt-aviso {
+  margin: 4px 0;
+  color: var(--rt-aviso);
+}
