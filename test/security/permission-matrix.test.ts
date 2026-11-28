@@ -52,6 +52,12 @@ const MATRIX: readonly Row[] = [
   row("informe", "responsable", "propio", "equipo", null),
   row("informe", "administracion", "todos", "todos", "todos"),
   row("informe", "direccion", "resumen", "resumen", "resumen"),
+  // Resumen de tareas (cierre de la Parte 13, decisión de la persona responsable): recuento por estado y por
+  // cliente, sin técnicos (D2). Solo Dirección y Administración; la relación no cambia el resultado.
+  sameForAll("resumen_tareas", "tecnico", null),
+  sameForAll("resumen_tareas", "responsable", null),
+  sameForAll("resumen_tareas", "administracion", "resumen"),
+  sameForAll("resumen_tareas", "direccion", "resumen"),
   // Escritura de tareas y horas: solo el técnico sobre lo suyo (D8).
   ...writeRows("crear"),
   ...writeRows("corregir"),
@@ -110,8 +116,8 @@ describe("matriz de permisos (rol x acción x propietario)", () => {
     const actions = new Set(MATRIX.map((r) => r.action));
 
     expect(roles.size).toBe(4);
-    // Las 13 acciones del tipo Action, menos `ver_detalle`, que se prueba aparte (necesita motivo).
-    expect(actions.size).toBe(12);
+    // Las 14 acciones del tipo Action, menos `ver_detalle`, que se prueba aparte (necesita motivo).
+    expect(actions.size).toBe(13);
     expect(MATRIX).toHaveLength(roles.size * actions.size);
   });
 });
@@ -206,6 +212,7 @@ describe("denegar por defecto", () => {
     "ver",
     "ver_detalle",
     "informe",
+    "resumen_tareas",
     "crear",
     "corregir",
     "borrar",

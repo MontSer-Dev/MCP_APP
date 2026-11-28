@@ -21,6 +21,7 @@ export type Action =
   | "ver"
   | "ver_detalle"
   | "informe"
+  | "resumen_tareas"
   | "crear"
   | "corregir"
   | "borrar"

@@ -36,6 +36,8 @@ import { registerListBudgets } from "./src/mcp/tools/list-budgets.js";
 import { registerListTasks } from "./src/mcp/tools/list-tasks.js";
 import { createNameLookup } from "./src/mcp/tools/hours-names.js";
 import { registerMyTeam } from "./src/mcp/tools/my-team.js";
+import { registerTaskSummary } from "./src/mcp/tools/task-summary.js";
+import { createTaskSummaryService } from "./src/domain/task-summary.js";
 import { registerMyWork } from "./src/mcp/tools/my-work.js";
 import { registerQueryHours } from "./src/mcp/tools/query-hours.js";
 import { registerManageBudgets } from "./src/mcp/tools/manage-budgets.js";
@@ -250,6 +252,15 @@ const hoursDeps = { hoursService, taskService, names, currentActor, audit: persi
 export const consultarHoras = registerQueryHours(server, hoursDeps);
 export const miTrabajo = registerMyWork(server, hoursDeps);
 export const miEquipo = registerMyTeam(server, hoursDeps);
+
+// Closing of Part 13 (D2): resumen_tareas (widget "Resumen de tareas", read-only) counts the active tasks by state and
+// by client WITHOUT technicians. Only Direccion and Administracion: the summary service asks authorize with the
+// action resumen_tareas, so no role check lives here.
+export const resumenTareas = registerTaskSummary(server, {
+  summaryService: createTaskSummaryService({ authorize, tasks: persistence.repository }),
+  names,
+  currentActor,
+});
 
 // Part 13 (T6): the monthly Excel report. generar_informe (model and App) returns only the confirmation and the
 // totals; descargar_informe (App-only) hands the .xlsx to the widget inside _meta and never stores it. Both need

@@ -20,6 +20,7 @@ import {
   CONTRACT_OWNERS,
   describeAuditedTaskContract,
   describeTaskRepositoryContract,
+  describeTaskSummaryContract,
 } from "./task-repository-contract.ts";
 import { readAuditBy } from "./audit-changes-contract.ts";
 import { appPool, migratorPool } from "./test-database.ts";
@@ -203,3 +204,45 @@ describe("PostgreSQL: tareas con vínculos del catálogo", () => {
     await expect(repo.insert(tarea({ budgetId: c.presA.id }))).rejects.toThrow();
   });
 });
+
+// Cierre de la Parte 13: el resumen por cliente. Los dos clientes se crean una sola vez (la tarea los referencia por
+// clave foránea) para dejar el mínimo de filas en la base compartida.
+let clientesDelResumen: Promise<readonly [string, string]> | undefined;
+describeTaskSummaryContract(
+  "PostgreSQL",
+  async () => {
+    await migrator.query("DELETE FROM app.tasks WHERE owner_id = ANY($1::uuid[])", [
+      CONTRACT_OWNERS,
+    ]);
+    return new PostgresTaskRepository(app);
+  },
+  () => {
+    clientesDelResumen ??= crearClientesDelResumen();
+    return clientesDelResumen;
+  },
+);
+
+async function crearClientesDelResumen(): Promise<readonly [string, string]> {
+  {
+    const catalogo = new PostgresCatalogRepository(app);
+    const ahora = new Date("2026-12-02T08:30:00.000Z");
+    const marca = randomUUID().slice(0, 8);
+    const ids: string[] = [];
+    for (const letra of ["A", "B"]) {
+      const cliente = newClient(randomUUID(), `Resumen ${letra} ${marca}`, ahora);
+      await catalogo.insertAudited("cliente", cliente, {
+        occurredAt: ahora,
+        actor: CONTRACT_OWNERS[0] ?? "",
+        action: "crear",
+        resourceType: "cliente",
+        resource: cliente.id,
+        before: null,
+        after: null,
+        reason: null,
+        correlation: null,
+      });
+      ids.push(cliente.id);
+    }
+    return [ids[0] ?? "", ids[1] ?? ""] as const;
+  }
+}

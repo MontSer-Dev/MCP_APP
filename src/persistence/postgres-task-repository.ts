@@ -11,7 +11,11 @@ import {
   type TaskFilters,
   type TaskPage,
 } from "../domain/task.ts";
-import { assertPageLimit, type TaskRepository } from "../domain/task-repository.ts";
+import {
+  assertPageLimit,
+  type TaskRepository,
+  type TaskSummaryRow,
+} from "../domain/task-repository.ts";
 import { type ChangeEvent } from "../domain/audit-changes.ts";
 import { type VisibleSet } from "../domain/team.ts";
 import { inTransaction, insertAuditChange } from "./postgres-audit-changes.ts";
@@ -69,6 +73,22 @@ const toTask = (row: TaskRow): Task => ({
 // como parámetros. El conjunto visible son cuatro parámetros consecutivos: sin restricción (boolean),
 // propietarios (uuid[]) y desde/hasta (timestamptz[], null = sin límite). Ventana [desde, hasta) sobre
 // created_at. Por id: $1 = id, $2 a $5 = conjunto visible.
+interface SummaryRow {
+  client_id: string | null;
+  pending: number;
+  completed: number;
+  overdue: number;
+}
+
+// Resumen de tareas activas por cliente (cierre de la Parte 13). El `::int` evita que el recuento llegue como texto.
+const SELECT_SUMMARY = `SELECT client_id,
+  count(*) FILTER (WHERE status = 'pendiente')::int AS pending,
+  count(*) FILTER (WHERE status = 'completada')::int AS completed,
+  count(*) FILTER (WHERE status = 'pendiente' AND due_date IS NOT NULL AND due_date < $1::date)::int AS overdue
+  FROM app.tasks
+  WHERE deleted_at IS NULL
+  GROUP BY client_id`;
+
 const SELECT_VISIBLE_BY_ID = `SELECT id, owner_id, title, description, priority, status, due_date::text AS due_date,
   created_at, updated_at, deleted_at, client_id, subclient_id, budget_id, project_id, block_id
   FROM app.tasks
@@ -281,6 +301,17 @@ export class PostgresTaskRepository implements TaskRepository {
 
   // Parte 10 (S5): el conjunto visible viaja en la consulta como tres arrays paralelos (propietario, desde,
   // hasta) que se abren con unnest; nunca se carga todo para filtrar después.
+  // Texto fijo, sin interpolación (AM-04): `hoy` viaja como parámetro. Solo cuenta; no lee propietarios ni títulos.
+  async summarizeActive(hoy: string): Promise<readonly TaskSummaryRow[]> {
+    const { rows } = await this.#pool.query<SummaryRow>(SELECT_SUMMARY, [hoy]);
+    return rows.map((row) => ({
+      clientId: row.client_id,
+      pending: row.pending,
+      completed: row.completed,
+      overdue: row.overdue,
+    }));
+  }
+
   async findActiveVisibleById(id: string, visible: VisibleSet): Promise<Task | null> {
     const { rows } = await this.#pool.query<TaskRow>(SELECT_VISIBLE_BY_ID, [
       id,

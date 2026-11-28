@@ -63,6 +63,7 @@ async function arrancarEspiado(): Promise<{
     "mi-trabajo": { kind: "inline", js: "", css: "" },
     "mi-equipo": { kind: "inline", js: "", css: "" },
     "informe-mensual": { kind: "inline", js: "", css: "" },
+    "resumen-tareas": { kind: "inline", js: "", css: "" },
   });
   const { InMemoryAuditLog } = await import("../../src/persistence/in-memory-audit-log.ts");
   // Sin mockImplementation, el espía deja pasar la llamada y guarda los eventos recibidos.
