@@ -30,6 +30,7 @@
 | `ux/bocetos-widgets.md` | Bocetos de los widgets (lista de tareas y los de la Etapa 4) con su comportamiento y accesibilidad | Parte 2; base de las Partes 4, 5 y 12 |
 | `ux/formulario-nueva-tarea.md` | El formulario único «Nueva tarea» de «Mis tareas» y «Mi trabajo»: campos obligatorios, botones y por qué hay dos copias vigiladas | Cierre de la Parte 13 |
 | `ux/completar-tareas.md` | La regla «una tarea sin empezar no se completa», el botón Completar de «Mi trabajo» y cómo se comprueba | Cierre de la Parte 13 |
+| `equipos.md` | Cómo asociar técnicos con su responsable (comando de administración, fuera del chat, D15), los alias y qué ve el responsable | Cierre de la Parte 13 |
 | `identidad/arquitectura-alias.md` | Alias de técnicos (TEC-0001) e identidad por emisor y `subject` | Parte 2 y Parte 10 |
 
 Plan V5, Parte 0: «se crean la estructura de carpetas docs/ y las plantillas vacías de los documentos V3 y V4. Su contenido se elabora en la Parte 2 (diseño) y se completa en la Parte 10, antes de usar datos reales: en las Etapas 1 a 3 los datos son ficticios».

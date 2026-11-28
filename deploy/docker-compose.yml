@@ -316,6 +316,45 @@ services:
         condition: service_healthy
     restart: "no"
 
+  # Equipos (cierre de la Parte 13, D15). Canal administrativo local, FUERA del servidor MCP: no hay herramienta ni
+  # widget para asociar técnicos con su responsable. Usa la imagen de la aplicación. A diferencia de `importar`,
+  # recibe DOS roles de base de datos (aplicación e identidad): el segundo traduce el `sub` de Keycloak al
+  # identificador interno. No recibe el de migraciones. Lo lanza scripts/deploy/asignar-equipos.sh, que busca los
+  # `sub` en Keycloak; a mano: `... --profile operaciones run --rm equipos asignar --responsable <sub> --tecnico <sub> --desde AAAA-MM-DD`.
+  equipos:
+    image: mcp-app:produccion
+    # La construye el servicio app; nunca se descarga de un registro.
+    pull_policy: never
+    profiles: [operaciones]
+    user: "65532:65532"
+    entrypoint: ["/nodejs/bin/node", "src/admin/teams-main.ts"]
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: mcp_app
+      APP_DB_USER: ${APP_DB_USER:?falta APP_DB_USER}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?falta APP_DB_PASSWORD}
+      IDENTITY_DB_USER: ${IDENTITY_DB_USER:?falta IDENTITY_DB_USER}
+      IDENTITY_DB_PASSWORD: ${IDENTITY_DB_PASSWORD:?falta IDENTITY_DB_PASSWORD}
+      OAUTH_ISSUER: https://localhost/auth/realms/mcp-app
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    memswap_limit: 256m
+    pids_limit: 64
+    # Es una operación puntual: sin la comprobación de salud del servidor (que heredaría de la imagen).
+    healthcheck:
+      disable: true
+    networks:
+      - interna
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
 networks:
   borde: {}
   interna:

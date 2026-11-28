@@ -19,7 +19,13 @@ const RESOLVE = `
   LIMIT 1`;
 
 export class PostgresIdentityResolver implements IdentityResolver {
-  constructor(private readonly pool: pg.Pool) {}
+  // Sin «parámetro de propiedad»: el comando de equipos lo carga con Node sin compilar
+  // (test/import/strip-only-syntax.test.ts).
+  private readonly pool: pg.Pool;
+
+  constructor(pool: pg.Pool) {
+    this.pool = pool;
+  }
 
   async resolve(identity: CallerIdentity): Promise<string> {
     const { rows } = await this.pool.query<{ tecnico_id: string }>(RESOLVE, [

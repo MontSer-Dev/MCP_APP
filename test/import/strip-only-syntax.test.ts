@@ -2,7 +2,7 @@
 // `src/import/main.ts` y `src/persistence/migrate-cli.ts` con Node a pelo (type stripping, sin compilar), y Node
 // solo BORRA los tipos: rechaza la sintaxis de TypeScript que genera código (parámetros de propiedad como
 // `constructor(private readonly pool: Pool) {}`, enum, namespace). El servidor no lo notó porque mcp-use lo compila.
-// Esta prueba recorre todos los ficheros que cargan esos dos comandos y falla si alguno no es ejecutable sin compilar.
+// Esta prueba recorre todos los ficheros que cargan esos comandos (importar, migrar y el de equipos) y falla si alguno no es ejecutable sin compilar.
 import { readFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 import { dirname, relative, resolve } from "node:path";
@@ -10,7 +10,11 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 const RAIZ = fileURLToPath(new URL("../../", import.meta.url));
-const COMANDOS = ["src/import/main.ts", "src/persistence/migrate-cli.ts"];
+const COMANDOS = [
+  "src/import/main.ts",
+  "src/persistence/migrate-cli.ts",
+  "src/admin/teams-main.ts",
+];
 
 // Imports relativos de un fichero (con o sin «type»; los «import type» se descartan porque Node los borra).
 function importsLocales(fichero: string, texto: string): string[] {
