@@ -37,11 +37,19 @@ function salida(parcial: Record<string, unknown> = {}): MiEquipoSalida {
       { alias: "TEC-0012", horas_imputadas: 38 },
     ],
     por_cliente: [
-      { cliente_id: ID_CLIENTE_1, horas_imputadas: 100.5 },
-      { cliente_id: null, horas_imputadas: 12 },
+      { cliente_id: ID_CLIENTE_1, cliente_nombre: "Kiwa Demo S.L.", horas_imputadas: 100.5 },
+      { cliente_id: null, cliente_nombre: null, horas_imputadas: 12 },
     ],
     horas_sin_presupuesto: 6,
-    avisos_mas_de_10h: [{ alias: "TEC-0012", tarea_id: ID_TAREA, horas_abierta: 11.25 }],
+    avisos_mas_de_10h: [
+      {
+        alias: "TEC-0012",
+        tarea_id: ID_TAREA,
+        tarea_titulo: "Guardia nocturna",
+        contenido_sospechoso: false,
+        horas_abierta: 11.25,
+      },
+    ],
     ...parcial,
   });
 }
@@ -88,9 +96,39 @@ describe("contenido de la semana", () => {
     render(<MiEquipoView />);
 
     const lista = screen.getByRole("list", { name: "Horas por cliente" });
-    expect(lista.textContent).toContain(ID_CLIENTE_1);
+    expect(lista.textContent).toContain("Kiwa Demo S.L.");
+    expect(lista.textContent).not.toContain(ID_CLIENTE_1);
     expect(lista.textContent).toContain("100,5 h");
     expect(lista.textContent).toContain("Sin cliente");
+  });
+
+  it("si el nombre del cliente no se pudo resolver, muestra el identificador en su lugar", () => {
+    contextoListo(
+      salida({
+        por_cliente: [{ cliente_id: ID_CLIENTE_1, cliente_nombre: null, horas_imputadas: 4 }],
+      }),
+    );
+    render(<MiEquipoView />);
+
+    expect(screen.getByRole("list", { name: "Horas por cliente" }).textContent).toContain(
+      ID_CLIENTE_1,
+    );
+  });
+
+  it("el nombre de un cliente con HTML se muestra como texto y no crea elementos", () => {
+    contextoListo(
+      salida({
+        por_cliente: [
+          { cliente_id: ID_CLIENTE_1, cliente_nombre: "<b>Acme</b>", horas_imputadas: 4 },
+        ],
+      }),
+    );
+    const { container } = render(<MiEquipoView />);
+
+    expect(screen.getByRole("list", { name: "Horas por cliente" }).textContent).toContain(
+      "<b>Acme</b>",
+    );
+    expect(container.querySelector("b")).toBeNull();
   });
 
   it("muestra las horas sin presupuesto", () => {
@@ -105,6 +143,47 @@ describe("contenido de la semana", () => {
     expect(
       screen.getByText(/⚠ Cronómetro abierto más de 10 h: TEC-0012 \(11,25 h\)/),
     ).toBeDefined();
+  });
+
+  it("el aviso dice de qué tarea se trata, con su título como texto", () => {
+    contextoListo(
+      salida({
+        avisos_mas_de_10h: [
+          {
+            alias: "TEC-0012",
+            tarea_id: ID_TAREA,
+            tarea_titulo: "<img src=x onerror=alert(1)>",
+            contenido_sospechoso: true,
+            horas_abierta: 11.25,
+          },
+        ],
+      }),
+    );
+    const { container } = render(<MiEquipoView />);
+
+    const aviso = container.querySelector(".me-alerta");
+    expect(aviso?.textContent).toContain("<img src=x onerror=alert(1)>");
+    expect(aviso?.textContent).toContain("Contenido sospechoso");
+    expect(container.querySelector("img")).toBeNull();
+  });
+
+  it("sin título (tarea no encontrada) el aviso sale sin él", () => {
+    contextoListo(
+      salida({
+        avisos_mas_de_10h: [
+          {
+            alias: "TEC-0012",
+            tarea_id: ID_TAREA,
+            tarea_titulo: null,
+            contenido_sospechoso: false,
+            horas_abierta: 11.25,
+          },
+        ],
+      }),
+    );
+    const { container } = render(<MiEquipoView />);
+
+    expect(container.querySelector(".me-alerta")?.textContent).not.toContain("—");
   });
 
   it("sin avisos no inventa ninguno", () => {

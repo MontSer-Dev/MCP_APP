@@ -67,11 +67,19 @@ describe("mi_equipo: semana del equipo", () => {
         { alias: "TEC-0002", horas_imputadas: 14 },
       ],
       por_cliente: [
-        { cliente_id: CLIENTE_A, horas_imputadas: 3 },
-        { cliente_id: null, horas_imputadas: 13 },
+        { cliente_id: CLIENTE_A, cliente_nombre: null, horas_imputadas: 3 },
+        { cliente_id: null, cliente_nombre: null, horas_imputadas: 13 },
       ],
       horas_sin_presupuesto: 14,
-      avisos_mas_de_10h: [{ alias: "TEC-0002", tarea_id: larga.id, horas_abierta: 13 }],
+      avisos_mas_de_10h: [
+        {
+          alias: "TEC-0002",
+          tarea_id: larga.id,
+          tarea_titulo: larga.title,
+          contenido_sospechoso: false,
+          horas_abierta: 13,
+        },
+      ],
     });
     expect(texto(r)).toContain("Solo lectura");
     expect(texto(r)).toContain("TEC-0002");

@@ -16,9 +16,21 @@ import type { CurrentActor } from "./tool-scopes.ts";
 // autorización), la identidad y el rol del contexto del servidor y el reloj del servidor. `audit` e
 // `internalLog` se aceptan por uniformidad con las demás herramientas: son lecturas y no auditan por sí mismas;
 // la consulta de detalle de Dirección la audita el servicio de horas con el motivo (D2).
+// Nombres que acompañan a los identificadores en las consultas de horas (cierre de la Parte 13; D1). Los ids que se
+// piden salen de filas que el servicio de horas ya autorizó para el rol; este puerto solo les pone nombre. Todo lo que
+// devuelve es texto no fiable (lo escribe la gente): quien lo use debe sanearlo y marcarlo como dato.
+export type CatalogNameKind = "cliente" | "subcliente" | "proyecto" | "bloque";
+
+export interface NameLookup {
+  taskTitles(ids: readonly string[]): Promise<ReadonlyMap<string, string>>;
+  catalogNames(kind: CatalogNameKind, ids: readonly string[]): Promise<ReadonlyMap<string, string>>;
+  budgetNumbers(ids: readonly string[]): Promise<ReadonlyMap<string, string>>;
+}
+
 export interface HoursToolDeps {
   readonly hoursService: HoursService;
   readonly taskService: TaskService;
+  readonly names: NameLookup;
   readonly currentActor: CurrentActor;
   readonly audit: AuditLog;
   readonly internalLog?: InternalLog;
@@ -52,20 +64,33 @@ export const consultarHorasEntrada = z.strictObject({
   motivo: z.string().trim().min(1).max(MAX_MOTIVO).optional(),
 });
 
+// Texto no fiable (lo escribe la gente), ya saneado: una línea, sin invisibles y de como mucho 120 caracteres. null si no
+// se pudo resolver. El widget lo escapa y el texto para el modelo lo delimita como dato.
+const nombre = z.string().max(120).nullable();
+
 const filaDeHoras = z.strictObject({
   alias,
   tarea_id: z.uuidv4(),
+  tarea_titulo: nombre,
   cliente_id: z.uuidv4().nullable(),
+  cliente_nombre: nombre,
   subcliente_id: z.uuidv4().nullable(),
+  subcliente_nombre: nombre,
   proyecto_id: z.uuidv4().nullable(),
+  proyecto_nombre: nombre,
   bloque_id: z.uuidv4().nullable(),
+  bloque_nombre: nombre,
   presupuesto_id: z.uuidv4().nullable(),
+  presupuesto_numero: nombre,
+  // true si algún texto de la fila parece una instrucción (pista para el modelo; el texto sale igualmente como dato).
+  contenido_sospechoso: z.boolean(),
   horas_imputadas: horas,
   horas_reales: horas,
 });
 
 const horasPorCliente = z.strictObject({
   cliente_id: z.uuidv4().nullable(),
+  cliente_nombre: nombre,
   horas_imputadas: horas,
 });
 
@@ -128,7 +153,15 @@ export const miEquipoSalida = z.strictObject({
   por_alias: z.array(z.strictObject({ alias, horas_imputadas: horas })),
   por_cliente: z.array(horasPorCliente),
   horas_sin_presupuesto: horas,
-  avisos_mas_de_10h: z.array(z.strictObject({ alias, tarea_id: z.uuidv4(), horas_abierta: horas })),
+  avisos_mas_de_10h: z.array(
+    z.strictObject({
+      alias,
+      tarea_id: z.uuidv4(),
+      tarea_titulo: nombre,
+      contenido_sospechoso: z.boolean(),
+      horas_abierta: horas,
+    }),
+  ),
 });
 
 // Formas exactas de la salida (las usa el agente de los widgets).

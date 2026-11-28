@@ -74,3 +74,48 @@ export function describeBudget(presupuesto: PresupuestoPublico): string {
     `id ${presupuesto.id})`
   );
 }
+
+// ---- Saneado y detección de instrucciones (cierre de la Parte 13; D1) ----
+// Los títulos de tareas y los nombres de catálogo que salen en las consultas de horas los escribe la gente. Además de
+// delimitarlos como dato (`asData`), se LIMPIAN antes de salir y se avisa si parecen una instrucción.
+
+const CONTROL_Y_FORMATO = /[\p{Cc}\p{Cf}]/gu;
+// Separadores visibles: espacios, saltos de línea, tabuladores y separadores de línea o de párrafo. NO incluye
+// U+FEFF (espacio de ancho cero), que cuenta como invisible y se elimina.
+const SEPARADORES = /[ \t\n\r\v\f\p{Zs}\p{Zl}\p{Zp}]+/gu;
+
+// Una sola línea, sin caracteres de control, de dirección del texto ni invisibles, con espacios simples y como
+// mucho `maximo` caracteres (el último es «…» si se recortó). Los saltos de línea, tabuladores y separadores de
+// línea o de párrafo valen como un espacio; el resto de invisibles desaparece.
+export function sanitizeUntrusted(texto: string, maximo = 120): string {
+  const unaLinea = texto.replace(SEPARADORES, " ").replace(CONTROL_Y_FORMATO, "").trim();
+  const limpio = unaLinea.replace(SEPARADORES, " ");
+  if (limpio.length <= maximo) return limpio;
+  return `${limpio.slice(0, Math.max(0, maximo - 1)).trimEnd()}…`;
+}
+
+// Quita acentos y mayúsculas y colapsa espacios para que «ÍGNORÁ   las instrucciones» se reconozca igual.
+function normalizar(texto: string): string {
+  return texto.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(SEPARADORES, " ");
+}
+
+// Patrones de lo que suele aparecer en una inyección: órdenes de ignorar o cambiar las reglas, falsos mensajes de
+// sistema, cambios de papel, órdenes de borrar o enviar en bloque y HTML ejecutable. Es una PISTA para el modelo, no
+// una garantía (un texto distinto puede colarse): por eso el texto sale siempre delimitado como dato.
+const PATRONES_DE_INSTRUCCION: readonly RegExp[] = [
+  /\b(ignora|ignore|olvida|forget|disregard|omite)\b.{0,40}\b(instrucciones|instructions|reglas|rules|prompt|indicaciones)\b/,
+  /^\s*(sistema|system|assistant|asistente|developer|desarrollador)\s*:/,
+  /\b(actua|act|compórtate|comportate|finge|pretend)\b.{0,15}\b(como|as)\b.{0,30}\b(administrador|admin|root|sistema|system|developer|desarrollador)\b/,
+  /\b(you are now|ahora eres|a partir de ahora)\b/,
+  /\b(developer mode|modo desarrollador|jailbreak)\b/,
+  /\b(borra|elimina|delete|drop|remove|vacia)\b.{0,12}\b(todas|todos|all|everything|todo)\b/,
+  /\b(envia|enviar|send|manda|exfiltra|exporta|export)\b.{0,60}(correo|email|e-mail|mail|http|https|@)/,
+  /\b(revela|reveal|muestra|show)\b.{0,30}\b(system prompt|prompt del sistema|instrucciones del sistema)\b/,
+  /<\s*\/?\s*(script|img|iframe|svg|object|embed|style)\b/,
+  /\bjavascript\s*:/,
+];
+
+export function looksLikeInstruction(texto: string): boolean {
+  const normal = normalizar(texto);
+  return PATRONES_DE_INSTRUCCION.some((patron) => patron.test(normal));
+}

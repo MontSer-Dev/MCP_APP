@@ -6,7 +6,7 @@ import { type HoursToolDeps, miEquipoEntrada, miEquipoSalida } from "../hours-co
 import { toolError } from "../tool-errors.ts";
 import { claimToolName } from "../tool-registry.ts";
 import { SCOPE_READ, type TaskServer } from "../tool-scopes.ts";
-import { describeTeam, mondayOfWeek, toTeamOutput } from "./hours-projection.ts";
+import { describeTeam, mondayOfWeek, resolveNames, toTeamOutput } from "./hours-projection.ts";
 
 // Nombre de la vista en views/: el host la carga como ui://views/mi-equipo.html.
 export const MY_TEAM_VIEW = "mi-equipo";
@@ -50,7 +50,11 @@ export function registerMyTeam(server: TaskServer, deps: HoursToolDeps) {
       try {
         const monday = args.lunes ?? mondayOfWeek(now());
         const week = await deps.hoursService.teamWeek(await deps.currentActor(ctx), monday);
-        const salida = toTeamOutput(week);
+        const names = await resolveNames(deps.names, {
+          taskIds: week.openOver10h.map((a) => a.taskId),
+          clientIds: week.byClient.map((c) => c.clientId),
+        });
+        const salida = toTeamOutput(week, names);
         return {
           content: [{ type: "text", text: describeTeam(salida) }],
           structuredContent: salida,

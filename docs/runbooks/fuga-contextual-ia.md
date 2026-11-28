@@ -83,3 +83,7 @@ Ningún control impide que el modelo **lea** lo que el servidor le devuelve leg�
 ## Ensayo
 
 No ensayado todavía.
+
+## Prevención
+
+La configuración de Claude que reduce este riesgo (permisos de los conectores que envían datos fuera, conversaciones aparte y una prueba de humo) está en [Configuración segura de Claude](../configuracion-claude-segura.md).

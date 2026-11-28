@@ -34,9 +34,9 @@ La regla de CLAUDE.md: al modelo solo se le devuelven los campos autorizados de 
 | ----------- | ------------ | ------------------ |
 | `iniciar_tarea`, `parar_tarea`, `corregir_sesion` | `id` de la sesión, `tarea_id`, `inicio`, `fin`, `en_marcha` y `revisar` | Propietario, nombres, fechas internas |
 | `anular_sesion` | `anulada` y el `sesion_id` | Todo lo demás |
-| `consultar_horas` | Filas con alias, `tarea_id`, identificadores de cliente, subcliente, proyecto, bloque y presupuesto, horas imputadas y horas reales; o un resumen por cliente | Nombres de técnico, `tecnico_id`, `subject`, título y descripción de las tareas |
+| `consultar_horas` | Filas con alias, `tarea_id`, identificadores de cliente, subcliente, proyecto, bloque y presupuesto, horas imputadas y horas reales; o un resumen por cliente. **Desde 2026-11-27 (D1):** también el **título** de la tarea y los **nombres** de cliente, subcliente, proyecto y bloque y el número de presupuesto, saneados y marcados como dato (AM-55) | Nombres de técnico, `tecnico_id`, `subject` y la descripción de las tareas (el título sí sale desde 2026-11-27, ver AM-55) |
 | `mi_trabajo` | Cronómetros (con **título** de la tarea y hora de inicio), tareas abiertas **propias** (título e identificador de cliente) y total de hoy | Nada de otras personas |
-| `mi_equipo` | Totales de la semana por **alias** y por cliente, horas sin presupuesto y avisos de más de 10 h con alias | Nombres, `tecnico_id`, `subject` |
+| `mi_equipo` | Totales de la semana por **alias** y por cliente (con el **nombre** del cliente desde 2026-11-27), horas sin presupuesto y avisos de más de 10 h con alias y el **título** de la tarea (saneado, AM-55) | Nombres, `tecnico_id`, `subject` |
 
 Lo fijan las salidas estrictas (`src/mcp/session-contracts.ts`, `src/mcp/hours-contracts.ts`) y las pruebas automáticas: `test/mcp/hours-abuse.test.ts` («el rol %s: ninguna herramienta filtra identificadores internos»; «ninguna salida contiene identificadores internos de técnicos, títulos ni descripciones» en `test/domain/hours/hours-abuse.test.ts`), `test/mcp/start-task.test.ts` («no revela el identificador interno ni el título en ninguna salida») y `test/mcp/correct-session.test.ts` («no revela el identificador interno del propietario»).
 
