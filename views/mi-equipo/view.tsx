@@ -13,6 +13,8 @@ function ConTemaDelHost({ children }: { readonly children: ReactNode }) {
   return <ThemeProvider colorScheme>{children}</ThemeProvider>;
 }
 
+const AVISO_INTRO = "He escrito la petición en el chat. Si no se ha enviado sola, pulsa Intro.";
+
 export default function MiEquipoView() {
   const contexto = useToolContext<"mi_equipo">();
   const semana = useCallTool("mi_equipo");
@@ -20,6 +22,8 @@ export default function MiEquipoView() {
   const [errorAlCambiar, setErrorAlCambiar] = useState(false);
   const [pidiendoInforme, setPidiendoInforme] = useState(false);
   const [errorAlPedirInforme, setErrorAlPedirInforme] = useState(false);
+  // El host deja el mensaje escrito en la caja del chat y puede que no lo envíe solo: se avisa de que hay que pulsar Intro.
+  const [pedidoEscrito, setPedidoEscrito] = useState(false);
 
   if (contexto.status === "pending") {
     return (
@@ -53,8 +57,12 @@ export default function MiEquipoView() {
   const frase = `Genera el informe mensual de ${mesYAnio(datos.desde)}.`;
   const pedirInforme = () => {
     setErrorAlPedirInforme(false);
+    setPedidoEscrito(false);
     setPidiendoInforme(true);
     pedirAlModelo({ prompt: frase })
+      .then(() => {
+        setPedidoEscrito(true);
+      })
       .catch(() => {
         setErrorAlPedirInforme(true);
       })
@@ -159,6 +167,11 @@ export default function MiEquipoView() {
             Generar informe mensual
           </button>
         </p>
+        {pedidoEscrito ? (
+          <p role="status" className="me-dato">
+            {AVISO_INTRO}
+          </p>
+        ) : null}
         {errorAlPedirInforme ? (
           <p role="alert" className="me-aviso">
             No se pudo pedir el informe. Escribe en el chat: «{frase}»

@@ -21,6 +21,8 @@
   --me-sobre-azul: #ffffff;
   --me-verde: #2e7d32;
   --me-sobre-verde: #ffffff;
+  --me-morado: #6d28d9;
+  --me-sobre-morado: #ffffff;
 }
 
 [data-theme="dark"] {
@@ -40,6 +42,9 @@
   /* En el tema oscuro el verde es más claro y lleva texto oscuro: un verde claro con texto blanco no llega a 4,5. */
   --me-verde: #81c784;
   --me-sobre-verde: #0b1f0c;
+  /* Igual que el verde: en oscuro, morado claro con texto oscuro. */
+  --me-morado: #c4b5fd;
+  --me-sobre-morado: #1e1b4b;
 }
 
 .me {
@@ -92,6 +97,13 @@
   color: var(--me-sobre-verde);
   background: var(--me-verde);
   border-color: var(--me-verde);
+}
+
+.me-boton-informe {
+  font-weight: var(--font-weight-semibold, 600);
+  color: var(--me-sobre-morado);
+  background: var(--me-morado);
+  border-color: var(--me-morado);
 }
 
 .me-boton:focus-visible {

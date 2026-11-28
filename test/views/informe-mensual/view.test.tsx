@@ -369,6 +369,20 @@ describe("enlace de descarga", () => {
     expect(noCancelado).toBe(false);
   });
 
+  it("la caja del enlace pasa a naranja cuando quedan 10 segundos o menos", async () => {
+    await conEnlace();
+    const caja = () => screen.getByRole("region", { name: "Enlace de descarga" });
+    expect(caja().className).not.toContain("im-enlace-pronto");
+
+    await avanzar(49_000);
+    expect(screen.getByText(/Caduca en 11 s/)).toBeDefined();
+    expect(caja().className).not.toContain("im-enlace-pronto");
+
+    await avanzar(1000);
+    expect(screen.getByText(/Caduca en 10 s/)).toBeDefined();
+    expect(caja().className).toContain("im-enlace-pronto");
+  });
+
   it("no pide abrir nada hasta que la persona hace clic", async () => {
     await conEnlace();
 
