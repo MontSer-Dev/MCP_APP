@@ -9,9 +9,19 @@ import { PostgresTaskRepository } from "../../src/persistence/postgres-task-repo
 import {
   describeAuditedTaskContract,
   describeTaskRepositoryContract,
+  describeTaskSummaryContract,
 } from "./task-repository-contract.ts";
 
 describeTaskRepositoryContract("en memoria", () => Promise.resolve(new InMemoryTaskRepository()));
+describeTaskSummaryContract(
+  "en memoria",
+  () => Promise.resolve(new InMemoryTaskRepository()),
+  () =>
+    Promise.resolve([
+      "9a1b2c3d-1111-4222-8333-aaaaaaaaaa01",
+      "9a1b2c3d-1111-4222-8333-aaaaaaaaaa02",
+    ] as const),
+);
 
 // S5: el filtrado por conjunto visible viaja en la consulta (POL-005). Con un pool falso se comprueba que
 // el repositorio de PostgreSQL envía una sola consulta, parametrizada y con las ventanas como parámetros,

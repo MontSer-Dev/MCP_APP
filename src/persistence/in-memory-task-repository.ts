@@ -2,7 +2,11 @@
 // repositorio PostgreSQL (C7) y debe pasar la misma batería de pruebas.
 import { type AuditChangeLog, type ChangeEvent } from "../domain/audit-changes.ts";
 import { type Task, type TaskFilters, type TaskPage } from "../domain/task.ts";
-import { assertPageLimit, type TaskRepository } from "../domain/task-repository.ts";
+import {
+  assertPageLimit,
+  type TaskRepository,
+  type TaskSummaryRow,
+} from "../domain/task-repository.ts";
 import { type VisibleSet } from "../domain/team.ts";
 import { InMemoryAuditChanges } from "./in-memory-audit-changes.ts";
 
@@ -98,6 +102,28 @@ export class InMemoryTaskRepository implements TaskRepository {
       )
       .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id));
     return Promise.resolve({ tasks: matching.slice(0, limit), total: matching.length });
+  }
+
+  summarizeActive(hoy: string): Promise<readonly TaskSummaryRow[]> {
+    const porCliente = new Map<
+      string | null,
+      { pending: number; completed: number; overdue: number }
+    >();
+    for (const task of this.#tasks.values()) {
+      if (task.deletedAt !== null) continue;
+      const clave = task.clientId ?? null;
+      const fila = porCliente.get(clave) ?? { pending: 0, completed: 0, overdue: 0 };
+      if (task.status === "completada") {
+        fila.completed += 1;
+      } else {
+        fila.pending += 1;
+        if (task.dueDate !== null && task.dueDate < hoy) fila.overdue += 1;
+      }
+      porCliente.set(clave, fila);
+    }
+    return Promise.resolve(
+      [...porCliente.entries()].map(([clientId, fila]) => ({ clientId, ...fila })),
+    );
   }
 
   findActiveVisibleById(id: string, visible: VisibleSet): Promise<Task | null> {

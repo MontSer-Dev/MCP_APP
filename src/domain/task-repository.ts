@@ -34,6 +34,18 @@ export interface TaskRepository {
   // tarea borrada siguen contando). NO filtra por propietario: solo se llama con ids que ya salieron de sesiones
   // dentro del ámbito autorizado del solicitante, nunca con ids recibidos de fuera. Los inexistentes se omiten.
   findByIds(ids: readonly string[]): Promise<readonly Task[]>;
+  // Cierre de la Parte 13: recuento de las tareas activas de TODOS los propietarios, por cliente (null = sin
+  // cliente). Solo devuelve números: ni propietarios ni títulos. NO filtra por propietario, así que solo lo llama
+  // el servicio de resumen tras una decisión de autorización con ámbito «resumen». `hoy` es AAAA-MM-DD (Madrid).
+  summarizeActive(hoy: string): Promise<readonly TaskSummaryRow[]>;
+}
+
+// Una fila del resumen: tareas pendientes, completadas y pendientes vencidas (fecha límite anterior a hoy).
+export interface TaskSummaryRow {
+  readonly clientId: string | null;
+  readonly pending: number;
+  readonly completed: number;
+  readonly overdue: number;
 }
 
 // Aviso R3-001 de la revisión de la PR B: con un tope menor que 1 la página vendría vacía y el total no

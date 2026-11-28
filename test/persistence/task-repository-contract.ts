@@ -1,5 +1,6 @@
 // Batería de pruebas de contrato del repositorio de tareas (prueba 8 del plan): la misma batería se
 // ejecuta contra la implementación en memoria y contra PostgreSQL, para garantizar que se comportan igual.
+import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it } from "vitest";
 import { type ChangeEvent } from "../../src/domain/audit-changes.ts";
 import { type Task } from "../../src/domain/task.ts";
@@ -437,6 +438,107 @@ export function describeAuditedTaskContract(
       expect(await fixture.repository.updateAudited(borrado(otra), evento(otra))).toBe(true);
       expect(await fixture.repository.findActiveById(otra.id, propietario)).toBeNull();
       expect(await fixture.auditOf(propietario)).toEqual([evento(otra)]);
+    });
+  });
+}
+
+// Cierre de la Parte 13: recuento de tareas activas por cliente, sin propietarios. Todas las tareas cuentan (es un
+// resumen global); las borradas no. «Vencida» = pendiente con fecha límite anterior a hoy. `clientes` entrega dos
+// clientes que existen (en PostgreSQL, filas reales del catálogo por la clave foránea). Como la base se comparte
+// con otros ficheros de prueba, las tareas sin cliente se comprueban por diferencia.
+export function describeTaskSummaryContract(
+  nombre: string,
+  crear: () => Promise<TaskRepository>,
+  clientes: () => Promise<readonly [string, string]>,
+): void {
+  describe(`contrato del resumen de tareas: ${nombre}`, () => {
+    // Ids aleatorios: la numeración de `tarea` choca con filas que dejan otras baterías entre ejecuciones.
+    const nueva = (cambios: Partial<Task> = {}): Task => ({
+      ...tarea(),
+      id: randomUUID(),
+      ...cambios,
+    });
+    const HOY = "2026-11-28";
+    let repo: TaskRepository;
+    let clienteA = "";
+    let clienteB = "";
+
+    beforeEach(async () => {
+      repo = await crear();
+      [clienteA, clienteB] = await clientes();
+    });
+
+    const fila = (
+      filas: readonly {
+        clientId: string | null;
+        pending: number;
+        completed: number;
+        overdue: number;
+      }[],
+      clientId: string | null,
+    ) =>
+      filas.find((f) => f.clientId === clientId) ?? {
+        clientId,
+        pending: 0,
+        completed: 0,
+        overdue: 0,
+      };
+
+    it("cuenta pendientes, completadas y vencidas por cliente, de todos los propietarios", async () => {
+      await repo.insert(nueva({ clientId: clienteA, dueDate: "2026-11-27" }));
+      await repo.insert(nueva({ clientId: clienteA, ownerId: LUIS, dueDate: "2026-11-28" }));
+      await repo.insert(nueva({ clientId: clienteA, status: "completada", dueDate: "2026-01-01" }));
+      await repo.insert(nueva({ clientId: clienteB, ownerId: LUIS }));
+
+      const filas = await repo.summarizeActive(HOY);
+
+      expect(fila(filas, clienteA)).toEqual({
+        clientId: clienteA,
+        pending: 2,
+        completed: 1,
+        overdue: 1,
+      });
+      expect(fila(filas, clienteB)).toEqual({
+        clientId: clienteB,
+        pending: 1,
+        completed: 0,
+        overdue: 0,
+      });
+    });
+
+    it("no cuenta las borradas y cuenta aparte las tareas sin cliente", async () => {
+      await repo.insert(nueva({ clientId: clienteB, deletedAt: new Date(Date.UTC(2026, 10, 22)) }));
+      await repo.insert(nueva({ ownerId: NADIE }));
+      await repo.insert(nueva());
+      await repo.insert(nueva({ status: "completada" }));
+      await repo.insert(nueva({ dueDate: "2026-11-01" }));
+
+      const filas = await repo.summarizeActive(HOY);
+      const sinCliente = fila(filas, null);
+
+      // Las tareas sin cliente se comparten con otros ficheros de prueba: solo se exige que cuenten al menos las
+      // de esta prueba. La exactitud de «no cuenta las borradas» se comprueba con el cliente B, que es solo de ella.
+      expect(sinCliente.pending).toBeGreaterThanOrEqual(3);
+      expect(sinCliente.completed).toBeGreaterThanOrEqual(1);
+      expect(sinCliente.overdue).toBeGreaterThanOrEqual(1);
+      expect(fila(filas, clienteB)).toEqual({
+        clientId: clienteB,
+        pending: 0,
+        completed: 0,
+        overdue: 0,
+      });
+    });
+
+    it("el resultado no lleva propietarios ni títulos", async () => {
+      await repo.insert(nueva({ clientId: clienteA, title: "Título secreto" }));
+
+      const filas = await repo.summarizeActive(HOY);
+
+      expect(JSON.stringify(filas)).not.toContain("Título secreto");
+      expect(JSON.stringify(filas)).not.toContain(PEPE);
+      for (const f of filas) {
+        expect(Object.keys(f).sort()).toEqual(["clientId", "completed", "overdue", "pending"]);
+      }
     });
   });
 }
