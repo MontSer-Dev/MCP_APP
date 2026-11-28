@@ -89,14 +89,23 @@ type Estado<T> =
   | { readonly tipo: "error" }
   | { readonly tipo: "listo"; readonly valor: T };
 
-function LineasDeHoras({ horas, titulo }: { readonly horas: Horas; readonly titulo: string }) {
+function LineasDeHoras({
+  horas,
+  titulo,
+  conSinPresupuesto = true,
+}: {
+  readonly horas: Horas;
+  readonly titulo: string;
+  // Las horas sin presupuesto son del cliente, no de un presupuesto concreto.
+  readonly conSinPresupuesto?: boolean;
+}) {
   return (
     <>
       <p className="rt-dato">{`${titulo}: ${formatoHoras(horas.imputadas)}`}</p>
       {horas.reales !== undefined ? (
         <p className="rt-dato">{`Horas reales: ${formatoHoras(horas.reales)}`}</p>
       ) : null}
-      {horas.sinPresupuesto !== undefined ? (
+      {conSinPresupuesto && horas.sinPresupuesto !== undefined ? (
         <p className="rt-dato">{`Horas sin presupuesto: ${formatoHoras(horas.sinPresupuesto)}`}</p>
       ) : null}
     </>
@@ -260,6 +269,7 @@ function DetalleDelCliente({ clienteId, nombre, mes, alCambiarMes }: DetalleProp
         <LineasDeHoras
           horas={horasPresupuesto.valor}
           titulo={`Horas del presupuesto ${elegido.numero}`}
+          conSinPresupuesto={false}
         />
       )}
     </section>

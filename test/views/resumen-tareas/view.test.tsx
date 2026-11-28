@@ -422,6 +422,21 @@ describe("presupuestos", () => {
     expect(filas[1]?.textContent).toContain("inactivo");
   });
 
+  it("las horas de un presupuesto no repiten «Horas sin presupuesto» (solo tiene sentido para el cliente)", async () => {
+    hooks.consultarHoras.mockResolvedValue(resumen(12.5, 3));
+    render(<ResumenTareasView />);
+    elegirCliente();
+    const lista = await screen.findByRole("list", { name: "Presupuestos del cliente" });
+    await screen.findByText("Horas imputadas: 12,5 h");
+    expect(screen.getAllByText(/Horas sin presupuesto/)).toHaveLength(1);
+    hooks.consultarHoras.mockResolvedValue(resumen(4.75, 0));
+
+    fireEvent.click(within(lista).getByRole("button", { name: NUMERO_2 }));
+
+    expect(await screen.findByText(`Horas del presupuesto ${NUMERO_2}: 4,75 h`)).toBeDefined();
+    expect(screen.getAllByText(/Horas sin presupuesto/)).toHaveLength(1);
+  });
+
   it("al pulsar un presupuesto pide sus horas en el mismo mes, con cliente y presupuesto", async () => {
     render(<ResumenTareasView />);
     elegirCliente();
