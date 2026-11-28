@@ -2,11 +2,7 @@
 // modelo que `generar_informe`, lo escribe como .xlsx EN MEMORIA y entrega el archivo en base64 solo en
 // `_meta`. Se lee el archivo generado con `read-excel-file` y se inspecciona su XML. Datos SINTÉTICOS.
 import { describe, expect, it } from "vitest";
-import {
-  type DescargarInformeSalida,
-  INFORME_META_KEY,
-  XLSX_MIME,
-} from "../../src/mcp/report-contracts.ts";
+import type { DescargarInformeSalida } from "../../src/mcp/report-contracts.ts";
 import { herramientasListadas } from "./hours-harness.ts";
 import {
   archivoDe,
@@ -31,7 +27,7 @@ describe("descargar_informe: solo App y archivo solo en _meta", () => {
     expect(herramienta?._meta?.ui?.visibility).toEqual(["app"]);
   });
 
-  it("el archivo va en _meta, nunca en content ni en structuredContent, y se anuncia su nombre y tamaño", async () => {
+  it("devuelve el nombre y un enlace de un solo uso, sin archivo en ninguna parte de la respuesta", async () => {
     const m = mundoDeInforme();
     const tec = m.tecnico("TEC-0001");
     await m.sesion(await m.tarea(tec.id), en(6, 9, 7), en(6, 9, 9));
@@ -40,17 +36,51 @@ describe("descargar_informe: solo App y archivo solo en _meta", () => {
     const r = await llamarInforme(server, "descargar_informe", { mes: "2026-06" });
 
     expect(r.isError).not.toBe(true);
-    expect(r.content).toEqual([{ type: "text", text: "Informe preparado." }]);
-    const bytes = archivoDe(r);
-    expect([bytes[0], bytes[1]]).toEqual([0x50, 0x4b]);
+    expect(r.content).toEqual([{ type: "text", text: "Enlace de descarga preparado." }]);
     expect(salida(r)).toEqual({
-      nombre_archivo: "informe-2026-06.xlsx",
-      tipo_mime: XLSX_MIME,
-      tamano_bytes: bytes.length,
+      nombre: "informe-2026-06.xlsx",
+      enlace: expect.stringMatching(
+        /^https:\/\/localhost\/descargas\/[A-Za-z0-9_-]{43}$/,
+      ) as string,
+      caduca_en_s: 60,
     });
-    const base64 = String(r._meta?.[INFORME_META_KEY]);
-    expect(JSON.stringify(r.content)).not.toContain(base64.slice(0, 40));
-    expect(JSON.stringify(r.structuredContent)).not.toContain(base64.slice(0, 40));
+    expect(JSON.stringify(r._meta ?? {})).not.toContain("archivo");
+    expect(JSON.stringify(r)).not.toContain("archivo_base64");
+    expect(JSON.stringify(r)).not.toContain("UEsD");
+    const bytes = await archivoDe(server, r);
+    expect([bytes[0], bytes[1]]).toEqual([0x50, 0x4b]);
+  });
+
+  it("no genera el archivo ni deja auditoría al pedir el enlace: eso ocurre al abrirlo", async () => {
+    const m = mundoDeInforme();
+    const tec = m.tecnico("TEC-0001");
+    await m.sesion(await m.tarea(tec.id), en(6, 9, 7), en(6, 9, 9));
+    const { server } = servidorDeInforme(m, m.actor("administracion"));
+
+    await llamarInforme(server, "descargar_informe", { mes: "2026-06" });
+
+    expect(m.auditChanges.events().filter((e) => e.resourceType === "consulta")).toEqual([]);
+  });
+
+  it("cada petición da un enlace distinto", async () => {
+    const m = mundoDeInforme();
+    const { server } = servidorDeInforme(m, m.actor("administracion"));
+
+    const uno = await llamarInforme(server, "descargar_informe", { mes: "2026-06" });
+    const dos = await llamarInforme(server, "descargar_informe", { mes: "2026-06" });
+
+    expect(salida(uno).enlace).not.toBe(salida(dos).enlace);
+  });
+
+  it("un técnico no recibe enlace: no puede pedir el informe", async () => {
+    const m = mundoDeInforme();
+    const { server } = servidorDeInforme(m, m.actor("tecnico"));
+
+    const r = await llamarInforme(server, "descargar_informe", { mes: "2026-06" });
+
+    expect(r.isError).toBe(true);
+    expect((r.structuredContent as { codigo?: unknown }).codigo).toBe("no_autorizado");
+    expect(JSON.stringify(r)).not.toContain("/descargas/");
   });
 });
 
@@ -69,7 +99,7 @@ describe("descargar_informe: hojas, columnas y contenido (pruebas 1, 3 y 9)", ()
     const { server } = servidorDeInforme(m, m.actor("administracion"));
 
     const hojas = await hojasDe(
-      archivoDe(await llamarInforme(server, "descargar_informe", { mes: "2026-06" })),
+      await archivoDe(server, await llamarInforme(server, "descargar_informe", { mes: "2026-06" })),
     );
 
     expect([...hojas.keys()]).toEqual(["Registro", "Resumen"]);
@@ -104,7 +134,7 @@ describe("descargar_informe: hojas, columnas y contenido (pruebas 1, 3 y 9)", ()
     const { server } = servidorDeInforme(m, m.actor("administracion"));
 
     const hojas = await hojasDe(
-      archivoDe(await llamarInforme(server, "descargar_informe", { mes: "2026-06" })),
+      await archivoDe(server, await llamarInforme(server, "descargar_informe", { mes: "2026-06" })),
     );
 
     const filas = (hojas.get("Registro") ?? []).slice(1);
@@ -120,7 +150,10 @@ describe("descargar_informe: hojas, columnas y contenido (pruebas 1, 3 y 9)", ()
     await m.sesion(await m.tarea(tec.id), en(6, 9, 7), en(6, 9, 9));
     const { server } = servidorDeInforme(m, m.actor("administracion"));
 
-    const bytes = archivoDe(await llamarInforme(server, "descargar_informe", { mes: "2026-06" }));
+    const bytes = await archivoDe(
+      server,
+      await llamarInforme(server, "descargar_informe", { mes: "2026-06" }),
+    );
 
     const hojas = await hojasDe(bytes);
     expect((hojas.get("Registro") ?? [])[1]?.[1]).toBe("Ana P. (TEC-0001)");
@@ -135,7 +168,10 @@ describe("descargar_informe: hojas, columnas y contenido (pruebas 1, 3 y 9)", ()
     await m.sesion(await m.tarea(tec.id), en(6, 9, 7), en(6, 9, 9));
     const { server } = servidorDeInforme(m, m.actor("direccion"));
 
-    const bytes = archivoDe(await llamarInforme(server, "descargar_informe", { mes: "2026-06" }));
+    const bytes = await archivoDe(
+      server,
+      await llamarInforme(server, "descargar_informe", { mes: "2026-06" }),
+    );
     const hojas = await hojasDe(bytes);
 
     expect(hojas.get("Registro")).toHaveLength(1);
@@ -171,7 +207,10 @@ describe("descargar_informe: inyección de fórmulas (prueba 5)", () => {
     );
     const { server } = servidorDeInforme(m, m.actor("administracion"));
 
-    const bytes = archivoDe(await llamarInforme(server, "descargar_informe", { mes: "2026-06" }));
+    const bytes = await archivoDe(
+      server,
+      await llamarInforme(server, "descargar_informe", { mes: "2026-06" }),
+    );
 
     const partes = readXlsxParts(bytes);
     for (const hoja of sheetParts(partes)) expect(hoja).not.toMatch(/<f[ >/]/u);
@@ -219,10 +258,12 @@ describe("descargar_informe: límites", () => {
 
     const r = await llamarInforme(server, "descargar_informe", { mes: "2026-06" });
 
-    expect(r.isError).toBe(true);
-    expect(r._meta?.[INFORME_META_KEY]).toBeUndefined();
-    expect(JSON.stringify(r.structuredContent)).toContain("entrada_invalida");
-    expect(JSON.stringify(r.structuredContent)).toContain("demasiadas filas");
+    // Pedir el enlace funciona; el límite se aplica al abrirlo, donde no se entrega archivo.
+    expect(r.isError).not.toBe(true);
+    await expect(archivoDe(server, r)).rejects.toMatchObject({
+      code: "entrada_invalida",
+      message: expect.stringContaining("demasiadas filas") as string,
+    });
     expect(m.auditChanges.events().filter((e) => e.resourceType === "consulta")).toEqual([]);
   });
 });
@@ -240,8 +281,11 @@ describe("descargar_informe: auditoría de cada descarga (prueba 8)", () => {
     const { server } = servidorDeInforme(m, admin);
 
     await llamarInforme(server, "generar_informe", { mes: "2026-06" });
-    await llamarInforme(server, "descargar_informe", { mes: "2026-06" });
-    await llamarInforme(server, "descargar_informe", { mes: "2026-06" });
+    const uno = await llamarInforme(server, "descargar_informe", { mes: "2026-06" });
+    const dos = await llamarInforme(server, "descargar_informe", { mes: "2026-06" });
+    // La descarga se audita al ABRIR cada enlace, no al pedirlo.
+    await archivoDe(server, uno);
+    await archivoDe(server, dos);
 
     const entradas = m.auditChanges.events().filter((e) => e.resourceType === "consulta");
     expect(entradas.map((e) => e.after?.["operacion"])).toEqual([
@@ -272,8 +316,8 @@ describe("descargar_informe: auditoría de cada descarga (prueba 8)", () => {
 
     const r = await llamarInforme(server, "descargar_informe", { mes: "2026-06" });
 
-    expect(r.isError).toBe(true);
-    expect(r._meta?.[INFORME_META_KEY]).toBeUndefined();
-    expect(JSON.stringify(r)).not.toContain("UEsD"); // inicio del zip en base64
+    // El enlace se concede; al abrirlo, la auditoría falla y NO se entrega el archivo.
+    expect(r.isError).not.toBe(true);
+    await expect(archivoDe(server, r)).rejects.toThrow();
   });
 });

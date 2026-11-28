@@ -47,6 +47,12 @@ import { createCurrentActor } from "./src/mcp/tool-scopes.js";
 import { createPersistence } from "./src/persistence/create-persistence.js";
 import { authorize } from "./src/security/authorization.js";
 import { createDeletePermits } from "./src/security/delete-permits.js";
+import { createDownloadGrants } from "./src/security/download-grants.js";
+import { createDownloadLogin } from "./src/security/download-login.js";
+import { createIdTokenVerifier } from "./src/auth/id-token-verifier.js";
+import { registerDownloadRoutes } from "./src/http/download-route.js";
+import { createReportDownloads, type ReportGrantPayload } from "./src/mcp/report-download.js";
+import { writeInternalLog } from "./src/observability/internal-log.js";
 
 // MCP server (Parts 4 and 5). Tools go through the domain service and the central authorization policy.
 // Identity comes only from the verified access token (Part 7), never from tool arguments or the UI.
@@ -255,8 +261,46 @@ const reportService = createReportService({
   catalog: persistence.catalog,
   displayNames: persistence.displayNames,
 });
+// Closing of Part 13: Claude Desktop cannot save files from a widget, so the Excel is delivered through a one-use link
+// (one minute) that is opened in the real browser. The browser logs in again with Keycloak (authorization code with
+// PKCE; silent when there is already a session) and the file is only delivered to the SAME person who asked for it.
+// The file is not stored: it is generated when the link is opened. Routes: src/http/download-route.ts.
+const DOWNLOAD_TTL_MS = 60_000;
+const downloadClientId = process.env.DOWNLOAD_CLIENT_ID ?? "mcp-app-descargas";
+const publicBaseUrl = (process.env.MCP_URL ?? new URL(authConfig.resource).origin).replace(
+  /\/+$/u,
+  "",
+);
+const downloadGrants = createDownloadGrants<ReportGrantPayload>({ ttlMs: DOWNLOAD_TTL_MS });
+const reportDownloads = createReportDownloads({
+  grants: downloadGrants,
+  reportService,
+  auditChanges: persistence.auditChanges,
+  resolveInternalId: (identity) => identities.resolve(identity),
+  ttlSeconds: DOWNLOAD_TTL_MS / 1000,
+});
+const downloadLogin = createDownloadLogin({
+  authorizationEndpoint: `${authConfig.issuer}/protocol/openid-connect/auth`,
+  // Server to server: the token endpoint next to the keys URL (inside the container network).
+  tokenEndpoint: new URL("token", new URL("./", authConfig.jwksUrl)).toString(),
+  clientId: downloadClientId,
+  redirectUri: `${publicBaseUrl}/descargas/retorno`,
+  verifyIdToken: createIdTokenVerifier({
+    issuer: authConfig.issuer,
+    jwksUrl: authConfig.jwksUrl,
+    clientId: downloadClientId,
+  }),
+});
+registerDownloadRoutes(server, {
+  grants: downloadGrants,
+  login: downloadLogin,
+  downloads: reportDownloads,
+  internalLog: writeInternalLog,
+});
 const reportDeps = {
   reportService,
+  downloads: reportDownloads,
+  publicBaseUrl,
   currentActor,
   audit: persistence.audit,
   auditChanges: persistence.auditChanges,

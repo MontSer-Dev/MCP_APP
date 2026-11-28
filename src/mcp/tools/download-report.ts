@@ -1,23 +1,17 @@
-// Herramienta descargar_informe (Parte 13, T6; S1, S5, S6.8, S7), SOLO App. Construye el MISMO modelo que
-// `generar_informe` para la misma petición, lo escribe como .xlsx EN MEMORIA y lo entrega en base64 únicamente en
-// `_meta` (el widget lo pasa a `app.downloadFile`): ni `content` ni `structuredContent` llevan el archivo, para
-// que el modelo no lo reciba. La visibilidad solo-App es una promesa del host, no un control: cada llamada vuelve
-// a autorizar con la identidad, el scope y el rol vigentes (no hay enlace que reutilizar) y queda auditada. El
-// archivo nunca se guarda: ni en disco ni en memoria compartida.
-import { DomainError } from "../../domain/errors.ts";
-import { WorkbookLimitError, writeWorkbook } from "../../xlsx/xlsx-writer.ts";
+// Herramienta descargar_informe (Parte 13, T6; cierre de la Parte 13), SOLO App. Claude Desktop no deja guardar
+// archivos desde un widget, así que ya no entrega el Excel: pide un ENLACE de un solo uso (un minuto) ligado a quien lo
+// pide. El archivo se genera al abrir el enlace en el navegador, tras comprobar con el inicio de sesión que es la misma
+// persona (src/http/download-route.ts), y se audita entonces. Aquí no se genera ni se guarda ningún archivo. La
+// visibilidad solo-App es una promesa del host, no un control: cada llamada vuelve a autorizar con la identidad, el
+// scope y el rol vigentes.
 import {
   descargarInformeSalida,
-  INFORME_META_KEY,
   informeEntrada,
   type ReportToolDeps,
-  XLSX_MIME,
 } from "../report-contracts.ts";
 import { toolError } from "../tool-errors.ts";
 import { claimToolName } from "../tool-registry.ts";
 import { SCOPE_READ, type TaskServer } from "../tool-scopes.ts";
-import { auditReport, toReportRequest } from "./report-projection.ts";
-import { toWorkbook } from "./report-workbook.ts";
 
 export function registerDownloadReport(server: TaskServer, deps: ReportToolDeps) {
   claimToolName(server, "descargar_informe");
@@ -26,55 +20,34 @@ export function registerDownloadReport(server: TaskServer, deps: ReportToolDeps)
       name: "descargar_informe",
       securitySchemes: [{ type: "oauth2", scopes: [SCOPE_READ] }],
       description:
-        "Genera el Excel del informe mensual (hojas Registro y Resumen) y lo entrega a la App para su " +
-        "descarga. El archivo solo viaja en _meta y no se guarda. Cada descarga queda registrada.",
+        "Prepara la descarga del Excel del informe mensual (hojas Registro y Resumen) y devuelve un enlace de un " +
+        "solo uso que caduca en un minuto. El archivo no se genera hasta abrir el enlace en el navegador, donde se " +
+        "comprueba que es la misma persona; no pasa por el modelo ni se guarda. Cada descarga queda registrada.",
       inputSchema: informeEntrada,
       outputSchema: descargarInformeSalida,
       visibility: "app",
       annotations: {
         readOnlyHint: true,
         destructiveHint: false,
-        idempotentHint: true,
+        idempotentHint: false,
         openWorldHint: false,
       },
     },
     async (args, ctx) => {
       try {
-        const model = await deps.reportService.buildMonthlyReport(
-          await deps.currentActor(ctx),
-          toReportRequest(args),
-        );
-        const bytes = await writeWorkbookOrReject(toWorkbook(model));
-        // Sin rastro no hay datos: si la auditoría falla, no se devuelve el archivo.
-        await auditReport(deps, ctx, "descargar", args, model);
+        const { code, expiresInS } = await deps.downloads.issue(await deps.currentActor(ctx), args);
         const salida = {
-          nombre_archivo: `informe-${model.month}.xlsx`,
-          tipo_mime: XLSX_MIME,
-          tamano_bytes: bytes.length,
+          nombre: `informe-${args.mes}.xlsx`,
+          enlace: `${deps.publicBaseUrl}/descargas/${code}`,
+          caduca_en_s: expiresInS,
         };
         return {
-          content: [{ type: "text", text: "Informe preparado." }],
+          content: [{ type: "text", text: "Enlace de descarga preparado." }],
           structuredContent: descargarInformeSalida.parse(salida),
-          _meta: { [INFORME_META_KEY]: Buffer.from(bytes).toString("base64") },
         };
       } catch (error) {
         return toolError(error, deps.internalLog === undefined ? {} : { log: deps.internalLog });
       }
     },
   );
-}
-
-// Un libro que supera los límites del escritor (filas, celdas) se rechaza con un mensaje claro, sin archivo.
-async function writeWorkbookOrReject(workbook: ReturnType<typeof toWorkbook>): Promise<Uint8Array> {
-  try {
-    return await writeWorkbook(workbook);
-  } catch (error) {
-    if (error instanceof WorkbookLimitError) {
-      throw new DomainError(
-        "entrada_invalida",
-        "El informe tiene demasiadas filas. Acótalo por técnico, cliente o bloque.",
-      );
-    }
-    throw error;
-  }
 }

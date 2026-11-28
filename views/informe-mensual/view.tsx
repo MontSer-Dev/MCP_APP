@@ -1,40 +1,34 @@
 // Widget «Informe mensual» (Parte 13, T7; S1, S5, S6.8). Elige mes y filtros, genera el informe
-// (generar_informe: el modelo y la persona solo reciben confirmación y totales) y lo descarga en Excel
-// (descargar_informe, solo App, devuelve el archivo en base64 dentro de _meta). El archivo se entrega al host
-// con la petición de descarga (download-file.ts); este componente no lo guarda en su estado ni lo muestra. Ojo:
-// `useCallTool` de mcp-use conserva internamente el último resultado (con el base64) mientras la vista siga
-// montada, y no hay API pública para evitarlo (nota de la verificación independiente). Este
-// widget solo llama a esas dos herramientas. La identidad nunca sale de aquí: el técnico se filtra por alias
-// (TEC-0001) y el servidor decide el alcance. Todo texto, incluido el que llega del servidor, se muestra con
-// JSX, que React escapa.
-import { ThemeProvider, useCallTool } from "mcp-use/react";
-import { useId, useRef, useState, type ReactNode } from "react";
-import { descargarArchivo } from "./download-file.ts";
-import { guardarEnElNavegador } from "./save-file.ts";
+// (generar_informe: el modelo y la persona solo reciben confirmación y totales) y pide el Excel
+// (descargar_informe, solo App), que devuelve un ENLACE de un solo uso que caduca en un minuto. El widget no
+// descarga nada: muestra el enlace (y la dirección en texto) con una cuenta atrás; al abrirlo en el navegador real,
+// el servidor comprueba el inicio de sesión de Keycloak y entrega el archivo. Este widget solo llama a esas dos
+// herramientas. La identidad nunca sale de aquí: el técnico se filtra por alias (TEC-0001) y el servidor decide
+// el alcance. Todo texto, incluido el que llega del servidor, se muestra con JSX, que React escapa.
+import { ThemeProvider, useCallTool, useOpenExternal } from "mcp-use/react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { esEnlaceDeDescarga } from "./link.ts";
 import { esMesValido, formatoHoras, mesActualMadrid, mesAnterior } from "./months.ts";
 import "./styles.css";
 import { errorMessage } from "./tool-error-message.ts";
 
 // Copias de piezas del contrato (src/mcp/report-contracts.ts): el widget solo puede importar de su carpeta.
 // widget-server-parity.test.ts comprueba que coinciden con los esquemas reales.
-const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-const INFORME_META_KEY = "archivo_base64";
 const MAX_MOTIVO = 500;
 const ALIAS = /^TEC-\d{4,}$/;
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const NOMBRE_ARCHIVO = /^informe-\d{4}-\d{2}\.xlsx$/;
+const MAX_CADUCA_EN_S = 300;
 
 const ERROR_GENERAR = "No se pudo generar el informe. Inténtalo de nuevo.";
 const ERROR_DESCARGAR = "No se pudo descargar el informe. Inténtalo de nuevo.";
+const ERROR_PREPARAR = "No se pudo preparar la descarga. Inténtalo de nuevo.";
 const ERROR_FILTROS =
   "Revisa los filtros: el alias es del tipo TEC-0001 y los identificadores, UUID.";
-const DESCARGA_DENEGADA = "El cliente no permitió la descarga.";
-const DESCARGA_CON_NAVEGADOR =
-  "El cliente no admite la descarga directa; se ha intentado guardar con el navegador. Si no aparece el archivo, díselo a Administración.";
-const DESCARGA_ACEPTADA =
-  "El cliente aceptó la descarga. Si no se guardó el archivo, díselo a Administración.";
-const AVISO_DESCARGA =
-  "La descarga depende de tu aplicación: si no se guarda, díselo a Administración.";
+const AVISO_ENLACE =
+  "El enlace solo funciona una vez y solo para quien lo pidió: se te pedirá iniciar sesión en el navegador.";
+const AVISO_COPIAR = "Si no se abre, copia esta dirección en tu navegador:";
+const AVISO_CADUCADO = "El enlace ha caducado. Vuelve a pulsar Descargar Excel.";
 const AVISO_MOTIVO =
   "Solo Dirección: sin motivo recibes solo el resumen; con motivo, el detalle, y queda registrado.";
 const AVISO_RESUMEN =
@@ -126,24 +120,32 @@ function leerTotales(resultado: unknown): Totales | undefined {
   };
 }
 
-interface ArchivoRecibido {
+interface EnlaceRecibido {
   readonly nombre: string;
-  readonly tipoMime: string;
-  readonly base64: string;
+  readonly enlace: string;
+  readonly caducaEnS: number;
 }
 
-// El nombre lo da el servidor y se comprueba su forma; nunca sale de lo que escribe la persona.
-function leerArchivo(resultado: unknown): ArchivoRecibido | undefined {
-  if (!esObjeto(resultado)) return undefined;
-  const contenido = resultado.structuredContent;
-  const meta = resultado._meta;
-  if (!esObjeto(contenido) || !esObjeto(meta)) return undefined;
-  const { nombre_archivo: nombre, tipo_mime: tipoMime } = contenido;
-  const base64 = meta[INFORME_META_KEY];
+// Estado de la descarga: un enlace con los segundos que le quedan, o el aviso de que caducó.
+type Descarga =
+  | {
+      readonly tipo: "enlace";
+      readonly nombre: string;
+      readonly enlace: string;
+      readonly restante: number;
+    }
+  | { readonly tipo: "caducado" };
+
+// Todo lo que llega del servidor se comprueba: nombre con la forma del contrato, enlace seguro y caducidad 1..300.
+function leerEnlace(resultado: unknown): EnlaceRecibido | undefined {
+  const contenido = esObjeto(resultado) ? resultado.structuredContent : undefined;
+  if (!esObjeto(contenido)) return undefined;
+  const { nombre, enlace, caduca_en_s: caducaEnS } = contenido;
   if (typeof nombre !== "string" || !NOMBRE_ARCHIVO.test(nombre)) return undefined;
-  if (tipoMime !== XLSX_MIME) return undefined;
-  if (typeof base64 !== "string" || base64 === "") return undefined;
-  return { nombre, tipoMime, base64 };
+  if (typeof enlace !== "string" || !esEnlaceDeDescarga(enlace)) return undefined;
+  if (typeof caducaEnS !== "number" || !Number.isInteger(caducaEnS)) return undefined;
+  if (caducaEnS < 1 || caducaEnS > MAX_CADUCA_EN_S) return undefined;
+  return { nombre, enlace, caducaEnS };
 }
 
 function nombreDelAmbito(ambito: string): string {
@@ -168,6 +170,8 @@ function ConTemaDelHost({ children }: { readonly children: ReactNode }) {
 export default function InformeMensualView() {
   const generar = useCallTool("generar_informe");
   const descargar = useCallTool("descargar_informe");
+  // El iframe del widget no puede abrir el navegador por su cuenta: se lo pide al host (ui/open-link).
+  const abrirExterno = useOpenExternal();
   const id = useId();
   const [filtros, setFiltros] = useState<Filtros>(() => ({
     mes: mesAnterior(mesActualMadrid(new Date())),
@@ -181,8 +185,29 @@ export default function InformeMensualView() {
   const [generado, setGenerado] = useState<{ clave: string; totales: Totales } | undefined>();
   const [ocupado, setOcupado] = useState(false);
   const [aviso, setAviso] = useState<Aviso | undefined>();
+  const [descarga, setDescarga] = useState<Descarga | undefined>();
+  // Cambia con cada enlace nuevo para reiniciar la cuenta atrás.
+  const [serie, setSerie] = useState(0);
   // Evita el doble envío aunque dos clics lleguen antes de que React pinte el estado «ocupado».
   const enCurso = useRef(false);
+
+  const hayEnlace = descarga?.tipo === "enlace";
+  // Cuenta atrás: baja cada segundo desde caduca_en_s (sin usar la hora del servidor). Se limpia al
+  // desmontar, al cambiar de enlace y al caducar.
+  useEffect(() => {
+    if (!hayEnlace) return undefined;
+    const temporizador = setInterval(() => {
+      setDescarga((actual) => {
+        if (actual?.tipo !== "enlace") return actual;
+        return actual.restante <= 1
+          ? { tipo: "caducado" }
+          : { ...actual, restante: actual.restante - 1 };
+      });
+    }, 1000);
+    return () => {
+      clearInterval(temporizador);
+    };
+  }, [hayEnlace, serie]);
 
   const argumentos = argumentosDe(filtros);
   const puedeDescargar =
@@ -225,44 +250,20 @@ export default function InformeMensualView() {
     enCurso.current = true;
     setOcupado(true);
     setAviso(undefined);
+    setDescarga(undefined);
     try {
-      // El archivo vive solo en esta variable local mientras dura la descarga.
-      const archivo = leerArchivo(await descargar.callTool(argumentos));
-      if (archivo === undefined) {
-        setAviso({ tipo: "error", texto: ERROR_DESCARGAR });
+      const recibido = leerEnlace(await descargar.callTool(argumentos));
+      if (recibido === undefined) {
+        setAviso({ tipo: "error", texto: ERROR_PREPARAR });
         return;
       }
-      let aceptada: boolean;
-      try {
-        const respuesta = await descargarArchivo({
-          contents: [
-            {
-              type: "resource",
-              resource: {
-                uri: `file:///${archivo.nombre}`,
-                mimeType: archivo.tipoMime,
-                blob: archivo.base64,
-              },
-            },
-          ],
-        });
-        aceptada = respuesta.isError !== true;
-      } catch {
-        aceptada = false;
-      }
-      if (aceptada) {
-        setAviso({ tipo: "ok", texto: DESCARGA_ACEPTADA });
-      } else if (
-        guardarEnElNavegador({
-          nombre: archivo.nombre,
-          tipoMime: archivo.tipoMime,
-          base64: archivo.base64,
-        })
-      ) {
-        setAviso({ tipo: "ok", texto: DESCARGA_CON_NAVEGADOR });
-      } else {
-        setAviso({ tipo: "error", texto: DESCARGA_DENEGADA });
-      }
+      setDescarga({
+        tipo: "enlace",
+        nombre: recibido.nombre,
+        enlace: recibido.enlace,
+        restante: recibido.caducaEnS,
+      });
+      setSerie((actual) => actual + 1);
     } catch (error) {
       setAviso({ tipo: "error", texto: errorMessage(error, ERROR_DESCARGAR) });
     } finally {
@@ -409,7 +410,30 @@ export default function InformeMensualView() {
             {aviso.texto}
           </p>
         )}
-        <p className="im-dato">{AVISO_DESCARGA}</p>
+        {descarga === undefined ? null : descarga.tipo === "caducado" ? (
+          <p role="status" className="im-dato">
+            {AVISO_CADUCADO}
+          </p>
+        ) : (
+          <section className="im-enlace" aria-label="Enlace de descarga">
+            <a
+              href={descarga.enlace}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(evento) => {
+                // Solo se pide abrir el enlace ya validado (leerEnlace). Si el host lo rechaza, queda la dirección en texto.
+                evento.preventDefault();
+                void Promise.resolve(abrirExterno({ url: descarga.enlace })).catch(() => undefined);
+              }}
+            >
+              {descarga.nombre}
+            </a>
+            <p className="im-dato">Caduca en {descarga.restante} s…</p>
+            <p className="im-dato">{AVISO_ENLACE}</p>
+            <p className="im-dato">{AVISO_COPIAR}</p>
+            <code>{descarga.enlace}</code>
+          </section>
+        )}
       </main>
     </ConTemaDelHost>
   );

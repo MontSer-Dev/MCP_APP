@@ -19,6 +19,7 @@ import { createReportService } from "../../src/domain/monthly-report/report-serv
 import type { WorkSession } from "../../src/domain/sessions/session.ts";
 import type { Task } from "../../src/domain/task.ts";
 import type { ReportToolDeps } from "../../src/mcp/report-contracts.ts";
+import { createReportDownloads, type ReportGrantPayload } from "../../src/mcp/report-download.ts";
 import type { CurrentActor, TaskServer } from "../../src/mcp/tool-scopes.ts";
 import { registerDownloadReport } from "../../src/mcp/tools/download-report.ts";
 import { registerGenerateReport } from "../../src/mcp/tools/generate-report.ts";
@@ -31,6 +32,7 @@ import { InMemorySessionRepository } from "../../src/persistence/in-memory-sessi
 import { InMemoryTaskRepository } from "../../src/persistence/in-memory-task-repository.ts";
 import { InMemoryTeamRepository } from "../../src/persistence/in-memory-team-repository.ts";
 import { authorize } from "../../src/security/authorization.ts";
+import { createDownloadGrants } from "../../src/security/download-grants.ts";
 import { conToken, servidorProtegido } from "../auth/protected-server.ts";
 import { callModern } from "../characterization/mcp-use/harness.ts";
 import { texto } from "./tool-harness.ts";
@@ -167,6 +169,12 @@ export function mundoDeInforme() {
 
 export type MundoDeInforme = ReturnType<typeof mundoDeInforme>;
 
+// Qué descargas y qué identidad corresponden a cada servidor de pruebas (para abrir el enlace como lo haría el navegador).
+const descargasDe = new WeakMap<
+  TaskServer,
+  { readonly downloads: ReturnType<typeof createReportDownloads>; readonly actual: CurrentActor }
+>();
+
 export interface OpcionesDeServidor {
   readonly internalLog?: InternalLog;
   readonly auditChanges?: ReportToolDeps["auditChanges"];
@@ -180,15 +188,32 @@ export function servidorDeInforme(
   mundo: MundoDeInforme,
   quien: Quien | (() => Quien),
   opciones: OpcionesDeServidor = {},
-): { server: TaskServer; audit: InMemoryAuditLog } {
+): {
+  server: TaskServer;
+  audit: InMemoryAuditLog;
+  downloads: ReturnType<typeof createReportDownloads>;
+} {
   const audit = new InMemoryAuditLog();
   const currentActor: CurrentActor = () =>
     Promise.resolve(typeof quien === "function" ? quien() : quien);
+  // Descarga por enlace de un solo uso: el subject de la identidad simulada ES el id interno de la persona.
+  const reportService = opciones.reportService ?? mundo.reportService;
+  const auditChanges = opciones.auditChanges ?? mundo.auditChanges;
+  const downloads = createReportDownloads({
+    grants: createDownloadGrants<ReportGrantPayload>({ ttlMs: 60_000 }),
+    reportService,
+    auditChanges,
+    resolveInternalId: (identidad) => Promise.resolve(identidad.subject),
+    now: () => AHORA,
+    ttlSeconds: 60,
+  });
   const deps: ReportToolDeps = {
-    reportService: opciones.reportService ?? mundo.reportService,
+    reportService,
+    downloads,
+    publicBaseUrl: "https://localhost",
     currentActor,
     audit,
-    auditChanges: opciones.auditChanges ?? mundo.auditChanges,
+    auditChanges,
     now: () => AHORA,
     ...(opciones.internalLog === undefined ? {} : { internalLog: opciones.internalLog }),
   };
@@ -196,7 +221,8 @@ export function servidorDeInforme(
   registerGenerateReport(server, deps);
   registerDownloadReport(server, deps);
   server.__primeViews({ "informe-mensual": { kind: "inline", js: "", css: "" } });
-  return { server, audit };
+  descargasDe.set(server, { downloads, actual: currentActor });
+  return { server, audit, downloads };
 }
 
 export interface ResultadoDeInforme {
@@ -224,11 +250,25 @@ export async function llamarInforme(
   return result;
 }
 
-// El archivo que entrega `descargar_informe`, decodificado desde `_meta`.
-export function archivoDe(resultado: ResultadoDeInforme): Buffer {
-  const base64 = resultado._meta?.["archivo_base64"];
-  if (typeof base64 !== "string") throw new Error("Sin archivo en _meta.");
-  return Buffer.from(base64, "base64");
+// El archivo de una descarga: abre el enlace que devolvió `descargar_informe` como lo haría el navegador tras el inicio de
+// sesión (la identidad es la de quien pidió el enlace) y devuelve los bytes del .xlsx.
+export async function archivoDe(
+  server: TaskServer,
+  resultado: ResultadoDeInforme,
+  quien?: Quien,
+): Promise<Buffer> {
+  const contexto = descargasDe.get(server);
+  if (contexto === undefined) throw new Error("Servidor sin descargas.");
+  const enlace = (resultado.structuredContent as { enlace?: unknown } | undefined)?.enlace;
+  if (typeof enlace !== "string") throw new Error("Sin enlace en la respuesta.");
+  const codigo = enlace.slice(enlace.lastIndexOf("/") + 1);
+  const persona = quien ?? (await contexto.actual({}));
+  const entrega = await contexto.downloads.deliver(codigo, {
+    issuer: "https://localhost/auth/realms/mcp-app",
+    subject: persona.id,
+  });
+  if (entrega === null) throw new Error("El enlace no entregó nada.");
+  return Buffer.from(entrega.bytes);
 }
 
 export type Fila = readonly (string | number | boolean | Date | null | undefined)[];

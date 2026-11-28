@@ -3,7 +3,6 @@
 // autorizar (identidad, scope y rol vigentes), que la entrada es estricta y que no existe ninguna ruta HTTP
 // nueva. Datos SINTÉTICOS.
 import { describe, expect, it } from "vitest";
-import { INFORME_META_KEY } from "../../src/mcp/report-contracts.ts";
 import { conToken } from "../auth/protected-server.ts";
 import { callModern } from "../characterization/mcp-use/harness.ts";
 import {
@@ -40,7 +39,7 @@ describe("entrada estricta", () => {
       for (const args of malas) {
         const r = await llamarInforme(server, herramienta, args);
         expect(r.isError, JSON.stringify(args)).toBe(true);
-        expect(r._meta?.[INFORME_META_KEY]).toBeUndefined();
+        expect(JSON.stringify(r)).not.toContain("/descargas/");
       }
       expect(m.auditChanges.events().filter((e) => e.resourceType === "consulta")).toEqual([]);
     },
@@ -82,14 +81,16 @@ describe("autorización vigente en cada llamada (equivalente de la prueba 7, opc
       ambito: "equipo",
     });
 
-    expect(archivoDe(deAna).equals(archivoDe(deLuis))).toBe(false);
+    const archivoDeAna = await archivoDe(server, deAna, jefeDeAna);
+    const archivoDeLuis = await archivoDe(server, deLuis, jefeDeLuis);
+    expect(archivoDeAna.equals(archivoDeLuis)).toBe(false);
     const luisPide = await llamarInforme(server, "descargar_informe", {
       mes: "2026-06",
       ambito: "equipo",
       tecnico: "TEC-0001",
     });
     expect(codigoDe(luisPide)).toBe("no_autorizado");
-    expect(luisPide._meta?.[INFORME_META_KEY]).toBeUndefined();
+    expect(JSON.stringify(luisPide)).not.toContain("/descargas/");
   });
 
   it("un rol revocado entre dos llamadas deja de obtener el informe", async () => {
@@ -112,7 +113,7 @@ describe("autorización vigente en cada llamada (equivalente de la prueba 7, opc
 
     expect(antes.isError).not.toBe(true);
     expect(codigoDe(despues)).toBe("no_autorizado");
-    expect(despues._meta?.[INFORME_META_KEY]).toBeUndefined();
+    expect(JSON.stringify(despues)).not.toContain("/descargas/");
     expect(codigoDe(global)).toBe("no_autorizado");
   });
 
@@ -145,9 +146,10 @@ describe("autorización vigente en cada llamada (equivalente de la prueba 7, opc
     const { server } = servidorDeInforme(m, m.actor("administracion"));
     const primera = await llamarInforme(server, "descargar_informe", { mes: "2026-06" });
     const segunda = await llamarInforme(server, "descargar_informe", { mes: "2026-06" });
-    // Cada llamada audita por separado: no hay caché del archivo entre llamadas.
+    // Pedir el enlace no genera ni audita nada: el archivo se genera, y se audita, al abrir CADA enlace.
+    expect(m.auditChanges.events().filter((e) => e.resourceType === "consulta")).toHaveLength(0);
+    expect((await archivoDe(server, primera)).length).toBeGreaterThan(0);
+    expect((await archivoDe(server, segunda)).length).toBeGreaterThan(0);
     expect(m.auditChanges.events().filter((e) => e.resourceType === "consulta")).toHaveLength(2);
-    expect(archivoDe(primera).length).toBeGreaterThan(0);
-    expect(archivoDe(segunda).length).toBeGreaterThan(0);
   });
 });

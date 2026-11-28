@@ -71,6 +71,33 @@ if ! "$kc" get "client-scopes/$basic/protocol-mappers/models" --config "$cfg" -r
   }' >/dev/null
   echo "scope basic: mapper roles-de-realm creado." >&2
 fi
+# Cliente de la descarga de informes (cierre de la Parte 13): sirve SOLO para comprobar en el navegador quién abre un
+# enlace de descarga. Público, con PKCE, una única dirección de retorno exacta, sin roles ni scopes de tareas. Igual que
+# en deploy/keycloak/realm-mcp-app.json (el realm se importa solo la primera vez: sin esto, los entornos ya creados no lo
+# tendrían). Idempotente.
+descargas=$("$kc" get clients --config "$cfg" -r mcp-app -q clientId=mcp-app-descargas --fields id --format csv --noquotes)
+if [ -z "$descargas" ]; then
+  "$kc" create clients --config "$cfg" -r mcp-app -b '{
+    "clientId": "mcp-app-descargas",
+    "name": "Descarga de informes (navegador)",
+    "description": "Cliente público con PKCE: solo sirve para comprobar en el navegador QUIÉN abre un enlace de descarga de un informe. No lleva roles ni scopes de tareas.",
+    "enabled": true,
+    "protocol": "openid-connect",
+    "publicClient": true,
+    "standardFlowEnabled": true,
+    "implicitFlowEnabled": false,
+    "directAccessGrantsEnabled": false,
+    "serviceAccountsEnabled": false,
+    "consentRequired": false,
+    "fullScopeAllowed": false,
+    "redirectUris": ["https://localhost/descargas/retorno"],
+    "webOrigins": [],
+    "attributes": { "pkce.code.challenge.method": "S256", "post.logout.redirect.uris": "-" },
+    "defaultClientScopes": ["basic"],
+    "optionalClientScopes": []
+  }' >/dev/null
+  echo "cliente mcp-app-descargas: creado." >&2
+fi
 rol_con_permiso tecnico "Ve y gestiona solo sus tareas y horas"
 rol_con_permiso responsable "Solo lectura de lo suyo y de su equipo en las fechas a su cargo"
 rol_con_permiso administracion "Solo lectura de todo; presupuestos, usuarios, roles y cierre de mes"

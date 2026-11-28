@@ -1843,7 +1843,7 @@
   },
   {
     "name": "descargar_informe",
-    "description": "Genera el Excel del informe mensual (hojas Registro y Resumen) y lo entrega a la App para su descarga. El archivo solo viaja en _meta y no se guarda. Cada descarga queda registrada.",
+    "description": "Prepara la descarga del Excel del informe mensual (hojas Registro y Resumen) y devuelve un enlace de un solo uso que caduca en un minuto. El archivo no se genera hasta abrir el enlace en el navegador, donde se comprueba que es la misma persona; no pasa por el modelo ni se guarda. Cada descarga queda registrada.",
     "inputSchema": {
       "type": "object",
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1882,7 +1882,7 @@
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
-      "idempotentHint": true,
+      "idempotentHint": false,
       "openWorldHint": false
     },
     "_meta": {
@@ -1900,21 +1900,21 @@
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
       "properties": {
-        "nombre_archivo": {
+        "nombre": {
           "type": "string",
           "pattern": "^informe-\\d{4}-\\d{2}\\.xlsx$"
         },
-        "tipo_mime": {
+        "enlace": {
           "type": "string",
-          "const": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+          "format": "uri"
         },
-        "tamano_bytes": {
+        "caduca_en_s": {
           "type": "integer",
           "minimum": 1,
-          "maximum": 9007199254740991
+          "maximum": 300
         }
       },
-      "required": ["nombre_archivo", "tipo_mime", "tamano_bytes"],
+      "required": ["nombre", "enlace", "caduca_en_s"],
       "additionalProperties": false
     },
     "securitySchemes": [

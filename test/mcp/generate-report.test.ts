@@ -99,7 +99,7 @@ describe("generar_informe: lo que recibe el modelo", () => {
 
     const generada = salida(await llamarInforme(server, "generar_informe", { mes: "2026-06" }));
     const hojas = await hojasDe(
-      archivoDe(await llamarInforme(server, "descargar_informe", { mes: "2026-06" })),
+      await archivoDe(server, await llamarInforme(server, "descargar_informe", { mes: "2026-06" })),
     );
     const resumen = hojas.get("Resumen") ?? [];
     const total = (concepto: string) =>

@@ -259,10 +259,19 @@ Ninguna de estas cosas se ha ejecutado de verdad:
 
 Las dos herramientas nuevas cambian la lista de herramientas, y CLAUDE.md exige revisión humana de los cambios en esquemas de herramientas. **Catálogo propuesto en `src/security/tool-catalog.new.json`, pendiente de aprobación.** Hasta que el responsable lo apruebe, no se da por actualizado.
 
-## Descarga en Claude Desktop (2026-11-27)
+## Descarga por enlace de un solo uso (2026-11-27)
 
-**Comprobado a mano:** al pulsar «Descargar Excel», Claude Desktop **rechaza la petición `ui/download-file` sin mostrar ningún cuadro de diálogo** (el widget recibe «denegado»). Por eso la opción A elegida para H8 no basta en ese cliente.
+**Por qué.** Comprobado a mano: Claude Desktop **no permite guardar archivos desde un widget**, ni con la petición `ui/download-file` (la rechaza sin ningún cuadro de diálogo) ni con un enlace de descarga sobre un Blob (el navegador embebido lo bloquea). Por eso el Excel se entrega por un enlace que se abre en el **navegador de verdad**.
 
-**Qué hace ahora el widget** (`views/informe-mensual/save-file.ts`): si el host rechaza o falla la petición, prueba a guardar el archivo con el propio navegador, con un enlace con el atributo `download` sobre un Blob temporal (la dirección se libera al cabo de un segundo y el archivo no se guarda en ningún otro sitio). **No puede saber si el navegador lo guardó**: el aviso lo dice así («se ha intentado guardar con el navegador. Si no aparece el archivo, díselo a Administración»). Si ni eso es posible, sale «El cliente no permitió la descarga.».
+**Cómo funciona.**
+1. Al pulsar «Descargar Excel», `descargar_informe` (solo App) comprueba el permiso y devuelve el **nombre** y un **enlace de un solo uso** que caduca al minuto. No genera ni guarda el archivo.
+2. El widget muestra el enlace con una cuenta atrás y la dirección en texto, por si el host no lo abre al hacer clic.
+3. Al abrirlo (`GET /descargas/<código>`), el servidor redirige a Keycloak: inicio de sesión con PKCE en el cliente `mcp-app-descargas`. Si el navegador ya tiene sesión, no pide la contraseña.
+4. Keycloak devuelve a `GET /descargas/retorno`. El servidor comprueba el `id_token`, **gasta** el permiso y solo entrega el archivo si la persona es **la misma que lo pidió**. Lo genera en ese momento, deja la auditoría (`descargar`) y responde con `Content-Disposition: attachment`, sin caché.
+5. Cualquier otro caso (otra persona, enlace caducado, gastado o inventado, fallo del inicio de sesión) da un texto fijo y genérico.
 
-**SIN COMPROBAR** en Claude Desktop si este recurso guarda el archivo (depende de los permisos del iframe del host). Si no funciona, la alternativa sería un enlace de descarga de un solo uso y corta caducidad servido por el propio servidor, que es una superficie nueva (otra ruta fuera del protocolo MCP) y pide su propio análisis de amenazas y tu aprobación.
+**Piezas.** `src/security/download-grants.ts` (permisos), `src/security/download-login.ts` (flujo con PKCE), `src/auth/id-token-verifier.ts`, `src/mcp/report-download.ts` (pedir y entregar), `src/http/download-route.ts` (rutas) y `views/informe-mensual/` (el enlace). El cliente de Keycloak está en `deploy/keycloak/realm-mcp-app.json` y lo crea, idempotente, `scripts/deploy/crear-usuarios-produccion.sh` en los realms que ya existen. **Caddy no cambia:** todo lo que no es `/auth/` ya va al servidor.
+
+**Amenaza y límites:** AM-56 en `docs/amenazas.md`.
+
+**Sin comprobar a mano:** el flujo completo con Keycloak y que Claude Desktop abra el enlace al hacer clic.

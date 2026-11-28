@@ -1,14 +1,12 @@
 // El widget «Informe mensual» solo puede importar de su carpeta (views-self-contained.test.ts), así que guarda
 // copias de piezas del contrato del servidor. Esta prueba vigila que no se separen: códigos de error, nombre de
-// la vista, herramientas que llama, clave de _meta, tipo MIME, nombre del archivo y formas de los filtros.
+// la vista, herramientas que llama, nombre del archivo, forma del enlace y formas de los filtros.
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { CODIGOS_DE_ERROR } from "../../../src/mcp/error-codes.ts";
 import {
-  INFORME_META_KEY,
   INFORME_VIEW,
   MAX_MOTIVO_INFORME,
-  XLSX_MIME,
   descargarInformeSalida,
   generarInformeSalida,
   informeEntrada,
@@ -39,12 +37,6 @@ function codigoDeHerramientas(): string {
     .join("\n");
 }
 
-// Constante string del widget: «const NOMBRE = "valor";».
-function constanteDelWidget(nombre: string): string {
-  const coincidencia = new RegExp(`const ${nombre} =\\s*"([^"]*)"`).exec(fuenteDelWidget());
-  return coincidencia?.[1] ?? "";
-}
-
 function expresionDelWidget(nombre: string): RegExp {
   const coincidencia = new RegExp(`const ${nombre} = /(.*)/(\\w*);`).exec(fuenteDelWidget());
   return new RegExp(coincidencia?.[1] ?? "(?!)", coincidencia?.[2] ?? "");
@@ -70,9 +62,7 @@ describe("el widget del informe y el servidor no se separan", () => {
     }
   });
 
-  it("el tipo MIME, la clave de _meta y el máximo del motivo son los del contrato", () => {
-    expect(constanteDelWidget("XLSX_MIME")).toBe(XLSX_MIME);
-    expect(constanteDelWidget("INFORME_META_KEY")).toBe(INFORME_META_KEY);
+  it("el máximo del motivo es el del contrato", () => {
     expect(
       new RegExp(`const MAX_MOTIVO = ${String(MAX_MOTIVO_INFORME)};`).test(fuenteDelWidget()),
     ).toBe(true);
@@ -80,7 +70,7 @@ describe("el widget del informe y el servidor no se separan", () => {
 
   it("el nombre de archivo que acepta el widget es el que acepta el contrato", () => {
     const widget = expresionDelWidget("NOMBRE_ARCHIVO");
-    const base = { tipo_mime: XLSX_MIME, tamano_bytes: 1 };
+    const base = { enlace: "https://localhost/descargas/" + "A".repeat(43), caduca_en_s: 60 };
     for (const nombre of [
       "informe-2026-10.xlsx",
       "informe-2026-1.xlsx",
@@ -88,9 +78,19 @@ describe("el widget del informe y el servidor no se separan", () => {
       "informe-2026-10.xlsx\n",
     ]) {
       expect(widget.test(nombre), nombre).toBe(
-        descargarInformeSalida.safeParse({ ...base, nombre_archivo: nombre }).success,
+        descargarInformeSalida.safeParse({ ...base, nombre }).success,
       );
     }
+  });
+
+  it("los campos que lee el widget de descargar_informe existen en descargarInformeSalida y ya no hay base64", () => {
+    const campos = Object.keys(descargarInformeSalida.shape);
+    for (const campo of ["nombre", "enlace", "caduca_en_s"]) {
+      expect(campos, campo).toContain(campo);
+      expect(fuenteDelWidget(), campo).toContain(campo);
+    }
+    expect(campos).toHaveLength(3);
+    expect(fuenteDelWidget()).not.toContain("archivo_base64");
   });
 
   it("el alias y los identificadores que acepta el widget son los que acepta informeEntrada", () => {
