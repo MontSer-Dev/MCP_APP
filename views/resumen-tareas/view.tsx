@@ -10,6 +10,8 @@ import "./styles.css";
 
 // Copia de una pieza del contrato (UUID v4 de src/mcp/*): el widget solo puede importar de su carpeta.
 // widget-server-parity.test.ts comprueba que coincide con el esquema real.
+// Número del presupuesto: texto de 1 a 40 caracteres (contrato de listar_presupuestos), p. ej. «PRE-2026-001».
+const MAX_NUMERO = 40;
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const ERROR_HORAS = "No se pudieron cargar las horas. Inténtalo de nuevo.";
 const ERROR_PRESUPUESTOS = "No se pudieron cargar los presupuestos. Inténtalo de nuevo.";
@@ -30,7 +32,7 @@ interface Horas {
 
 interface Presupuesto {
   readonly id: string;
-  readonly numero: number;
+  readonly numero: string;
   readonly abierto: boolean;
   readonly activo: boolean;
 }
@@ -69,8 +71,9 @@ function leerPresupuestos(resultado: unknown): Presupuesto[] | undefined {
     if (
       typeof id !== "string" ||
       !UUID_V4.test(id) ||
-      typeof numero !== "number" ||
-      !Number.isInteger(numero) ||
+      typeof numero !== "string" ||
+      numero.length < 1 ||
+      numero.length > MAX_NUMERO ||
       (estado !== "abierto" && estado !== "cerrado") ||
       typeof activo !== "boolean"
     ) {
@@ -236,7 +239,7 @@ function DetalleDelCliente({ clienteId, nombre, mes, alCambiarMes }: DetalleProp
                   setElegido(presupuesto);
                 }}
               >
-                {String(presupuesto.numero)}
+                {presupuesto.numero}
               </button>
               <span className="rt-cuentas">
                 {presupuesto.abierto ? "abierto" : "cerrado"}
@@ -256,7 +259,7 @@ function DetalleDelCliente({ clienteId, nombre, mes, alCambiarMes }: DetalleProp
       ) : (
         <LineasDeHoras
           horas={horasPresupuesto.valor}
-          titulo={`Horas del presupuesto ${String(elegido.numero)}`}
+          titulo={`Horas del presupuesto ${elegido.numero}`}
         />
       )}
     </section>

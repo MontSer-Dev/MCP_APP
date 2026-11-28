@@ -4,7 +4,7 @@
 // nada en el chat. Los nombres de cliente son texto no fiable: se ven como texto y nunca como HTML.
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { listarPresupuestosEntrada } from "../../../src/mcp/contracts.ts";
+import { listarPresupuestosEntrada, listarPresupuestosSalida } from "../../../src/mcp/contracts.ts";
 import { consultarHorasEntrada } from "../../../src/mcp/hours-contracts.ts";
 import {
   resumenTareasSalida,
@@ -100,19 +100,23 @@ function resumen(imputadas: number, sinPresupuesto: number) {
   };
 }
 
-function presupuestos(...numeros: number[]) {
+// Presupuestos 1 y 2 como los manda el servidor (esquema real): número de texto, estado y si está activo.
+const NUMERO_1 = "PRE-2026-001";
+const NUMERO_2 = "PRE-2026-002";
+
+function presupuestos(...cuales: (1 | 2)[]) {
   return {
-    structuredContent: {
-      presupuestos: numeros.map((numero) => ({
-        id: numero === 1 ? PRES_1 : PRES_2,
-        numero,
+    structuredContent: listarPresupuestosSalida.parse({
+      presupuestos: cuales.map((n) => ({
+        id: n === 1 ? PRES_1 : PRES_2,
+        numero: n === 1 ? NUMERO_1 : NUMERO_2,
         cliente_id: ID_1,
         proyecto_id: null,
-        estado: numero === 1 ? "abierto" : "cerrado",
-        activo: numero === 1,
+        estado: n === 1 ? "abierto" : "cerrado",
+        activo: n === 1,
       })),
-      total: numeros.length,
-    },
+      total: cuales.length,
+    }),
   };
 }
 
@@ -411,7 +415,7 @@ describe("presupuestos", () => {
     expect(listarPresupuestosEntrada.safeParse(argumentos).success).toBe(true);
     const filas = within(lista).getAllByRole("listitem");
     expect(filas).toHaveLength(2);
-    expect(within(filas[0] as HTMLElement).getByRole("button", { name: "1" })).toBeDefined();
+    expect(within(filas[0] as HTMLElement).getByRole("button", { name: NUMERO_1 })).toBeDefined();
     expect(filas[0]?.textContent).toContain("abierto");
     expect(filas[0]?.textContent).not.toContain("inactivo");
     expect(filas[1]?.textContent).toContain("cerrado");
@@ -425,10 +429,10 @@ describe("presupuestos", () => {
     await screen.findByText("Horas imputadas: 12,5 h");
     hooks.consultarHoras.mockResolvedValue(detalle(4.75, 5));
 
-    const boton = within(lista).getByRole("button", { name: "2" });
+    const boton = within(lista).getByRole("button", { name: NUMERO_2 });
     fireEvent.click(boton);
 
-    expect(await screen.findByText("Horas del presupuesto 2: 4,75 h")).toBeDefined();
+    expect(await screen.findByText(`Horas del presupuesto ${NUMERO_2}: 4,75 h`)).toBeDefined();
     expect(boton.getAttribute("aria-pressed")).toBe("true");
     const argumentos: unknown = hooks.consultarHoras.mock.calls[1]?.[0];
     expect(argumentos).toEqual({
@@ -475,7 +479,7 @@ describe("presupuestos", () => {
     await screen.findByText("Horas imputadas: 12,5 h");
     hooks.consultarHoras.mockRejectedValue(new Error("detalle interno"));
 
-    fireEvent.click(within(lista).getByRole("button", { name: "1" }));
+    fireEvent.click(within(lista).getByRole("button", { name: NUMERO_1 }));
 
     const alertas = await screen.findAllByRole("alert");
     expect(alertas.map((a) => a.textContent)).toContain(ERROR_HORAS);
