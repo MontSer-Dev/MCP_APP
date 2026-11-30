@@ -109,7 +109,7 @@ services:
     restart: "no"
 
   db:
-    image: postgres:18-trixie@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42
+    image: postgres:19-trixie@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
     # Usuario postgres (999) desde el principio: sin root, el arranque no necesita cambiar dueños.
     user: "999:999"
     environment:
@@ -204,7 +204,7 @@ services:
   # `--profile operaciones run --rm <servicio>`. Las carpetas de Windows quedan FUERA del repositorio:
   # COPIAS_DIR (copias), CLAVES_DIR (clave pública) y CLAVE_PRIVADA_DIR (clave privada, solo para restaurar).
   copia:
-    image: postgres:18-trixie@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42
+    image: postgres:19-trixie@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
     profiles: [operaciones]
     user: "999:999"
     entrypoint: ["bash", "/scripts/copia.sh"]
@@ -230,7 +230,7 @@ services:
         condition: service_healthy
 
   restaurar:
-    image: postgres:18-trixie@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42
+    image: postgres:19-trixie@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
     profiles: [operaciones]
     user: "999:999"
     entrypoint: ["bash", "/scripts/restaurar.sh"]
@@ -258,7 +258,7 @@ services:
         condition: service_healthy
 
   claves:
-    image: postgres:18-trixie@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42
+    image: postgres:19-trixie@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
     profiles: [operaciones]
     user: "999:999"
     entrypoint: ["bash", "/scripts/generar-claves.sh"]
