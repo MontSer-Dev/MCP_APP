@@ -91,7 +91,7 @@ services:
   keycloak:
     # Development identity provider (Plan V5, Part 7). Keycloak 26.8.2 (released 2026-11-05),
     # pinned by digest. Dev mode over plain HTTP, reachable only on the host loopback.
-    image: quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3
+    image: quay.io/keycloak/keycloak:26.8.3@sha256:d4b6ba7b426d96b94d4b47d631d6eaa435c86a4857785491522aec92c51bc222
     command:
       - start-dev
       # Imports .devcontainer/keycloak/*.json on the first start; skipped once the realm exists.
